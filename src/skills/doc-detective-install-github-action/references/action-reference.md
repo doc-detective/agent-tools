@@ -100,7 +100,7 @@ permissions:
 ## Platform Limitations
 
 - **Node.js 24.22.1 or later on the 24 line, or 26.12.1 or later.** Node.js 25 and 26.0 through 26.12.0 aren't supported. `npx` runs Doc Detective 5 on the job's Node.js, not the action's own runtime. Add `actions/setup-node` with `node-version: 24` before the action, as every template below does. Below Node.js 24.15, the action logs a warning and runs anyway. On other unsupported versions, the action doesn't warn, and npm prints only an `EBADENGINE` warning during install.
-- **Headless browsers on Ubuntu.** Ubuntu runners have no display, so Chrome and Firefox run headless. Doc Detective records headless Chrome, but not headless Firefox. To run headed or record Firefox, install Xvfb, or use a `macos-latest` or `windows-latest` runner.
+- **Headless browsers on Ubuntu.** Ubuntu runners have no display, so Chrome and Firefox run headless. Doc Detective can record headless Chrome, but not headless Firefox. To run headed or record Firefox, install Xvfb, or use a `macos-latest` or `windows-latest` runner.
 - **Android emulator tests are Linux-only.** The `android` input enables KVM only on Linux runners. macOS and Windows runners can't accelerate the hosted emulator, so `android` contexts don't run there. See [Android emulator tests](#android-emulator-tests).
 - **iOS tests are macOS-only.** iOS simulators run only on macOS runners, so `ios` platform contexts don't run on Linux or Windows. The action caches the WebDriverAgent build between runs. See [iOS tests](#ios-tests).
 - **Default token scope.** The default `GITHUB_TOKEN` can create issues within the same repository. It can open PRs only after **Settings** > **Actions** > **General** > **Allow GitHub Actions to create and approve pull requests** is on. In an organization, an owner must allow it first. For cross-repo operations or repos with strict token policies, a custom `token` input may be required.
@@ -139,7 +139,7 @@ Without a cached build, iOS tests still work. Each run then builds WDA during it
 
 ## Run Files and Secrets
 
-By default, Doc Detective takes a screenshot after every step that drives a browser, app, or device. It also records each such context when the runner can. The action writes only the results file, which sets the `results` output, to `${{ runner.temp }}`. Doc Detective writes the rest under the config's `outputDir`: the run folder, `.doc-detective/runs/<runId>/`, which holds these captures and the run's summary, and reports such as `junit.xml`.
+By default, Doc Detective takes a screenshot after every step that drives a browser, app, or device. GitHub sets `CI=true` on its runners, so Doc Detective doesn't record contexts there unless the config, spec, or test sets `autoRecord: true`. The action writes only the results file, which sets the `results` output, to `${{ runner.temp }}`. Doc Detective writes the rest under the config's `outputDir`: the run folder, `.doc-detective/runs/<runId>/`, which holds these captures and the run's summary, and reports such as `junit.xml`.
 
 The action adds `.doc-detective/`, `junit.xml`, `doc-detective-summary.md`, and `testResults-*` to the checkout's `.git/info/exclude`, so they stay out of `create_pr_on_change` pull requests. An image a `screenshot` step saves isn't excluded, so an updated image reaches the PR. Set `pr_paths` to limit what the PR commits.
 

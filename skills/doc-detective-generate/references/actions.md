@@ -947,7 +947,9 @@ Doc Detective catches a reused `name` before the run starts when a recording by 
 
 #### Auto-record every context
 
-Automatic recording is on by default. Doc Detective records a full video of every context that drives a browser, native app, or device, from before its first step to after its last. Turn it off with `autoRecord: false` at the config, spec, or test level, or `--no-auto-record`, which sets only the config level.
+Automatic recording is on by default outside CI. Doc Detective records a full video of every context that drives a browser, native app, or device, from before its first step to after its last. Turn it off with `autoRecord: false` at the config, spec, or test level, or `--no-auto-record`, which sets only the config level.
+
+- **CI:** When the `CI` environment variable has any non-empty value, `CI=false` included, an unset `autoRecord` means `false`. A spec meant to record in CI needs `autoRecord: true` or `--auto-record`. Any explicit `autoRecord` wins, in CI or not. See the run-time behavior reference (`doc-detective-test/references/behavior.md`, "Automatic recording").
 
 - **Precedence:** test > spec > config.
 - **Engine:** chosen per context. Headless Chrome records with the `browser` engine; headed browsers and native apps record with `ffmpeg`. A headless Chrome context with its own `record` step isn't recorded automatically. See the run-time behavior reference (`doc-detective-test/references/behavior.md`, "Automatic recording") for every case.
