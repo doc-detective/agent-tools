@@ -52,15 +52,16 @@ Only add fields when:
 | Non-default file types only | `fileTypes` |
 | Using environment variables | `loadVariables` |
 | Running in CI | `runOn` for context |
+| Recording videos of every context in CI | `autoRecord: true` (unset means `false` when `CI` is non-empty). A recorded headed context runs alone, so this gives up `concurrentRunners` parallelism. `true` is strict: a recording the host can't make is SKIPPED. |
 | Running test contexts in parallel | `concurrentRunners` |
 | Need relative URL resolution | `origin` |
 | Run **only** explicit inline/spec steps (no prose auto-detection) | `detectSteps: false` (default is `true`) |
 | Test each partial only as a standalone spec, not inside the pages that include it | `resolveIncludes: false` (default is `true`; changes which tests run) |
-| Skip the screenshot after every step, or the recording of every context | `autoScreenshot: false`, `autoRecord: false` (both default to `true`) |
+| Skip the screenshot after every step, or the recording of every context | `autoScreenshot: false`, `autoRecord: false` (`autoScreenshot` defaults to `true`; `autoRecord` defaults to `true`, or `false` when `CI` is non-empty) |
 | Show a variable's value in output because it isn't secret | `publicVariables` (names, `*` matches any characters) |
 | Turn off post-run hints | `hints: { "enabled": false }` |
 
-Every run writes a run folder under `<outputDir>/.doc-detective/runs/`. With the defaults, it holds a screenshot after each step that drives a browser, app, or device. It also holds a recording of each such context when the host can record it. Add `.doc-detective/` to `.gitignore` so run output stays out of commits.
+Every run writes a run folder under `<outputDir>/.doc-detective/runs/`. With the defaults, it holds a screenshot after each step that drives a browser, app, or device. Outside CI, it also holds a recording of each such context when the host can record it. Add `.doc-detective/` to `.gitignore` so run output stays out of commits.
 
 ## Configuration Schema Reference
 
@@ -83,7 +84,7 @@ interface Config {
   concurrentRunners?: number | true; // Default: 1, true = CPU cores (max 4)
   logLevel?: "silent"|"error"|"warning"|"info"|"debug"; // Default: "info"
   autoScreenshot?: boolean;       // Default: true
-  autoRecord?: boolean;           // Default: true
+  autoRecord?: boolean;           // Default: true; false when CI is non-empty
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
 }

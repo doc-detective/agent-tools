@@ -81,7 +81,7 @@ No flag selects platform, browser, or headless mode; those are contexts.
 
 ### `--no-auto-screenshot` and `--no-auto-record`
 
-- Automatic screenshots and recordings are on by default. These flags set the **config** level to `false`, so a spec's or test's `autoScreenshot: true` / `autoRecord: true` still wins (test > spec > config).
+- Automatic screenshots are on by default. Automatic recordings are on by default outside CI (see [Automatic recording](#automatic-recording)). These flags set the **config** level to `false`, so a spec's or test's `autoScreenshot: true` / `autoRecord: true` still wins (test > spec > config).
 - `--auto-record` passed explicitly is strict: a recording the host can't make is SKIPPED, and one that fails to start fails.
 - While either is on, the `runFolder` reporter runs even if `--reporters` omits it.
 
@@ -424,7 +424,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 ### Automatic recording
 
-- On by default; wraps each context from before the first step to after the last:
+- On by default outside CI; wraps each context from before the first step to after the last:
 
   | Context | Recorded by |
   |---|---|
@@ -437,7 +437,10 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
   | No browser, app, or device steps | Not recorded |
 
 - Saved at `<runDir>/specs/<specId>/tests/<testId>/contexts/<contextId>/recordings/<contextId>.mp4`. Reported in the context's `autoRecording` field (`result`, `recordingPath` relative to `runDir`, and more), not in `steps`.
-- Unset (default): what the host can't record is left out with one warning (``Warning: Not recording automatically: ...``); a recording that can't start is SKIPPED. `true`: what the host can't record is SKIPPED; a failed start FAILs the context and SKIPs its steps.
+- In CI, unset means `false`. A run is CI when the `CI` environment variable has any non-empty value, `CI=false` included. GitHub Actions and GitLab CI set it.
+- The CI default applies at the config level, so a config `autoRecord: true`, `--auto-record`, or a spec's or test's `autoRecord: true` still records. A recorded headed context runs alone, which is why CI skips recording unless asked.
+- `docker run` doesn't pass the host's `CI` into the container. Add `-e CI` to get the CI default there.
+- Unset, outside CI: what the host can't record is left out with one warning (``Warning: Not recording automatically: ...``); a recording that can't start is SKIPPED. `true`: what the host can't record is SKIPPED; a failed start FAILs the context and SKIPs its steps.
 - Opt out: `autoRecord: false` at config, spec, or test, or `--no-auto-record`.
 - On Linux each runner records its own Xvfb display. On Windows and macOS, concurrent `ffmpeg` auto-recordings overlap on the shared display, with a warning.
 - An untargeted `stopRecord` never stops the automatic recording. Checkpoints don't apply to it.
@@ -506,7 +509,7 @@ Recordings have no audio. To narrate, use `annotate`: annotations persist across
 
 Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
-Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01251-autorecord-off-by-default-in-ci.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md, src/envFlag.ts
 
 ## Inline and detected tests
 
