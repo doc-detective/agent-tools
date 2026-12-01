@@ -108,7 +108,7 @@ describe('runOpenAI', () => {
 
   it('posts to /chat/completions and maps usage, reasoning, and finish reason', async () => {
     const fetchImpl = ok({
-      model: 'served.gguf',
+      model: 'C:/m/Qwen-Q8_0.gguf',
       choices: [{ message: { content: '<think>hm</think>{"x":1}', reasoning_content: 'abc' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 10, completion_tokens: 5 },
     });
@@ -117,7 +117,7 @@ describe('runOpenAI', () => {
     assert.equal(ok.calls[0].init.headers.authorization, 'Bearer k');
     assert.equal(r.content, '{"x":1}');
     assert.equal(r.reasoning_chars, 5);
-    assert.equal(r.served_model, 'served.gguf');
+    assert.equal(r.served_model, 'C:/m/Qwen-Q8_0.gguf');
     assert.equal(r.model, 'qwen');
     assert.equal(r.finish_reason, 'stop');
     assert.deepEqual(r.usage, { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
@@ -134,11 +134,11 @@ describe('runOpenAI', () => {
 
   it('assembles a streamed reply: content, reasoning, finish reason, usage, and model', async () => {
     const fetchImpl = streamed([
-      { model: 'served.gguf', choices: [{ delta: { reasoning_content: 'thin' } }] },
-      { model: 'served.gguf', choices: [{ delta: { reasoning_content: 'king' } }] },
-      { model: 'served.gguf', choices: [{ delta: { content: '{"tests"' } }] },
-      { model: 'served.gguf', choices: [{ delta: { content: ':[]}' }, finish_reason: 'stop' }] },
-      { model: 'served.gguf', choices: [], usage: { prompt_tokens: 12, completion_tokens: 9 } },
+      { model: 'C:/m/Qwen-Q8_0.gguf', choices: [{ delta: { reasoning_content: 'thin' } }] },
+      { model: 'C:/m/Qwen-Q8_0.gguf', choices: [{ delta: { reasoning_content: 'king' } }] },
+      { model: 'C:/m/Qwen-Q8_0.gguf', choices: [{ delta: { content: '{"tests"' } }] },
+      { model: 'C:/m/Qwen-Q8_0.gguf', choices: [{ delta: { content: ':[]}' }, finish_reason: 'stop' }] },
+      { model: 'C:/m/Qwen-Q8_0.gguf', choices: [], usage: { prompt_tokens: 12, completion_tokens: 9 } },
       '[DONE]',
     ]);
     const r = await runOpenAI({ baseUrl: 'http://h/v1', model: 'qwen', system: 'S', user: 'U', fetchImpl });
@@ -146,7 +146,7 @@ describe('runOpenAI', () => {
     assert.equal(r.reasoning, 'thinking');
     assert.equal(r.reasoning_chars, 8);
     assert.equal(r.finish_reason, 'stop');
-    assert.equal(r.served_model, 'served.gguf');
+    assert.equal(r.served_model, 'C:/m/Qwen-Q8_0.gguf');
     assert.deepEqual(r.usage, { input_tokens: 12, output_tokens: 9, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
   });
 
@@ -172,6 +172,18 @@ describe('runOpenAI', () => {
   it('marks a reply cut off at the token limit as truncated', async () => {
     const r = await runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl: streamed([{ choices: [{ delta: { content: '{' }, finish_reason: 'length' }] }]) });
     assert.equal(r.status, 'truncated');
+  });
+
+  it('accepts a served model whose file name contains the requested name', async () => {
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', model: 'bonsai-2.5-27b', system: 'S', user: 'U',
+      fetchImpl: streamed([{ model: 'C:/m/Ternary-Bonsai-2.5-27B-Q2_0.gguf', choices: [{ delta: { content: 'x' }, finish_reason: 'stop' }] }]) });
+    assert.equal(r.model, 'bonsai-2.5-27b');
+  });
+
+  it('rejects a served model that is not the one requested', async () => {
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', model: 'qwen3.5-4b', system: 'S', user: 'U',
+      fetchImpl: streamed([{ model: 'C:/m/Ternary-Bonsai-2.5-27B-Q2_0.gguf', choices: [{ delta: { content: 'x' }, finish_reason: 'stop' }] }]) }),
+      e => e.failure_class === 'serving_substitution' && /Ternary-Bonsai/.test(e.message));
   });
 
   it('marks a stream cut off mid-reply as a harness error', async () => {

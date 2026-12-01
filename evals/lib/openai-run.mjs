@@ -5,7 +5,7 @@
 // the Claude Code session would have, so the same grade runs on it.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { PLUGIN_DIR } from './claude-run.mjs';
 
@@ -194,6 +194,11 @@ export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = pr
     if (signal?.aborted) throw Object.assign(new Error(`Couldn't get a completion from ${url} within ${timeoutS}s. Raise \`--timeout-s\`.`), { failure_class: 'timeout' });
     throw Object.assign(new Error(`Couldn't read the completion from ${url}: the stream ended early (${e?.cause?.code ?? e?.message ?? 'unknown cause'}).`), { failure_class: 'harness' });
   }
+  // llama-server reports its model file (`C:/models/Qwen3.5-4B-Q8_0.gguf`), not the requested name, so
+  // the runners' exact-id check can't see a swap. Accept a served id whose file name contains the requested one.
+  const served = data?.model;
+  if (model && served && served !== model && !basename(served).toLowerCase().includes(model.toLowerCase()))
+    throw Object.assign(new Error(`Couldn't use the completion: the server ran \`${served}\`, not \`${model}\`.`), { failure_class: 'serving_substitution' });
   const choice = data?.choices?.[0] ?? {};
   const msg = choice.message ?? {};
   // llama-server's --reasoning-format puts reasoning in reasoning_content; otherwise it's inline.
