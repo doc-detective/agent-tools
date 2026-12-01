@@ -325,5 +325,6 @@ describe('served-model pinning', () => {
     assert.deepEqual(servedPin(''), {});
     assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":"b.gguf"}\n').error, /`a\.gguf`.*`b\.gguf`/);
+    assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":null}\n').error, /no served model/);
   });
 });

@@ -67,8 +67,11 @@ export const backendInfo = a => a.backend === 'openai'
 
 /** The served model id a variant's earlier rows pinned, for `runOpenAI({ pin })`, or `{ error }` when they disagree. */
 export function servedPin(resultsText) {
-  const ids = [...new Set(String(resultsText ?? '').split('\n').filter(l => l.trim())
-    .map(l => { try { return JSON.parse(l).served_model; } catch { return undefined; } }).filter(Boolean))];
+  const all = String(resultsText ?? '').split('\n').filter(l => l.trim())
+    .map(l => { try { return JSON.parse(l).served_model; } catch { return undefined; } });
+  // A row that can't name its model can't be checked against the others.
+  if (all.some(id => !id)) return { error: 'it has a row with no served model' };
+  const ids = [...new Set(all)];
   if (ids.length > 1) return { error: `its rows come from ${ids.map(i => `\`${i}\``).join(' and ')}` };
   return ids.length ? { served: ids[0] } : {};
 }
