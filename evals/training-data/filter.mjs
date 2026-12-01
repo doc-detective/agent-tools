@@ -30,6 +30,8 @@ const GRADE_SLICE = { web: 'web', http: 'web', cli: 'manni', 'dd-docs': 'dd-docs
 
 const nameOf = r => basename(r.doc_path, extname(r.doc_path));
 const specPathOf = r => `tests/${nameOf(r)}.spec.json`;
+// A generate answer may come as the spec object itself rather than its JSON text.
+const answerOf = r => r.answer && typeof r.answer === 'object' && !Array.isArray(r.answer) ? JSON.stringify(r.answer, null, 2) : r.answer;
 
 /** Why a record can't be used, or null. */
 export function checkRecord(r) {
@@ -38,12 +40,12 @@ export function checkRecord(r) {
   if (!EXT[r.format]) return `\`format\` must be one of ${Object.keys(EXT).map(s => `\`${s}\``).join(', ')}.`;
   if (typeof r.doc_path !== 'string' || extname(r.doc_path) !== EXT[r.format]) return `\`doc_path\` must end in \`${EXT[r.format]}\`.`;
   if (typeof r.doc !== 'string' || !r.doc.trim()) return '`doc` is empty.';
-  if (typeof r.answer !== 'string' || !r.answer.trim()) return '`answer` is empty.';
+  if (typeof answerOf(r) !== 'string' || !answerOf(r).trim()) return '`answer` is empty.';
   if (String(r.reasoning ?? '').trim().split(/\s+/).length > 150) return '`reasoning` is over 150 words.';
   for (const p of Object.keys(r.workspace ?? {}))
     if (isAbsolute(p) || /^[a-z]:/i.test(p) || normalize(p).split(/[\\/]/).includes('..')) return `\`workspace\` path \`${p}\` leaves the workspace.`;
   if (r.task === 'generate') {
-    let json; try { json = JSON.parse(r.answer); } catch {}
+    let json; try { json = JSON.parse(answerOf(r)); } catch {}
     if (!json || typeof json !== 'object' || Array.isArray(json)) return '`answer` must be one JSON object.';
   }
   if (!r.spec && !Array.isArray(r.expected?.steps)) return '`expected.steps` is missing.';
@@ -59,7 +61,7 @@ export function messages(r) {
       { role: 'system', content: skillPrompt(['doc-detective-generate'], SPEC_INSTRUCTION) },
       { role: 'user', content: `/doc-detective:doc-detective-generate ${r.doc_path} --output ${out}\n\n`
         + `The spec will be saved to \`${out}\` and run from the repository root.\n\n<file path="${r.doc_path}">\n${r.doc}\n</file>` },
-      { role: 'assistant', content: think + r.answer },
+      { role: 'assistant', content: think + answerOf(r) },
     ];
   }
   const skills = r.spec ? ['doc-detective-inline'] : ['doc-detective-inline', 'doc-detective-generate'];
@@ -69,7 +71,7 @@ export function messages(r) {
     { role: 'user', content: [`/doc-detective:doc-detective-inline ${r.spec ? `${sp} ` : ''}${r.doc_path} --apply`,
       ...(r.spec ? [`<file path="${sp}">\n${JSON.stringify(r.spec, null, 2)}\n</file>`] : []),
       `<file path="${r.doc_path}">\n${r.doc}\n</file>`].join('\n\n') },
-    { role: 'assistant', content: think + r.answer },
+    { role: 'assistant', content: think + answerOf(r) },
   ];
 }
 
@@ -92,11 +94,11 @@ export async function gradeRecord(r) {
   const cdir = tempWorkspace('training-case');
   try {
     const c = toCase(r, cdir);
-    if (r.task === 'inline') return inline.gradeRun(c, { text: r.answer, dry: await inline.dryRun(c, r.answer) });
+    if (r.task === 'inline') return inline.gradeRun(c, { text: answerOf(r), dry: await inline.dryRun(c, answerOf(r)) });
     if (spec.usesServers(c)) await spec.ensureServers();
     const ws = spec.makeWorkspace(c);
     try {
-      writeFileSync(join(ws, specPathOf(r)), r.answer);
+      writeFileSync(join(ws, specPathOf(r)), answerOf(r));
       const found = spec.findSpec(ws, c);
       return spec.gradeRun(c, { spec: found, dd: await spec.runDocDetective(c, ws, found.path) });
     } finally { removeWorkspace(ws); }

@@ -47,6 +47,11 @@ describe('checkRecord', () => {
     assert.match(checkRecord({ ...gen, slice: 'gui' }), /`slice`/);
     assert.match(checkRecord({ ...gen, format: 'docx' }), /`format`/);
   });
+  it('accepts a generate answer given as an object, and prompts with it as JSON text', () => {
+    const obj = { ...gen, answer: JSON.parse(gen.answer) };
+    assert.equal(checkRecord(obj), null);
+    assert.equal(messages(obj)[2].content, `<think>\nOne goTo.\n</think>\n\n${JSON.stringify(obj.answer, null, 2)}`);
+  });
   it('rejects a generate answer that is not a JSON object', () => {
     assert.match(checkRecord({ ...gen, answer: 'Here is the spec: {}' }), /JSON object/);
   });
