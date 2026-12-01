@@ -1,0 +1,6 @@
+{
+  "backend": "openai",
+  "base_url": "http://127.0.0.1:8080/v1",
+  "guided": true,
+  "model": "bonsai-2.5-27b"
+}
