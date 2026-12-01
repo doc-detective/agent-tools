@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
 import { loadCases as loadInlineCases, makeWorkspace, dryRun, gradeRun } from './grade.mjs';
-import { runOpenAI, skillPrompt, unwrapDocument, backendInfo, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, skillPrompt, unwrapDocument, backendInfo, resumeConflict, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
 
@@ -196,7 +196,7 @@ async function runCaseOpenAI(c, ctx, ws) {
   const dry = await dryRun(c, text);
   return {
     output: text,
-    model: run.model, usage: run.usage, stop_reason: run.finish_reason,
+    model: run.model, usage: run.usage, stop_reason: run.finish_reason, status: run.status,
     transcript: [
       { role: 'system', content: `${skills.join(' + ')} SKILL.md + references (${system.length} chars), then: ${DOC_INSTRUCTION}` },
       { role: 'user', content: user },
@@ -456,9 +456,9 @@ async function main() {
   runArgs = args;
   // The variant's run settings. A variant holds rows from one backend and model only.
   const runInfo = JSON.stringify({ ...backendInfo(args), model: args.model ?? null }, null, 2) + '\n';
-  const prevRun = readIfPresent(join(vdir, 'run.json'));
-  if (prevRun != null && prevRun !== runInfo) {
-    eprint(`Couldn't resume ${vdir}: its run.json records ${prevRun.replace(/\s+/g, ' ')}. Use another \`--variant\`.`);
+  const conflict = resumeConflict(readIfPresent(join(vdir, 'run.json')), readIfPresent(join(vdir, 'results.jsonl')), runInfo);
+  if (conflict) {
+    eprint(`Couldn't resume ${vdir}: ${conflict}. Use another \`--variant\`.`);
     process.exit(2);
   }
   writeFileNoFollow(join(vdir, 'run.json'), runInfo);

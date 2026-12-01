@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { checkRecord, messages, SPEC_INSTRUCTION, DOC_INSTRUCTION } from '../../evals/training-data/filter.mjs';
+import { checkRecord, messages, filterArgs, SPEC_INSTRUCTION, DOC_INSTRUCTION } from '../../evals/training-data/filter.mjs';
 import { skillPrompt } from '../../evals/lib/openai-run.mjs';
 
 const gen = {
@@ -59,10 +59,31 @@ describe('checkRecord', () => {
     assert.match(checkRecord({ ...gen, workspace: { '../evil.sh': 'x' } }), /workspace/);
     assert.match(checkRecord({ ...gen, workspace: { 'C:/evil.sh': 'x' } }), /workspace/);
   });
+  it('rejects a doc_path that leaves the workspace', () => {
+    assert.match(checkRecord({ ...gen, doc_path: '../victim.md' }), /`doc_path`/);
+    assert.match(checkRecord({ ...gen, doc_path: 'C:/victim.md' }), /`doc_path`/);
+  });
   it('rejects reasoning over 150 words', () => {
     assert.match(checkRecord({ ...gen, reasoning: 'word '.repeat(151) }), /150 words/);
   });
   it('rejects a doc_path whose extension does not match the format', () => {
     assert.match(checkRecord({ ...gen, format: 'rst' }), /`doc_path`/);
   });
+});
+
+describe('filterArgs', () => {
+  it('defaults the outputs beside the input', () => {
+    const a = filterArgs(['r.jsonl']);
+    assert.equal(a.concurrency, 2);
+    assert.ok(a.out.endsWith('r.kept.jsonl') && a.rejects.endsWith('r.rejects.jsonl'));
+  });
+  it('requires a positive integer concurrency', () => {
+    for (const v of ['0', '-1', 'abc', '1.5']) assert.match(filterArgs(['r.jsonl', '--concurrency', v]).error, /`--concurrency`/);
+  });
+  it('refuses outputs that overwrite the input or each other', () => {
+    assert.match(filterArgs(['r.jsonl', '--out', 'r.jsonl']).error, /`--out`/);
+    assert.match(filterArgs(['r.jsonl', '--rejects', './r.jsonl']).error, /`--rejects`/);
+    assert.match(filterArgs(['r.jsonl', '--out', 'x.jsonl', '--rejects', 'x.jsonl']).error, /same file/);
+  });
+  it('requires the input', () => assert.match(filterArgs([]).error, /records file/));
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt } from '../../evals/lib/openai-run.mjs';
+import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt, resumeConflict } from '../../evals/lib/openai-run.mjs';
 
 describe('splitThink', () => {
   it('strips a <think> block and keeps its length', () => {
@@ -20,6 +20,10 @@ describe('splitThink', () => {
     assert.equal(r.reasoning_chars, 'ran out of tokens'.length);
   });
 
+  it('keeps the document indentation and trailing newline after the reasoning', () => {
+    assert.equal(splitThink('<think>x</think>\n\n  indented\nlast\n').content, '  indented\nlast\n');
+    assert.equal(splitThink('  indented\n').content, '  indented\n');
+  });
   it('passes plain content through', () => {
     assert.deepEqual(splitThink('hello'), { content: 'hello', reasoning: '', reasoning_chars: 0 });
   });
@@ -153,6 +157,23 @@ describe('runOpenAI', () => {
     assert.equal(r.reasoning_chars, 2);
   });
 
+  it('rejects a stream that closes before its finish event', async () => {
+    const fetchImpl = streamed([{ choices: [{ delta: { content: 'part' } }] }]);
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl }),
+      e => e.failure_class === 'harness' && /ended early/.test(e.message));
+  });
+
+  it('accepts a finished stream without the usage event', async () => {
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl: streamed([{ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }]) });
+    assert.equal(r.content, 'ok');
+    assert.equal(r.status, undefined);
+  });
+
+  it('marks a reply cut off at the token limit as truncated', async () => {
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl: streamed([{ choices: [{ delta: { content: '{' }, finish_reason: 'length' }] }]) });
+    assert.equal(r.status, 'truncated');
+  });
+
   it('marks a stream cut off mid-reply as a harness error', async () => {
     const body = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"x"}}]}\n\n')); c.error(new TypeError('terminated')); } });
     const fetchImpl = async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
@@ -195,5 +216,21 @@ describe('inline run-eval flags', () => {
     catch (e) { err = e; }
     assert.equal(err?.status, 2);
     assert.match(err.stderr, /`--backend` must be `claude` or `openai`/);
+  });
+});
+
+describe('resumeConflict', () => {
+  const openai = JSON.stringify({ backend: 'openai', base_url: 'u', guided: false, model: 'm' }, null, 2) + '\n';
+  const claude = JSON.stringify({ backend: 'claude', model: 'm' }, null, 2) + '\n';
+  it('allows a fresh variant and a matching resume', () => {
+    assert.equal(resumeConflict(null, null, openai), null);
+    assert.equal(resumeConflict(openai, '{"prompt_id":"a"}\n', openai), null);
+  });
+  it('refuses a resume whose run.json records other settings', () => {
+    assert.match(resumeConflict(claude, '', openai), /run\.json records/);
+  });
+  it('refuses an openai resume of rows written before run.json existed', () => {
+    assert.match(resumeConflict(null, '{"prompt_id":"a"}\n', openai), /no `run\.json`/);
+    assert.equal(resumeConflict(null, '{"prompt_id":"a"}\n', claude), null);
   });
 });

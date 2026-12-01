@@ -33,17 +33,20 @@ const specPathOf = r => `tests/${nameOf(r)}.spec.json`;
 // A generate answer may come as the spec object itself rather than its JSON text.
 const answerOf = r => r.answer && typeof r.answer === 'object' && !Array.isArray(r.answer) ? JSON.stringify(r.answer, null, 2) : r.answer;
 
+const leaves = p => isAbsolute(p) || /^[a-z]:/i.test(p) || normalize(p).split(/[\\/]/).includes('..');
+
 /** Why a record can't be used, or null. */
 export function checkRecord(r) {
   if (!['generate', 'inline'].includes(r?.task)) return '`task` must be `generate` or `inline`.';
   if (!SLICES.includes(r.slice)) return `\`slice\` must be one of ${SLICES.map(s => `\`${s}\``).join(', ')}.`;
   if (!EXT[r.format]) return `\`format\` must be one of ${Object.keys(EXT).map(s => `\`${s}\``).join(', ')}.`;
   if (typeof r.doc_path !== 'string' || extname(r.doc_path) !== EXT[r.format]) return `\`doc_path\` must end in \`${EXT[r.format]}\`.`;
+  if (leaves(r.doc_path)) return `\`doc_path\` \`${r.doc_path}\` leaves the workspace.`;
   if (typeof r.doc !== 'string' || !r.doc.trim()) return '`doc` is empty.';
   if (typeof answerOf(r) !== 'string' || !answerOf(r).trim()) return '`answer` is empty.';
   if (String(r.reasoning ?? '').trim().split(/\s+/).length > 150) return '`reasoning` is over 150 words.';
   for (const p of Object.keys(r.workspace ?? {}))
-    if (isAbsolute(p) || /^[a-z]:/i.test(p) || normalize(p).split(/[\\/]/).includes('..')) return `\`workspace\` path \`${p}\` leaves the workspace.`;
+    if (leaves(p)) return `\`workspace\` path \`${p}\` leaves the workspace.`;
   if (r.task === 'generate') {
     let json; try { json = JSON.parse(answerOf(r)); } catch {}
     if (!json || typeof json !== 'object' || Array.isArray(json)) return '`answer` must be one JSON object.';
@@ -108,13 +111,25 @@ export async function gradeRecord(r) {
 /** Kept when it completes, and for inline, when every checkable step sits after its text. */
 export const keep = (r, g) => g.grade.complete === 1 && (r.task !== 'inline' || g.grade.placement === 1);
 
-async function main(argv) {
+/** The command's arguments, or { error } for a usage error. */
+export function filterArgs(argv) {
   const input = argv[0];
-  if (!input) { console.error('Couldn\'t filter: give the records file, `filter.mjs <records.jsonl>`.'); process.exit(2); }
+  if (!input || input.startsWith('--')) return { error: 'Couldn\'t filter: give the records file, `filter.mjs <records.jsonl>`.' };
   const opt = (flag, dflt) => { const i = argv.indexOf(flag); return i > 0 ? argv[i + 1] : dflt; };
   const stem = input.replace(/\.jsonl$/, '');
   const out = resolve(opt('--out', `${stem}.kept.jsonl`)), rejects = resolve(opt('--rejects', `${stem}.rejects.jsonl`));
-  const concurrency = Number(opt('--concurrency', 2));
+  const c = opt('--concurrency', '2');
+  if (!/^[1-9]\d*$/.test(c)) return { error: `Couldn't filter: \`--concurrency\` must be a positive integer, not \`${c}\`.` };
+  if (out === resolve(input)) return { error: 'Couldn\'t filter: `--out` would overwrite the records file.' };
+  if (rejects === resolve(input)) return { error: 'Couldn\'t filter: `--rejects` would overwrite the records file.' };
+  if (out === rejects) return { error: 'Couldn\'t filter: `--out` and `--rejects` name the same file.' };
+  return { input, out, rejects, concurrency: Number(c) };
+}
+
+async function main(argv) {
+  const a = filterArgs(argv);
+  if (a.error) { console.error(a.error); process.exit(2); }
+  const { input, out, rejects, concurrency } = a;
   writeFileSync(out, ''); writeFileSync(rejects, '');
   spec.checkToolchain();
 

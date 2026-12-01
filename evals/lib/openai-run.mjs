@@ -23,11 +23,12 @@ export function splitThink(text) {
   const close = s.indexOf('</think>');
   if (close >= 0) {
     const reasoning = s.slice(0, close).replace(/^\s*<think>/, '');
-    return { content: s.slice(close + '</think>'.length).trim(), reasoning, reasoning_chars: reasoning.length };
+    // Drop only the blank lines after the tag: a document's indentation and final newline are part of it.
+    return { content: s.slice(close + '</think>'.length).replace(/^(?:[ \t]*\r?\n)+/, ''), reasoning, reasoning_chars: reasoning.length };
   }
   const open = s.match(/^\s*<think>/);
   if (open) { const reasoning = s.slice(open[0].length); return { content: '', reasoning, reasoning_chars: reasoning.length }; }
-  return { content: s.trim(), reasoning: '', reasoning_chars: 0 };
+  return { content: s, reasoning: '', reasoning_chars: 0 };
 }
 
 /** The JSON object in a reply: bare, in a fenced block, or between the outermost braces. */
@@ -62,6 +63,17 @@ export function unwrapDocument(text, original) {
 export const backendInfo = a => a.backend === 'openai'
   ? { backend: 'openai', base_url: a.baseUrl, guided: a.guided }
   : { backend: 'claude' };
+
+/**
+ * Why a variant can't be resumed with these run settings, or null. A variant holds rows
+ * from one backend and model; rows from before run.json existed came from Claude.
+ */
+export function resumeConflict(prevRun, resultsText, runInfo) {
+  if (prevRun != null) return prevRun === runInfo ? null : `its run.json records ${prevRun.replace(/\s+/g, ' ')}`;
+  if (String(resultsText ?? '').trim() && JSON.parse(runInfo).backend !== 'claude')
+    return 'it has Claude rows and no `run.json`';
+  return null;
+}
 
 /** Per-row extras from an openai run: the server's model id, reasoning length, and why the reply didn't parse. */
 export const openaiPerf = run => 'reasoning_chars' in run
@@ -143,6 +155,8 @@ async function readStream(body) {
     lines.forEach(take);
   }
   take(buf + decoder.decode());
+  // A finished completion always sends a finish_reason; without one, the reply is partial.
+  if (finish_reason == null) throw new Error('no finish event');
   return { model, usage, choices: [{ message: { content, reasoning_content }, finish_reason }] };
 }
 
@@ -192,6 +206,8 @@ export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = pr
     reasoning: [separate, think.reasoning].filter(Boolean).join('\n'),
     reasoning_chars: separate.length + think.reasoning_chars,
     finish_reason: choice.finish_reason ?? null,
+    // The runners' `max_tokens` rule is Claude's name for this; the report keys on `status`.
+    ...(choice.finish_reason === 'length' ? { status: 'truncated' } : {}),
     usage: { input_tokens: data?.usage?.prompt_tokens ?? 0, output_tokens: data?.usage?.completion_tokens ?? 0,
              cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
     cost_usd_reported: 0,

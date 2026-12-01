@@ -12,7 +12,7 @@
 //   MANNI_PREFIX   npm prefix with the pinned manni linked, for its --help output
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { REPO, PLUGIN_DIR } from '../lib/claude-run.mjs';
@@ -25,6 +25,13 @@ const need = name => process.env[name] || (console.error(`Couldn't build the bun
 const DD_REPO = need('DD_REPO'), MANNI_DOCS = need('MANNI_DOCS');
 need('MANNI_PREFIX');
 
+// The builder replaces only its own output: never a source, or a folder holding one, or a folder that isn't a bundle.
+const holds = (dir, p) => { const r = relative(dir, resolve(p)); return !r.startsWith('..') && !isAbsolute(r); };
+if ([REPO, DD_REPO, MANNI_DOCS, PLUGIN_DIR].some(p => holds(OUT, p))
+  || (existsSync(OUT) && readdirSync(OUT).length && !existsSync(join(OUT, 'BRIEF.md')))) {
+  console.error(`Couldn't build the bundle: \`--out\` ${OUT} isn't empty or a previous bundle. Pick another folder.`);
+  process.exit(2);
+}
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 const copy = (from, to) => cpSync(from, join(OUT, to), { recursive: true, filter: s => !/node_modules/.test(s) });
@@ -74,22 +81,30 @@ const specDir = id => {
   return join(REPO, 'evals', 'spec-generation', sub, name);
 };
 const inlineDir = id => join(REPO, 'evals', 'inline', 'cases', id);
-const holdout = [], dropped = [];
-for (const [flow, dirOf] of [['spec-generation', specDir], ['inline', inlineDir]]) {
-  const s = state(flow);
-  for (const id of s.train_ids) copy(dirOf(id), join('examples', flow, id));
-  for (const id of s.test_ids) {
+const docOf = dir => readFileSync(join(dir, readdirSync(dir).find(n => /^doc\./.test(n))), 'utf8').replace(/\r\n/g, '\n').trim();
+const sourceOf = dir => { try { return JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')).source?.split('@')[0]; } catch { return undefined; } };
+const flows = [['spec-generation', specDir], ['inline', inlineDir]].map(([flow, dirOf]) => ({ flow, dirOf, ...state(flow) }));
+// Both flows' held-out pages first: a page held out in one flow can be a train case in the other.
+const heldDocs = new Set(), heldSources = new Set(), holdout = [], dropped = [], skipped = [];
+for (const { dirOf, test_ids } of flows)
+  for (const id of test_ids) {
     // Framed to the generator as docs we already have tests for.
     holdout.push(`${id}\t${title(dirOf(id))}`);
+    heldDocs.add(docOf(dirOf(id)));
+    const source = sourceOf(dirOf(id));
+    if (!source) continue;
+    heldSources.add(source);
     // A held-out case cut from a real page: drop that page, whose inline tests are the answer.
-    let source;
-    try { source = JSON.parse(readFileSync(join(dirOf(id), 'expected.json'), 'utf8')).source?.split('@')[0]; } catch {}
-    const page = source && [['doc-detective/docs/fern/pages/', 'doc-detective-docs/'], ['manni/docs/src/content/docs/', 'manni/docs/']]
+    const page = [['doc-detective/docs/fern/pages/', 'doc-detective-docs/'], ['manni/docs/src/content/docs/', 'manni/docs/']]
       .map(([from, to]) => source.startsWith(from) && to + source.slice(from.length)).find(Boolean);
     if (page && existsSync(join(OUT, page))) { rmSync(join(OUT, page)); dropped.push(page); }
   }
-}
-console.log(`Left out ${dropped.length} held-out source pages.`);
+for (const { flow, dirOf, train_ids } of flows)
+  for (const id of train_ids) {
+    if (heldDocs.has(docOf(dirOf(id))) || heldSources.has(sourceOf(dirOf(id)))) { skipped.push(`${flow}/${id}`); continue; }
+    copy(dirOf(id), join('examples', flow, id));
+  }
+console.log(`Left out ${dropped.length} held-out source pages, and ${skipped.length} examples that share a held-out page${skipped.length ? `: ${skipped.join(', ')}` : ''}.`);
 writeFileSync(join(OUT, 'existing-tests.txt'), holdout.join('\n') + '\n');
 
 console.log(`Wrote the bundle to ${OUT}.`);

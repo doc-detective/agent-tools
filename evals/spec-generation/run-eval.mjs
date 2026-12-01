@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 // Spec-generation eval: see grade.mjs for the case slices, workspaces, and grading.
 
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
-import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, resumeConflict, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 import { loadCases as loadSpecCases, makeWorkspace, ensureServers, usesServers, sessionEnv, checkToolchain, findSpec, runDocDetective, gradeRun, stepsOf } from './grade.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
@@ -204,7 +204,7 @@ async function runCaseOpenAI(c, ctx, ws) {
   const dd = spec.json ? await runDocDetective(c, ws, spec.path) : null;
   return {
     output: spec.text ?? '',
-    model: run.model, usage: run.usage, stop_reason: run.finish_reason,
+    model: run.model, usage: run.usage, stop_reason: run.finish_reason, status: run.status,
     transcript: [
       { role: 'system', content: `generate SKILL.md + references (${specSystem.length} chars), then: ${SPEC_INSTRUCTION}` },
       { role: 'user', content: user },
@@ -460,9 +460,9 @@ async function main() {
   runArgs = args;
   // The variant's run settings. A variant holds rows from one backend and model only.
   const runInfo = JSON.stringify({ ...backendInfo(args), model: args.model ?? null }, null, 2) + '\n';
-  const prevRun = readIfPresent(join(vdir, 'run.json'));
-  if (prevRun != null && prevRun !== runInfo) {
-    eprint(`Couldn't resume ${vdir}: its run.json records ${prevRun.replace(/\s+/g, ' ')}. Use another \`--variant\`.`);
+  const conflict = resumeConflict(readIfPresent(join(vdir, 'run.json')), readIfPresent(join(vdir, 'results.jsonl')), runInfo);
+  if (conflict) {
+    eprint(`Couldn't resume ${vdir}: ${conflict}. Use another \`--variant\`.`);
     process.exit(2);
   }
   writeFileNoFollow(join(vdir, 'run.json'), runInfo);
