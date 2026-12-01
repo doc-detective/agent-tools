@@ -248,10 +248,17 @@ describe('resumeConflict', () => {
   });
   it('refuses an openai resume of rows written before run.json existed', () => {
     assert.match(resumeConflict(null, '{"prompt_id":"a"}\n', openai), /no `run\.json`/);
-    assert.equal(resumeConflict(null, '{"prompt_id":"a"}\n', claude), null);
+    assert.equal(resumeConflict(null, '{"prompt_id":"a","model":"m"}\n', claude), null);
   });
   it('refuses a Claude resume of older rows from another model', () => {
     assert.match(resumeConflict(null, '{"prompt_id":"a","model":"other"}\n', claude), /`other`/);
     assert.equal(resumeConflict(null, '{"prompt_id":"a","model":"m-20260101"}\n', claude), null);
+    assert.equal(resumeConflict(null, '{"prompt_id":"a","model":"m"}\n', claude), null);
+  });
+  it('refuses older rows it cannot match to the requested model', () => {
+    assert.match(resumeConflict(null, '{"prompt_id":"a","model":"m-other"}\n', claude), /`m-other`/);
+    assert.match(resumeConflict(null, '{"prompt_id":"a"}\n', claude), /no model/);
+    const noModel = JSON.stringify({ backend: 'claude', model: null }, null, 2) + '\n';
+    assert.match(resumeConflict(null, '{"prompt_id":"a","model":"m"}\n', noModel), /`--model`/);
   });
 });

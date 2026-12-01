@@ -75,10 +75,16 @@ export function resumeConflict(prevRun, resultsText, runInfo) {
   if (!rows.length) return null;
   const info = JSON.parse(runInfo);
   if (info.backend !== 'claude') return 'it has Claude rows and no `run.json`';
-  // Served ids carry a date suffix (`claude-x-20260101`), so a row matches when it starts with the requested id.
-  const other = info.model && rows.map(l => { try { return JSON.parse(l).model; } catch { return undefined; } })
-    .find(m => m && !m.startsWith(info.model.replace(/-latest$/, '')));
-  return other ? `it has rows from \`${other}\` and no \`run.json\`` : null;
+  if (!info.model) return 'it has rows and no `run.json`, so pass `--model` to check them';
+  // The runners' rule: the requested id, or its dated snapshot (`claude-x-20260101`).
+  const base = info.model.replace(/-latest$|-0$/, '');
+  const same = m => m === info.model || (m.startsWith(base) && /^[-@](\d{8}|\d{4}-\d{2}-\d{2})$/.test(m.slice(base.length)));
+  for (const l of rows) {
+    let m; try { m = JSON.parse(l).model; } catch {}
+    if (typeof m !== 'string' || !m) return 'it has a row with no model and no `run.json`';
+    if (!same(m)) return `it has rows from \`${m}\` and no \`run.json\``;
+  }
+  return null;
 }
 
 /** Per-row extras from an openai run: the server's model id, reasoning length, and why the reply didn't parse. */
