@@ -1,4 +1,4 @@
-# Brief: write Doc Detective tests
+# Write Doc Detective tests
 
 Write documentation pages and the Doc Detective tests for them. There are two kinds of test:
 
@@ -41,7 +41,7 @@ Write in batches of 20 records. Use JSON Lines: one record per line, and no pros
 - `doc`: the page. See "Writing the pages" below.
 - `spec`: for an inline record built from a spec, the spec to embed. Otherwise `null`.
 - `workspace`: for `cli` and `dd-docs` generate records, the files the spec's commands need, as `{"<path>": "<content>"}`. For example, the Markdown files a `manni meta validate` step checks. The spec runs from the root of this repository, which already holds `doc` at `doc_path`. Use `{}` when nothing else is needed.
-- `expected`: the steps the page requires, written from the page alone: one entry for each step a correct test must contain, with `stepType`, the `match` text, and a `note` naming the step in the page. `must_not` lists things that must not become steps. `examples/*/expected.json` shows the shape.
+- `expected`: the steps the page requires, written from the page alone. Give one entry for each step a correct test must contain, with `stepType`, the `match` text, and a `note` naming the step in the page. `must_not` lists things that must not become steps. `examples/*/expected.json` shows the shape.
 - `reasoning`: your short plan for the test: which procedures it covers, what it checks, and what it leaves out. Under 150 words, ending with the decision.
 - `answer`: the test.
   - For `generate`, only the spec JSON object.
