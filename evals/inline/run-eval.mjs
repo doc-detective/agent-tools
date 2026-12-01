@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
 import { loadCases as loadInlineCases, makeWorkspace, dryRun, gradeRun } from './grade.mjs';
-import { runOpenAI, skillPrompt, unwrapDocument, backendInfo, resumeConflict, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, skillPrompt, unwrapDocument, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
 
@@ -189,7 +189,7 @@ async function runCaseOpenAI(c, ctx, ws) {
   const user = [c.prompt,
     ...(c.specFile ? [`<file path="${c.specPath}">\n${readFileSync(join(ws, c.specPath), 'utf8')}\n</file>`] : []),
     `<file path="${c.docPath}">\n${doc}\n</file>`].join('\n\n');
-  const run = await runOpenAI({ baseUrl: ctx.baseUrl, model: ctx.model, system, user, timeoutS: ctx.timeoutS });
+  const run = await runOpenAI({ baseUrl: ctx.baseUrl, model: ctx.model, pin: ctx.pin, system, user, timeoutS: ctx.timeoutS });
   const parse_error = run.content ? undefined : "Couldn't use the response: it's empty.";
   if (run.content) writeFileSync(join(ws, c.docPath), unwrapDocument(run.content, doc));
   const text = readFileSync(join(ws, c.docPath), 'utf8');
@@ -463,6 +463,11 @@ async function main() {
     process.exit(2);
   }
   writeFileNoFollow(join(vdir, 'run.json'), runInfo);
+  if (args.backend === 'openai') {
+    // Every reply in a variant must come from the one model file its first reply named.
+    ctx.pin = servedPin(readIfPresent(join(vdir, 'results.jsonl')));
+    if (ctx.pin.error) { eprint(`Couldn't resume ${vdir}: ${ctx.pin.error}. Use another \`--variant\`.`); process.exit(2); }
+  }
 
   // Resume: which (id, rep) pairs already have a row?
   const resultsPath = join(vdir, 'results.jsonl');

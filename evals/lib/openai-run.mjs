@@ -65,6 +65,14 @@ export const backendInfo = a => a.backend === 'openai'
   ? { backend: 'openai', base_url: a.baseUrl, guided: a.guided }
   : { backend: 'claude' };
 
+/** The served model id a variant's earlier rows pinned, for `runOpenAI({ pin })`, or `{ error }` when they disagree. */
+export function servedPin(resultsText) {
+  const ids = [...new Set(String(resultsText ?? '').split('\n').filter(l => l.trim())
+    .map(l => { try { return JSON.parse(l).served_model; } catch { return undefined; } }).filter(Boolean))];
+  if (ids.length > 1) return { error: `its rows come from ${ids.map(i => `\`${i}\``).join(' and ')}` };
+  return ids.length ? { served: ids[0] } : {};
+}
+
 /**
  * Why a variant can't be resumed with these run settings, or null. A variant holds rows
  * from one backend and model; rows from before run.json existed came from Claude.
@@ -178,7 +186,7 @@ async function readStream(body) {
  * and with failure_class `harness` or `timeout` otherwise, so the case lands in
  * errors.jsonl rather than counting against the model.
  */
-export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = process.env[API_KEY_ENV], system, user, schema, timeoutS = 0, fetchImpl = fetch }) {
+export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = process.env[API_KEY_ENV], system, user, schema, timeoutS = 0, fetchImpl = fetch, pin }) {
   const url = `${baseUrl.replace(/\/+$/, '')}/chat/completions`;
   const body = buildRequest({ model, system, user, schema });
   const signal = timeoutS > 0 ? AbortSignal.timeout(timeoutS * 1000) : undefined;
@@ -211,9 +219,15 @@ export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = pr
   const served = data?.model;
   const usage = { input_tokens: data?.usage?.prompt_tokens ?? 0, output_tokens: data?.usage?.completion_tokens ?? 0,
                   cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
+  const substitution = msg => Object.assign(new Error(`Couldn't use the completion: ${msg}.`), { failure_class: 'serving_substitution', model: served ?? null, usage });
   if (model && served && served !== model && !basename(served).toLowerCase().includes(model.toLowerCase()))
-    throw Object.assign(new Error(`Couldn't use the completion: the server ran \`${served}\`, not \`${model}\`.`),
-      { failure_class: 'serving_substitution', model: served, usage });
+    throw substitution(`the server ran \`${served}\`, not \`${model}\``);
+  // A name can match several files (`qwen` in a 4B and an 8B), so a variant also pins the exact id it first saw.
+  if (pin) {
+    if (!served) throw substitution('the server reported no model, so the variant can\'t pin one');
+    if (pin.served && served !== pin.served) throw substitution(`the server ran \`${served}\`, but this variant ran \`${pin.served}\``);
+    pin.served ??= served;
+  }
   const choice = data?.choices?.[0] ?? {};
   const msg = choice.message ?? {};
   // llama-server's --reasoning-format puts reasoning in reasoning_content; then the content is all

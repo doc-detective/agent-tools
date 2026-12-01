@@ -176,7 +176,7 @@ node evals/inline/run-eval.mjs --flow .claude/hillclimb/inline --variant v20 \
   --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b
 ```
 
-- `--model` is required. The server's model file name must contain it, or the case fails as a serving substitution.
+- `--model` is required. The server's model file name must contain it, or the case fails as a serving substitution. A variant also pins the exact id its first reply reports, so a reply or resume from another file fails the same way.
 - `--base-url` defaults to `http://127.0.0.1:8080/v1`. Set `EVAL_OPENAI_API_KEY` for a server started with `--api-key`.
 - `--guided` (spec-generation only) sends doc-detective-common's `spec_v3` schema as a `json_schema` response format, which llama.cpp turns into a grammar. Annotations, `pattern`, `format`, and `if`/`then`/`not` are dropped from it first.
 - `<think>` reasoning is stripped from the reply. Its length goes in each row's `reasoning_chars`, and the text goes in the trace.

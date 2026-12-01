@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 // Spec-generation eval: see grade.mjs for the case slices, workspaces, and grading.
 
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
-import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, resumeConflict, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 import { loadCases as loadSpecCases, makeWorkspace, ensureServers, usesServers, sessionEnv, checkToolchain, findSpec, runDocDetective, gradeRun, stepsOf } from './grade.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
@@ -195,7 +195,7 @@ async function runCaseOpenAI(c, ctx, ws) {
   const doc = readFileSync(join(ws, c.docPath), 'utf8');
   const user = `${c.prompt}\n\nThe spec will be saved to \`${out}\` and run from the repository root.\n\n`
     + `<file path="${c.docPath}">\n${doc}\n</file>`;
-  const run = await runOpenAI({ baseUrl: ctx.baseUrl, model: ctx.model, system: specSystem, user,
+  const run = await runOpenAI({ baseUrl: ctx.baseUrl, model: ctx.model, pin: ctx.pin, system: specSystem, user,
     schema: ctx.guided ? guidedSchema() : undefined, timeoutS: ctx.timeoutS });
   const parsed = extractJson(run.content);
   if (parsed.json) writeFileSync(join(ws, out), JSON.stringify(parsed.json, null, 2) + '\n');
@@ -467,6 +467,11 @@ async function main() {
     process.exit(2);
   }
   writeFileNoFollow(join(vdir, 'run.json'), runInfo);
+  if (args.backend === 'openai') {
+    // Every reply in a variant must come from the one model file its first reply named.
+    ctx.pin = servedPin(readIfPresent(join(vdir, 'results.jsonl')));
+    if (ctx.pin.error) { eprint(`Couldn't resume ${vdir}: ${ctx.pin.error}. Use another \`--variant\`.`); process.exit(2); }
+  }
 
   // Resume: which (id, rep) pairs already have a row?
   const resultsPath = join(vdir, 'results.jsonl');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt, resumeConflict } from '../../evals/lib/openai-run.mjs';
+import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt, resumeConflict, servedPin } from '../../evals/lib/openai-run.mjs';
 
 describe('splitThink', () => {
   it('strips a <think> block and keeps its length', () => {
@@ -302,5 +302,28 @@ describe('review round: empty replies, model pinning, substitution usage, separa
       fetchImpl: streamed([{ choices: [{ delta: { reasoning_content: 'plan', content: 'Close it with </think> here.\n' }, finish_reason: 'stop' }] }]) });
     assert.equal(r.content, 'Close it with </think> here.\n');
     assert.equal(r.reasoning, 'plan');
+  });
+});
+
+describe('served-model pinning', () => {
+  const reply = model => async () => new Response(new ReadableStream({ start(c) {
+    c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ ...(model ? { model } : {}), choices: [{ delta: { content: 'x' }, finish_reason: 'stop' }] })}\n\n`)); c.close(); } }),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  const call = (model, pin) => runOpenAI({ baseUrl: 'http://h/v1', model: 'qwen', system: 'S', user: 'U', fetchImpl: reply(model), pin });
+
+  it('pins the first served id and refuses a different one later', async () => {
+    const pin = {};
+    await call('C:/m/Qwen-4B.gguf', pin);
+    assert.equal(pin.served, 'C:/m/Qwen-4B.gguf');
+    await call('C:/m/Qwen-4B.gguf', pin);
+    await assert.rejects(call('C:/m/Qwen-8B.gguf', pin), e => e.failure_class === 'serving_substitution' && /Qwen-8B/.test(e.message));
+  });
+  it('refuses a reply that reports no model', async () => {
+    await assert.rejects(call(undefined, {}), e => e.failure_class === 'serving_substitution' && /no model/.test(e.message));
+  });
+  it('reads the pin from earlier rows and flags rows that disagree', () => {
+    assert.deepEqual(servedPin(''), {});
+    assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
+    assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":"b.gguf"}\n').error, /`a\.gguf`.*`b\.gguf`/);
   });
 });
