@@ -165,6 +165,22 @@ The judge runs twice per answer, at about $0.01 a run. The test servers must be 
 
 The test, init, install-github-action, validate, and specialist runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
 
+## Run spec-generation or inline against a local model
+
+`--backend openai` calls an OpenAI-compatible server, such as llama.cpp's `llama-server`, instead of Claude Code. It sends one chat completion per case, with no tools. The system prompt is the skill's `SKILL.md` and its `references/`. An inline case with no spec also gets the generate skill. The runner writes the reply where the session would have: the spec JSON to `tests/<name>.spec.json`, or the whole document over the doc. The grade is the same. A reply with no JSON object, or an empty one, scores as a failed case and records `parse_error`.
+
+```bash
+node evals/spec-generation/run-eval.mjs --flow .claude/hillclimb/spec-generation --variant v20 \
+  --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b [--guided]
+node evals/inline/run-eval.mjs --flow .claude/hillclimb/inline --variant v20 \
+  --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b
+```
+
+- `--base-url` defaults to `http://127.0.0.1:8080/v1`. Set `EVAL_OPENAI_API_KEY` for a server started with `--api-key`.
+- `--guided` (spec-generation only) sends doc-detective-common's `spec_v3` schema as a `json_schema` response format, which llama.cpp turns into a grammar. Annotations, `pattern`, `format`, and `if`/`then`/`not` are dropped from it first.
+- `<think>` reasoning is stripped from the reply. Its length goes in each row's `reasoning_chars`, and the text goes in the trace.
+- Each row records `backend`, `base_url`, `guided`, and `served_model`, and cost is 0. The variant's `run.json` records the backend and model. A variant holds one backend and model, so resuming with others is refused.
+
 ## Run a subset
 
 `EVAL_ONLY` takes a comma-separated list of case ids, for a pilot or a trimmed slice:
@@ -181,7 +197,7 @@ A rerun resumes, skipping each case and rep already in `results.jsonl`. When you
 
 ## Approve changed eval code
 
-The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, and specialist), and `evals/lib/claude-run.mjs`. It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
+The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, and specialist), and `evals/lib/claude-run.mjs` (plus `evals/lib/openai-run.mjs` for spec-generation and inline). It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
 
 ## Read the results
 

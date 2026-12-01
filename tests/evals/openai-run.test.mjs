@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt } from '../../evals/lib/openai-run.mjs';
+
+describe('splitThink', () => {
+  it('strips a <think> block and keeps its length', () => {
+    const r = splitThink('<think>\nplan it\n</think>\n\n{"a":1}');
+    assert.equal(r.content, '{"a":1}');
+    assert.equal(r.reasoning_chars, '\nplan it\n'.length);
+    assert.equal(r.reasoning, '\nplan it\n');
+  });
+
+  it('strips a reasoning prefix whose opening tag was in the prompt', () => {
+    assert.equal(splitThink('plan it</think>answer').content, 'answer');
+  });
+
+  it('treats an unclosed <think> as all reasoning, no content', () => {
+    const r = splitThink('<think>ran out of tokens');
+    assert.equal(r.content, '');
+    assert.equal(r.reasoning_chars, 'ran out of tokens'.length);
+  });
+
+  it('passes plain content through', () => {
+    assert.deepEqual(splitThink('hello'), { content: 'hello', reasoning: '', reasoning_chars: 0 });
+  });
+});
+
+describe('extractJson', () => {
+  it('parses bare JSON', () => assert.deepEqual(extractJson('{"tests":[]}'), { json: { tests: [] } }));
+  it('parses a fenced ```json block with prose around it', () => {
+    assert.deepEqual(extractJson('Here is the spec:\n```json\n{"tests":[1]}\n```\nDone.'), { json: { tests: [1] } });
+  });
+  it('parses a fence with no language tag', () => {
+    assert.deepEqual(extractJson('```\n{"a":2}\n```'), { json: { a: 2 } });
+  });
+  it('falls back to the outermost braces', () => {
+    assert.deepEqual(extractJson('Sure! {"a":{"b":3}} hope that helps'), { json: { a: { b: 3 } } });
+  });
+  it('reports empty and unparseable responses', () => {
+    assert.match(extractJson('  ').error, /^Couldn't parse the response: it's empty\.$/);
+    assert.match(extractJson('{"a":').error, /^Couldn't parse the response as JSON: .*\.$/);
+    assert.match(extractJson('[1,2]').error, /object/);
+  });
+});
+
+describe('unwrapDocument', () => {
+  it('removes a fence wrapped around the whole document', () => {
+    assert.equal(unwrapDocument('````markdown\n# T\n\n```bash\nls\n```\n````', '# T\n'), '# T\n\n```bash\nls\n```\n');
+  });
+  it('keeps a document that itself starts with a fence', () => {
+    const doc = '```bash\nls\n```\n';
+    assert.equal(unwrapDocument('```bash\nls\n```', doc), '```bash\nls\n```');
+  });
+});
+
+describe('buildRequest', () => {
+  const base = { model: 'qwen', system: 'S', user: 'U' };
+  it('sends system and user messages, without response_format by default', () => {
+    const b = buildRequest(base);
+    assert.deepEqual(b.messages, [{ role: 'system', content: 'S' }, { role: 'user', content: 'U' }]);
+    assert.equal(b.model, 'qwen');
+    assert.equal('response_format' in b, false);
+  });
+  it('streams, so a long reply never waits past the client header timeout', () => {
+    const b = buildRequest(base);
+    assert.equal(b.stream, true);
+    assert.deepEqual(b.stream_options, { include_usage: true });
+  });
+  it('adds a json_schema response_format when guided', () => {
+    const schema = { type: 'object' };
+    const b = buildRequest({ ...base, schema });
+    assert.deepEqual(b.response_format, { type: 'json_schema', json_schema: { name: 'doc_detective_spec', schema } });
+  });
+});
+
+describe('guidedSchema', () => {
+  it('keeps the spec shape and drops annotations and keywords a grammar cannot use', () => {
+    const s = guidedSchema();
+    assert.deepEqual(s.required, ['tests']);
+    assert.ok(s.properties.tests);
+    assert.ok(s.properties.description, 'a property named `description` is not an annotation');
+    const text = JSON.stringify(s);
+    assert.equal(text.includes('"$ref"'), false);
+    assert.equal(text.includes('"examples"'), false);
+    assert.equal(text.includes('"pattern"'), false);
+  });
+});
+
+describe('skillPrompt', () => {
+  it('includes SKILL.md and its references, then the no-tools instruction', () => {
+    const p = skillPrompt(['doc-detective-generate'], 'Reply with only JSON.');
+    assert.match(p, /# Generate Tests Command/);
+    assert.match(p, /references\/actions\.md/);
+    assert.ok(p.trimEnd().endsWith('Reply with only JSON.'));
+  });
+});
+
+describe('runOpenAI', () => {
+  const ok = body => async (url, init) => {
+    ok.calls.push({ url, init });
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  beforeEach(() => { ok.calls = []; });
+
+  it('posts to /chat/completions and maps usage, reasoning, and finish reason', async () => {
+    const fetchImpl = ok({
+      model: 'served.gguf',
+      choices: [{ message: { content: '<think>hm</think>{"x":1}', reasoning_content: 'abc' }, finish_reason: 'stop' }],
+      usage: { prompt_tokens: 10, completion_tokens: 5 },
+    });
+    const r = await runOpenAI({ baseUrl: 'http://h:1/v1/', model: 'qwen', apiKey: 'k', system: 'S', user: 'U', fetchImpl });
+    assert.equal(ok.calls[0].url, 'http://h:1/v1/chat/completions');
+    assert.equal(ok.calls[0].init.headers.authorization, 'Bearer k');
+    assert.equal(r.content, '{"x":1}');
+    assert.equal(r.reasoning_chars, 5);
+    assert.equal(r.served_model, 'served.gguf');
+    assert.equal(r.model, 'qwen');
+    assert.equal(r.finish_reason, 'stop');
+    assert.deepEqual(r.usage, { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+    assert.equal(r.cost_usd_reported, 0);
+  });
+
+  // Server-sent events, cut into chunks at arbitrary byte offsets, as a socket delivers them.
+  const sse = (events, cut = 7) => {
+    const text = events.map(e => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join('');
+    const bytes = new TextEncoder().encode(text);
+    return new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += cut) c.enqueue(bytes.slice(i, i + cut)); c.close(); } });
+  };
+  const streamed = events => async () => new Response(sse(events), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+
+  it('assembles a streamed reply: content, reasoning, finish reason, usage, and model', async () => {
+    const fetchImpl = streamed([
+      { model: 'served.gguf', choices: [{ delta: { reasoning_content: 'thin' } }] },
+      { model: 'served.gguf', choices: [{ delta: { reasoning_content: 'king' } }] },
+      { model: 'served.gguf', choices: [{ delta: { content: '{"tests"' } }] },
+      { model: 'served.gguf', choices: [{ delta: { content: ':[]}' }, finish_reason: 'stop' }] },
+      { model: 'served.gguf', choices: [], usage: { prompt_tokens: 12, completion_tokens: 9 } },
+      '[DONE]',
+    ]);
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', model: 'qwen', system: 'S', user: 'U', fetchImpl });
+    assert.equal(r.content, '{"tests":[]}');
+    assert.equal(r.reasoning, 'thinking');
+    assert.equal(r.reasoning_chars, 8);
+    assert.equal(r.finish_reason, 'stop');
+    assert.equal(r.served_model, 'served.gguf');
+    assert.deepEqual(r.usage, { input_tokens: 12, output_tokens: 9, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+  });
+
+  it('strips inline <think> from streamed content too', async () => {
+    const fetchImpl = streamed([{ choices: [{ delta: { content: '<think>hm</think>' } }] }, { choices: [{ delta: { content: 'doc' }, finish_reason: 'stop' }] }, '[DONE]']);
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl });
+    assert.equal(r.content, 'doc');
+    assert.equal(r.reasoning_chars, 2);
+  });
+
+  it('marks a stream cut off mid-reply as a harness error', async () => {
+    const body = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"x"}}]}\n\n')); c.error(new TypeError('terminated')); } });
+    const fetchImpl = async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl }),
+      e => e.failure_class === 'harness' && /^Couldn't read the completion/.test(e.message));
+  });
+
+  it('marks 5xx as transient so the runner retries', async () => {
+    const fetchImpl = async () => new Response('busy', { status: 503 });
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl }), e => e.status === 503);
+  });
+
+  it('marks a 4xx or an unreachable server as a harness error', async () => {
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl: async () => new Response('bad', { status: 400 }) }),
+      e => e.failure_class === 'harness' && /^Couldn't get a completion/.test(e.message));
+    const refused = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); };
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', fetchImpl: refused }),
+      e => e.failure_class === 'harness' && /ECONNREFUSED/.test(e.message));
+  });
+
+  it('times out with a timeout failure class', async () => {
+    const hang = (_u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(init.signal.reason)));
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U', timeoutS: 0.05, fetchImpl: hang }),
+      e => e.failure_class === 'timeout');
+  });
+});
+
+describe('inline run-eval flags', () => {
+  it('rejects `--guided` with a usage error', () => {
+    let err;
+    try { execFileSync(process.execPath, ['evals/inline/run-eval.mjs', '--backend', 'openai', '--guided'], { encoding: 'utf8', stdio: 'pipe' }); }
+    catch (e) { err = e; }
+    assert.equal(err?.status, 2);
+    assert.match(err.stderr, /Couldn't run: `--guided` applies only to spec-generation\./);
+  });
+
+  it('rejects an unknown `--backend`', () => {
+    let err;
+    try { execFileSync(process.execPath, ['evals/spec-generation/run-eval.mjs', '--backend', 'gpt'], { encoding: 'utf8', stdio: 'pipe' }); }
+    catch (e) { err = e; }
+    assert.equal(err?.status, 2);
+    assert.match(err.stderr, /`--backend` must be `claude` or `openai`/);
+  });
+});

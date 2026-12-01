@@ -138,6 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 // Spec-generation eval: see grade.mjs for the case slices, workspaces, and grading.
 
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
+import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 import { loadCases as loadSpecCases, makeWorkspace, ensureServers, usesServers, sessionEnv, checkToolchain, findSpec, runDocDetective, gradeRun, stepsOf } from './grade.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
@@ -155,6 +156,7 @@ async function runCase(c, ctx) {
   if (c.slice === 'manni') checkToolchain();
   const ws = makeWorkspace(c);
   try {
+    if (ctx.backend === 'openai') return await runCaseOpenAI(c, ctx, ws);
     // The session gets the grade's tools on PATH, with its own npm prefix (see sessionEnv).
     const run = await runClaude({ prompt: c.prompt, cwd: ws, model: ctx.model, env: sessionEnv(ws) });
     // And after: a session (or another process) may have replaced the pinned build mid-run.
@@ -180,6 +182,42 @@ async function runCase(c, ctx) {
   }
 }
 
+// --backend openai: one completion with the generate skill as the system prompt and no
+// tools. The reply's JSON goes where the session would have written the spec; a reply
+// with no JSON object is written as is (or not at all, when empty), so the grade scores
+// it as an invalid or missing spec, against the model.
+const SPEC_INSTRUCTION = 'You have no tools: you can\'t read files, run commands, or validate. '
+  + 'Reply with only the complete Doc Detective test spec as one JSON object, with no other text.';
+let specSystem;
+async function runCaseOpenAI(c, ctx, ws) {
+  specSystem ??= skillPrompt(['doc-detective-generate'], SPEC_INSTRUCTION);
+  const out = `tests/${c.name}.spec.json`;
+  const doc = readFileSync(join(ws, c.docPath), 'utf8');
+  const user = `${c.prompt}\n\nThe spec will be saved to \`${out}\` and run from the repository root.\n\n`
+    + `<file path="${c.docPath}">\n${doc}\n</file>`;
+  const run = await runOpenAI({ baseUrl: ctx.baseUrl, model: ctx.model, system: specSystem, user,
+    schema: ctx.guided ? guidedSchema() : undefined, timeoutS: ctx.timeoutS });
+  const parsed = extractJson(run.content);
+  if (parsed.json) writeFileSync(join(ws, out), JSON.stringify(parsed.json, null, 2) + '\n');
+  else if (run.content) writeFileSync(join(ws, out), run.content);
+  const spec = findSpec(ws, c);
+  const dd = spec.json ? await runDocDetective(c, ws, spec.path) : null;
+  return {
+    output: spec.text ?? '',
+    model: run.model, usage: run.usage, stop_reason: run.finish_reason,
+    transcript: [
+      { role: 'system', content: `generate SKILL.md + references (${specSystem.length} chars), then: ${SPEC_INSTRUCTION}` },
+      { role: 'user', content: user },
+      { role: 'assistant', content: run.content, ...(run.reasoning ? { thinking: run.reasoning } : {}) },
+      ...(dd ? [{ role: 'tool_result', content: `[grader] doc-detective exit ${dd.code}: ${JSON.stringify(dd.summary)}` }] : [])],
+    tool_calls: 0, num_turns: 1, cc_cost_usd: 0,
+    served_model: run.served_model, reasoning_chars: run.reasoning_chars, parse_error: parsed.error,
+    spec, dd,
+  };
+}
+
+
+let runArgs; // the parsed flags, for the backend fields perfFrom adds to each row
 
 // No judge and no pairwise reference here, so `ref` and `ctx` go unused.
 async function gradeCase(c, run, _ref, _ctx) { return gradeRun(c, run); }
@@ -187,7 +225,8 @@ async function gradeCase(c, run, _ref, _ctx) { return gradeRun(c, run); }
 /** Side-channel perf fields beyond the built-ins (latency_s etc.). */
 function perfFrom(run) {
   // cc_cost_usd: Claude Code's own cost figure, a cross-check on the cost derived from usage.
-  return { tool_calls: run.tool_calls, turns: run.num_turns, spec_steps: stepsOf(run.spec.json).length, cc_cost_usd: run.cc_cost_usd };
+  return { tool_calls: run.tool_calls, turns: run.num_turns, spec_steps: stepsOf(run.spec.json).length, cc_cost_usd: run.cc_cost_usd,
+           ...backendInfo(runArgs), ...openaiPerf(run) };
 }
 
 
@@ -196,7 +235,7 @@ function perfFrom(run) {
 function parseArgs(argv) {
   const a = { flow: '.claude/hillclimb/flow', variant: 'baseline',
               model: undefined, reps: 1, concurrency: 4, timeoutS: 1800,
-              approveHarness: false };
+              approveHarness: false, backend: 'claude', baseUrl: DEFAULT_BASE_URL, guided: false };
   // A flag at the end of argv would otherwise consume undefined - which for
   // --model equals the default and silently disables the served-model check.
   const val = (i) => { if (argv[i] === undefined) { eprint(`missing value for ${argv[i - 1]}`); usage(); process.exit(2); } return argv[i]; };
@@ -209,9 +248,14 @@ function parseArgs(argv) {
     else if (k === '--concurrency') a.concurrency = +val(++i);
     else if (k === '--timeout-s') a.timeoutS = +val(++i);
     else if (k === '--approve-harness') a.approveHarness = true;
+    else if (k === '--backend') a.backend = val(++i);
+    else if (k === '--base-url') a.baseUrl = val(++i);
+    else if (k === '--guided') a.guided = true;
     else if (k === '-h' || k === '--help') { usage(); process.exit(0); }
     else { eprint(`unknown argument: ${k}`); usage(); process.exit(2); }
   }
+  if (!['claude', 'openai'].includes(a.backend)) { eprint(`Couldn't run: \`--backend\` must be \`claude\` or \`openai\`, got '${a.backend}'.`); usage(); process.exit(2); }
+  if (a.guided && a.backend !== 'openai') { eprint("Couldn't run: `--guided` needs `--backend openai`."); usage(); process.exit(2); }
   if (!/^(baseline|v[1-9]\d*)$/.test(a.variant)) {
     // The report only reads directories named 'baseline' or 'v<N>' - any other
     // name runs to completion but spends the pass into a directory the Summary,
@@ -226,7 +270,7 @@ function parseArgs(argv) {
   return a;
 }
 function usage() {
-  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--approve-harness]');
+  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--backend claude|openai] [--base-url URL] [--guided] [--approve-harness]');
 }
 
 // Harness integrity gate. The hillclimb loop gets this runner command
@@ -413,6 +457,15 @@ async function main() {
   }
   checkHarness(statePath, st, args.approveHarness);
   const ctx = { ...args, state: st };
+  runArgs = args;
+  // The variant's run settings. A variant holds rows from one backend and model only.
+  const runInfo = JSON.stringify({ ...backendInfo(args), model: args.model ?? null }, null, 2) + '\n';
+  const prevRun = readIfPresent(join(vdir, 'run.json'));
+  if (prevRun != null && prevRun !== runInfo) {
+    eprint(`Couldn't resume ${vdir}: its run.json records ${prevRun.replace(/\s+/g, ' ')}. Use another \`--variant\`.`);
+    process.exit(2);
+  }
+  writeFileNoFollow(join(vdir, 'run.json'), runInfo);
 
   // Resume: which (id, rep) pairs already have a row?
   const resultsPath = join(vdir, 'results.jsonl');

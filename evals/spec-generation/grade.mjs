@@ -50,9 +50,9 @@ export const usesServers = c => c.slice !== 'manni';
  * prefix links the pinned manni package and copies its bin shims. The session's
  * `npx @hawkeyexl/manni` then runs the build the grade checks, not the registry's latest.
  */
-export function sessionEnv(ws, base = process.env) {
+export function sessionEnv(ws, base = process.env, dir = '.npm-global') {
   const env = toolEnv(base);
-  const prefix = join(ws, '.npm-global');
+  const prefix = join(ws, dir);
   mkdirSync(prefix, { recursive: true });
   const pinned = base.MANNI_PREFIX;
   if (pinned) {
@@ -71,6 +71,13 @@ export function sessionEnv(ws, base = process.env) {
   }
   return { ...env, npm_config_prefix: prefix };
 }
+
+/**
+ * The grade's spec run: the session's arrangement, in a prefix of its own. A spec step
+ * that runs `npm install -g` (copied from a page that tells the reader to) then installs
+ * into the workspace, not over the pinned prefix every later manni case checks.
+ */
+export const gradeEnv = (ws, base = process.env) => sessionEnv(ws, base, '.npm-grade');
 
 /** Fail the case as a harness error if the pinned manni CLI is no longer the expected version. */
 export function checkToolchain() {
@@ -200,7 +207,7 @@ export function runDocDetective(c, ws, specPath) {
                 '-o', join(out, 'results.json'), '--output-dir', out,
                 '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
-    const child = spawn(WIN ? 'npx.cmd' : 'npx', args, { cwd: ws, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(WIN ? 'npx.cmd' : 'npx', args, { cwd: ws, env: gradeEnv(ws), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', d => { log += d; });
     child.stderr.on('data', d => { log += d; });

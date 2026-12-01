@@ -1,7 +1,50 @@
 import assert from 'node:assert/strict';
-import { failedSteps } from '../../evals/spec-generation/grade.mjs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { failedSteps, gradeEnv } from '../../evals/spec-generation/grade.mjs';
 
 const results = steps => ({ specs: [{ tests: [{ testId: 't1', contexts: [{ steps }] }] }] });
+
+describe('gradeEnv', () => {
+  let root;
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'grade-env-')); });
+  afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+  // A pinned prefix as `npm link` lays it out on this platform.
+  function pinnedPrefix() {
+    const pinned = join(root, 'npm-global');
+    const win = process.platform === 'win32';
+    const pkg = join(pinned, win ? 'node_modules' : join('lib', 'node_modules'), '@hawkeyexl', 'manni');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), '{"name":"@hawkeyexl/manni","version":"2.6.0"}');
+    const bin = win ? pinned : join(pinned, 'bin');
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, 'manni'), '');
+    return pinned;
+  }
+
+  it("gives the spec run its own npm prefix, so a spec's `npm install -g` can't replace the pinned manni", () => {
+    const pinned = pinnedPrefix();
+    const ws = join(root, 'ws');
+    mkdirSync(ws);
+    const env = gradeEnv(ws, { MANNI_PREFIX: pinned, PATH: '/usr/bin' });
+    assert.notEqual(env.npm_config_prefix, pinned);
+    assert.ok(env.npm_config_prefix.startsWith(ws), env.npm_config_prefix);
+    // The pinned build is still what `manni` and `npx @hawkeyexl/manni` resolve to.
+    assert.ok(env.PATH.split(process.platform === 'win32' ? ';' : ':')[0].startsWith(pinned));
+    const mods = process.platform === 'win32' ? 'node_modules' : join('lib', 'node_modules');
+    assert.ok(existsSync(join(env.npm_config_prefix, mods, '@hawkeyexl', 'manni', 'package.json')));
+  });
+
+  it("doesn't collide with the session's prefix in the same workspace", () => {
+    const pinned = pinnedPrefix();
+    const ws = join(root, 'ws');
+    mkdirSync(ws);
+    mkdirSync(join(ws, '.npm-global', process.platform === 'win32' ? 'node_modules' : join('lib', 'node_modules'), '@hawkeyexl', 'manni'), { recursive: true });
+    assert.doesNotThrow(() => gradeEnv(ws, { MANNI_PREFIX: pinned, PATH: '/usr/bin' }));
+  });
+});
 
 describe('failedSteps', () => {
   it('names each failing step with its test, action, and result description', () => {
