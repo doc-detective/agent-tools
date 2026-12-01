@@ -250,4 +250,8 @@ describe('resumeConflict', () => {
     assert.match(resumeConflict(null, '{"prompt_id":"a"}\n', openai), /no `run\.json`/);
     assert.equal(resumeConflict(null, '{"prompt_id":"a"}\n', claude), null);
   });
+  it('refuses a Claude resume of older rows from another model', () => {
+    assert.match(resumeConflict(null, '{"prompt_id":"a","model":"other"}\n', claude), /`other`/);
+    assert.equal(resumeConflict(null, '{"prompt_id":"a","model":"m-20260101"}\n', claude), null);
+  });
 });

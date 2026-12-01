@@ -71,9 +71,14 @@ export const backendInfo = a => a.backend === 'openai'
  */
 export function resumeConflict(prevRun, resultsText, runInfo) {
   if (prevRun != null) return prevRun === runInfo ? null : `its run.json records ${prevRun.replace(/\s+/g, ' ')}`;
-  if (String(resultsText ?? '').trim() && JSON.parse(runInfo).backend !== 'claude')
-    return 'it has Claude rows and no `run.json`';
-  return null;
+  const rows = String(resultsText ?? '').split('\n').filter(l => l.trim());
+  if (!rows.length) return null;
+  const info = JSON.parse(runInfo);
+  if (info.backend !== 'claude') return 'it has Claude rows and no `run.json`';
+  // Served ids carry a date suffix (`claude-x-20260101`), so a row matches when it starts with the requested id.
+  const other = info.model && rows.map(l => { try { return JSON.parse(l).model; } catch { return undefined; } })
+    .find(m => m && !m.startsWith(info.model.replace(/-latest$/, '')));
+  return other ? `it has rows from \`${other}\` and no \`run.json\`` : null;
 }
 
 /** Per-row extras from an openai run: the server's model id, reasoning length, and why the reply didn't parse. */
