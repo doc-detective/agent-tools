@@ -6,7 +6,9 @@
 #
 # <run> is the training run's folder under ~/ft/runs in WSL. Results go to the flows
 # .claude/hillclimb/ft-<run>-spec-generation and ft-<run>-inline. `base` is variant
-# `baseline`; a checkpoint is variant v<records trained / 100>, so v5 saw 500 records.
+# `baseline`; a checkpoint is variant v<records trained>, so v500 saw 500 records.
+# A checkpoint is served as <checkpoint>-<adapter hash>; retrained weights under the same
+# name then stop at the runners' model check instead of resuming the old rows.
 # Args after `--` go to both runners, for example `--approve-harness` on a first run.
 # Windows (Git Bash) with WSL; the environment is as for evals/training-data/filter.mjs.
 set -euo pipefail
@@ -35,8 +37,11 @@ for ck in "${CKPTS[@]}"; do
   if [ "$ck" = base ]; then variant=baseline alias=qwen3.5-4b-base-short
   else
     records=$(wsl "python3 -c 'import json;print(json.load(open(\"$WSL_RUN/$ck/train_state.json\"))[\"records\"])'")
-    variant=v$((records / 100)) alias=$ck
-    gguf="$LORA_DIR/$ck.gguf"
+    # The weights' hash names the GGUF and the served model, so retrained weights never
+    # reuse an old conversion or resume an old variant's rows.
+    fp=$(wsl "sha1sum $WSL_RUN/$ck/adapter_model.safetensors" | cut -c1-8)
+    variant=v$records alias=$ck-$fp
+    gguf="$LORA_DIR/$alias.gguf"
     [ -f "$gguf" ] || wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
       --base \$(ls -d ~/.cache/huggingface/hub/models--*[Qq]wen3.5-4[Bb]*/snapshots/* | head -1) \
       --outfile '/mnt/c${gguf#/c}' $WSL_RUN/$ck > /dev/null"

@@ -277,7 +277,10 @@ describe('review round: empty replies, model pinning, substitution usage, separa
     try {
       writeFileSync(join(cdir, 'doc.md'), '# A\n');
       const c = { cdir, docFile: 'doc.md', ext: '.md', spec: null, expected: { steps: [] } };
-      assert.equal(gradeRun(c, { text: '# A\n', dry: { tests: [] }, parse_error: 'empty' }).grade.comment_only, 0);
+      const bad = gradeRun(c, { text: '# A\n', dry: { tests: [] }, parse_error: 'empty' });
+      assert.equal(bad.grade.comment_only, 0);
+      assert.equal(bad.explanation.comment_only, 'unusable reply: empty');
+      assert.equal(bad.explanation.complete, 'unusable reply: empty');
       assert.equal(gradeRun(c, { text: '# A\n', dry: { tests: [] } }).grade.comment_only, 1);
     } finally { rmSync(cdir, { recursive: true, force: true }); }
   });
@@ -326,6 +329,9 @@ describe('served-model pinning', () => {
     assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":"b.gguf"}\n').error, /`a\.gguf`.*`b\.gguf`/);
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":null}\n').error, /no served model/);
+    // A torn last line (the run stopped mid-write) is left to the runners' recovery.
+    assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_mo'), { served: 'a.gguf' });
+    assert.match(servedPin('{"served_mo\n{"served_model":"a.gguf"}\n').error, /no served model/);
   });
 });
 
