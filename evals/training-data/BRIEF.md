@@ -78,6 +78,7 @@ Put in the traps real docs have, and record each one in `must_not`:
 - Give every step a kebab-case `stepId`. Use one test per procedure, with a `testId`.
 - Test what the page tells the reader to do, and check the outcome the page states. Leave out everything in `must_not`.
 - Copy element text and expected output character for character from the materials.
+- For manni, use only commands, flags, config keys and schema ids that appear in `manni/`. The built-in schema ids, such as `google:okf:0.1`, are listed in `manni/docs/meta/reference/built-in-schemas.mdx`.
 - Every spec must validate against `spec_v3`.
 - For inline, use the comment syntax for the page's format from the inline skill. Put each step after the text it checks, and keep `test` and `test end` in pairs. Change nothing else in the page.
 

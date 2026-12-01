@@ -63,6 +63,11 @@ describe('checkRecord', () => {
     assert.match(checkRecord({ ...gen, doc_path: '../victim.md' }), /`doc_path`/);
     assert.match(checkRecord({ ...gen, doc_path: 'C:/victim.md' }), /`doc_path`/);
   });
+  it('rejects a page that copies an eval page', () => {
+    const evalPage = 'Run `manni meta schemas` to list every built-in schema id the registry knows.\n';
+    assert.match(checkRecord({ ...gen, doc: `# X\n\n${evalPage}` }, [evalPage]), /eval page/);
+    assert.equal(checkRecord(gen, [evalPage]), null);
+  });
   it('rejects reasoning over 150 words', () => {
     assert.match(checkRecord({ ...gen, reasoning: 'word '.repeat(151) }), /150 words/);
   });

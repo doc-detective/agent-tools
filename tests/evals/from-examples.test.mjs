@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { recordsFor, overlaps } from '../../evals/training-data/from-examples.mjs';
+import { recordsFor, overlaps, stripTests } from '../../evals/training-data/from-examples.mjs';
 import { checkRecord } from '../../evals/training-data/filter.mjs';
 
 const spec = { tests: [{ testId: 'open', steps: [{ goTo: 'http://localhost:8092/index.html' }] }] };
@@ -41,6 +41,14 @@ describe('from-examples recordsFor', () => {
   it('makes nothing without a standalone spec', () => {
     const { 'standalone.spec.json': _, ...rest } = files;
     assert.deepEqual(recordsFor('x', rest, 0), []);
+  });
+});
+
+describe('stripTests', () => {
+  it('removes MDX and HTML-comment test markup, keeping the prose and other comments', () => {
+    const page = '# Schemas\n\nRun `manni meta schemas`.\n\n{/* test {"testId":"t"} */}\n{/* step {"runShell":{"command":"x",\n  "exitCodes":[0]}} */}\n{/* test end */}\n{/* cite x */}\n'
+      + '<!-- test {"testId":"u"} -->\nText.\n<!-- step {"goTo":"y"} -->\n<!-- test end -->\n<!-- note -->\n';
+    assert.equal(stripTests(page), '# Schemas\n\nRun `manni meta schemas`.\n\n{/* cite x */}\nText.\n<!-- note -->\n');
   });
 });
 

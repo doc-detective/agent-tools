@@ -16,6 +16,7 @@ import { skillPrompt } from '../lib/openai-run.mjs';
 import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
 import * as spec from '../spec-generation/grade.mjs';
 import * as inline from '../inline/grade.mjs';
+import { evalPages, overlaps } from './from-examples.mjs';
 
 // The eval runners' instructions; a test keeps them in step with run-eval.mjs.
 export const SPEC_INSTRUCTION = 'You have no tools: you can\'t read files, run commands, or validate. '
@@ -35,14 +36,15 @@ const answerOf = r => r.answer && typeof r.answer === 'object' && !Array.isArray
 
 const leaves = p => isAbsolute(p) || /^[a-z]:/i.test(p) || normalize(p).split(/[\\/]/).includes('..');
 
-/** Why a record can't be used, or null. */
-export function checkRecord(r) {
+/** Why a record can't be used, or null. `pages` are eval pages a record must not copy. */
+export function checkRecord(r, pages = []) {
   if (!['generate', 'inline'].includes(r?.task)) return '`task` must be `generate` or `inline`.';
   if (!SLICES.includes(r.slice)) return `\`slice\` must be one of ${SLICES.map(s => `\`${s}\``).join(', ')}.`;
   if (!EXT[r.format]) return `\`format\` must be one of ${Object.keys(EXT).map(s => `\`${s}\``).join(', ')}.`;
   if (typeof r.doc_path !== 'string' || extname(r.doc_path) !== EXT[r.format]) return `\`doc_path\` must end in \`${EXT[r.format]}\`.`;
   if (leaves(r.doc_path)) return `\`doc_path\` \`${r.doc_path}\` leaves the workspace.`;
   if (typeof r.doc !== 'string' || !r.doc.trim()) return '`doc` is empty.';
+  if (pages.length && overlaps(r.doc, pages)) return '`doc` copies wording from an eval page.';
   if (typeof answerOf(r) !== 'string' || !answerOf(r).trim()) return '`answer` is empty.';
   if (String(r.reasoning ?? '').trim().split(/\s+/).length > 150) return '`reasoning` is over 150 words.';
   for (const p of Object.keys(r.workspace ?? {}))
@@ -132,6 +134,7 @@ async function main(argv) {
   const { input, out, rejects, concurrency } = a;
   writeFileSync(out, ''); writeFileSync(rejects, '');
   spec.checkToolchain();
+  const pages = evalPages();
 
   const lines = readFileSync(input, 'utf8').split(/\r?\n/).filter(l => l.trim());
   let kept = 0, done = 0, next = 0;
@@ -141,7 +144,7 @@ async function main(argv) {
       const n = next++;
       let r;
       try { r = JSON.parse(lines[n]); } catch { reject(`line ${n + 1}`, 'Not valid JSON.'); continue; }
-      const bad = checkRecord(r);
+      const bad = checkRecord(r, pages);
       if (bad) reject(r?.id ?? `line ${n + 1}`, bad);
       else {
         try {

@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { REPO, PLUGIN_DIR } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
+import { stripTests } from './from-examples.mjs';
 
 const WIN = process.platform === 'win32';
 const outArg = process.argv.indexOf('--out');
@@ -88,7 +89,7 @@ const docOf = dir => readFileSync(join(dir, readdirSync(dir).find(n => /^doc\./.
 const sourceOf = dir => { try { return JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8')).source?.split('@')[0]; } catch { return undefined; } };
 const flows = [['spec-generation', specDir], ['inline', inlineDir]].map(([flow, dirOf]) => ({ flow, dirOf, ...state(flow) }));
 // Both flows' held-out pages first: a page held out in one flow can be a train case in the other.
-const heldDocs = new Set(), heldSources = new Set(), holdout = [], dropped = [], skipped = [];
+const heldDocs = new Set(), heldSources = new Set(), holdout = [], stripped = [], skipped = [];
 for (const { dirOf, test_ids } of flows)
   for (const id of test_ids) {
     // Framed to the generator as docs we already have tests for.
@@ -97,17 +98,18 @@ for (const { dirOf, test_ids } of flows)
     const source = sourceOf(dirOf(id));
     if (!source) continue;
     heldSources.add(source);
-    // A held-out case cut from a real page: drop that page, whose inline tests are the answer.
+    // A held-out case cut from a real page: keep the page's facts (schema names, config keys)
+    // but strip its inline tests, which are the answer. Records that copy its wording are dropped later.
     const page = [['doc-detective/docs/fern/pages/', 'doc-detective-docs/'], ['manni/docs/src/content/docs/', 'manni/docs/']]
       .map(([from, to]) => source.startsWith(from) && to + source.slice(from.length)).find(Boolean);
-    if (page && existsSync(join(OUT, page))) { rmSync(join(OUT, page)); dropped.push(page); }
+    if (page && existsSync(join(OUT, page))) { writeFileSync(join(OUT, page), stripTests(readFileSync(join(OUT, page), 'utf8'))); stripped.push(page); }
   }
 for (const { flow, dirOf, train_ids } of flows)
   for (const id of train_ids) {
     if (heldDocs.has(docOf(dirOf(id))) || heldSources.has(sourceOf(dirOf(id)))) { skipped.push(`${flow}/${id}`); continue; }
     copy(dirOf(id), join('examples', flow, id));
   }
-console.log(`Left out ${dropped.length} held-out source pages, and ${skipped.length} examples that share a held-out page${skipped.length ? `: ${skipped.join(', ')}` : ''}.`);
+console.log(`Stripped the tests from ${stripped.length} held-out source pages, and left out ${skipped.length} examples that share a held-out page${skipped.length ? `: ${skipped.join(', ')}` : ''}.`);
 writeFileSync(join(OUT, 'existing-tests.txt'), holdout.join('\n') + '\n');
 
 console.log(`Wrote the bundle to ${OUT}.`);

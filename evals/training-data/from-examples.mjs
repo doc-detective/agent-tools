@@ -38,6 +38,11 @@ export function recordsFor(name, files, index) {
   return recs;
 }
 
+/** The page without its Doc Detective markup (`test`, `step`, `ignore` comments, MDX or HTML), so it shows the facts but not the tests. */
+export function stripTests(text) {
+  return text.replace(/^[ \t]*(?:\{\/\*\s*(?:test|step|ignore)\b[\s\S]*?\*\/\}|<!--\s*(?:test|step|ignore)\b[\s\S]*?-->)[ \t]*\r?\n?/gm, '');
+}
+
 /** True when the text shares a line of 40+ characters, other than a markup declaration, with any of the pages. */
 export function overlaps(text, pages) {
   const long = s => s.split(/\r?\n/).map(l => l.trim()).filter(l => l.length >= 40 && !/^<[!?]/.test(l));
@@ -45,7 +50,8 @@ export function overlaps(text, pages) {
   return long(text).some(l => seen.has(l));
 }
 
-function evalPages() {
+/** Every eval case's page, held out or not. */
+export function evalPages() {
   const pages = [];
   for (const root of ['spec-generation', 'inline'].map(f => join(REPO, 'evals', f)))
     for (const sub of readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory() && d.name.startsWith('cases')).map(d => d.name))
