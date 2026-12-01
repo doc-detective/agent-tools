@@ -69,7 +69,9 @@ export const backendInfo = a => a.backend === 'openai'
 export function servedPin(resultsText) {
   // A line that won't parse is a torn write; resume skips it wherever it is, and so does this.
   const all = String(resultsText ?? '').split('\n').flatMap(l => {
-    try { return [JSON.parse(l).served_model]; } catch { return []; }
+    let row;
+    try { row = JSON.parse(l); } catch { return []; }
+    return [row?.served_model];
   });
   // A row that can't name its model can't be checked against the others.
   if (all.some(id => !id)) return { error: 'it has a row with no served model' };
