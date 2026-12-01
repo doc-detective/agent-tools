@@ -329,9 +329,11 @@ describe('served-model pinning', () => {
     assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":"b.gguf"}\n').error, /`a\.gguf`.*`b\.gguf`/);
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":null}\n').error, /no served model/);
-    // A torn last line (the run stopped mid-write) is left to the runners' recovery.
+    // A torn line (a run stopped mid-write) is skipped, as resume skips it, even once a
+    // later resume has appended rows after it.
     assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_mo'), { served: 'a.gguf' });
-    assert.match(servedPin('{"served_mo\n{"served_model":"a.gguf"}\n').error, /no served model/);
+    assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_mo\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
+    assert.match(servedPin('{"served_mo\n{"prompt_id":"x"}\n').error, /no served model/);
   });
 });
 
