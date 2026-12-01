@@ -25,15 +25,18 @@ const need = name => process.env[name] || (console.error(`Couldn't build the bun
 const DD_REPO = need('DD_REPO'), MANNI_DOCS = need('MANNI_DOCS');
 need('MANNI_PREFIX');
 
+// Marks a folder this builder made, so a rebuild may replace it. A source folder never has it.
+const MARK = '.training-bundle';
 // The builder replaces only its own output: never a source, or a folder holding one, or a folder that isn't a bundle.
 const holds = (dir, p) => { const r = relative(dir, resolve(p)); return !r.startsWith('..') && !isAbsolute(r); };
 if ([REPO, DD_REPO, MANNI_DOCS, PLUGIN_DIR].some(p => holds(OUT, p))
-  || (existsSync(OUT) && readdirSync(OUT).length && !existsSync(join(OUT, 'BRIEF.md')))) {
+  || (existsSync(OUT) && readdirSync(OUT).length && !existsSync(join(OUT, MARK)))) {
   console.error(`Couldn't build the bundle: \`--out\` ${OUT} isn't empty or a previous bundle. Pick another folder.`);
   process.exit(2);
 }
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
+writeFileSync(join(OUT, MARK), '');
 const copy = (from, to) => cpSync(from, join(OUT, to), { recursive: true, filter: s => !/node_modules/.test(s) });
 
 // 1. Skills, as the eval's system prompt sees them: the built plugin's SKILL.md and references.
