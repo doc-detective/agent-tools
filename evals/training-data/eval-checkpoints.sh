@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Evaluates LoRA checkpoints from train.py, and the base model, on spec-generation and
+# inline: one llama-server per checkpoint, the short prompt, thinking off.
+#
+#   bash evals/training-data/eval-checkpoints.sh <run> <checkpoint|base>... [-- <run-eval args>]
+#
+# <run> is the training run's folder under ~/ft/runs in WSL. Results go to the flows
+# .claude/hillclimb/ft-<run>-spec-generation and ft-<run>-inline. `base` is variant
+# `baseline`; a checkpoint is variant v<records trained / 100>, so v5 saw 500 records.
+# Args after `--` go to both runners, for example `--approve-harness` on a first run.
+# Windows (Git Bash) with WSL; the environment is as for evals/training-data/filter.mjs.
+set -euo pipefail
+AT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$AT"
+RUN=${1:?usage: eval-checkpoints.sh <run> <checkpoint|base>... [-- <run-eval args>]}; shift
+CKPTS=(); while (($#)) && [ "$1" != -- ]; do CKPTS+=("$1"); shift; done; [ "${1:-}" = -- ] && shift
+WSL_RUN=/home/hawkeyexl/ft/runs/$RUN
+BASE_GGUF=${BASE_GGUF:-'C:\Users\hawkeyexl\.hawkeyexl-inference\models\Qwen3.5-4B-Q8_0.gguf'}
+LLAMA=${LLAMA_SERVER:-/c/llama/llama-server.exe}
+LORA_DIR="$AT/.tmp/lora/$RUN"; mkdir -p "$LORA_DIR"
+export DD_REPO=${DD_REPO:-'C:\Users\hawkeyexl\Documents\Workspaces\doc-detective\.claude\worktrees\finetuned-llm-doc-detective-69059a'}
+export MANNI_PREFIX="$(cygpath -w "$AT/.tmp/npm-global")" MANNI_VERSION=2.6.0 DD_NODE_DIR="$(dirname "$(which node)")"
+wsl() { command wsl -d Ubuntu-22.04 -u hawkeyexl -- bash -lc "$1"; }
+
+for f in spec-generation inline; do
+  d=".claude/hillclimb/ft-$RUN-$f"
+  [ -f "$d/_state.json" ] || { mkdir -p "$d"; sed "s/\"flow\": \"local-$f\"/\"flow\": \"ft-$RUN-$f\"/" ".claude/hillclimb/local-$f/_state.json" > "$d/_state.json"; }
+done
+
+SERVER=
+stop() { [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null || true; SERVER=; }
+trap stop EXIT
+
+for ck in "${CKPTS[@]}"; do
+  lora=()
+  if [ "$ck" = base ]; then variant=baseline alias=qwen3.5-4b-base-short
+  else
+    records=$(wsl "python3 -c 'import json;print(json.load(open(\"$WSL_RUN/$ck/train_state.json\"))[\"records\"])'")
+    variant=v$((records / 100)) alias=$ck
+    gguf="$LORA_DIR/$ck.gguf"
+    [ -f "$gguf" ] || wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
+      --base \$(ls -d ~/.cache/huggingface/hub/models--*[Qq]wen3.5-4[Bb]*/snapshots/* | head -1) \
+      --outfile '/mnt/c${gguf#/c}' $WSL_RUN/$ck > /dev/null"
+    lora=(--lora "$(cygpath -w "$gguf")")
+  fi
+  echo "== $ck -> $variant"
+  "$LLAMA" -m "$BASE_GGUF" "${lora[@]}" -a "$alias" --port 8080 -ngl 99 -c 196608 -np 4 -n 8192 \
+    --chat-template-kwargs '{"enable_thinking":false}' > "$LORA_DIR/$ck.server.log" 2>&1 &
+  SERVER=$!
+  until curl -sf http://127.0.0.1:8080/health > /dev/null; do
+    kill -0 "$SERVER" 2>/dev/null || { echo "Couldn't start llama-server for $ck. See $LORA_DIR/$ck.server.log." >&2; exit 1; }
+    sleep 2
+  done
+  for f in spec-generation inline; do
+    node "evals/$f/run-eval.mjs" --flow ".claude/hillclimb/ft-$RUN-$f" --variant "$variant" \
+      --backend openai --model "$alias" --prompt short --concurrency 4 "$@" | tail -2 \
+      || echo "$f $variant: some cases failed; see its results.jsonl."
+  done
+  stop
+done
