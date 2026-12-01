@@ -23,8 +23,9 @@ export function splitThink(text) {
   const close = s.indexOf('</think>');
   if (close >= 0) {
     const reasoning = s.slice(0, close).replace(/^\s*<think>/, '');
-    // Drop only the blank lines after the tag: a document's indentation and final newline are part of it.
-    return { content: s.slice(close + '</think>'.length).replace(/^(?:[ \t]*\r?\n)+/, ''), reasoning, reasoning_chars: reasoning.length };
+    // Drop only the chat template's separator (up to two line breaks): a document's own leading
+    // blank line, indentation, and final newline are part of it.
+    return { content: s.slice(close + '</think>'.length).replace(/^\r?\n(?:\r?\n)?/, ''), reasoning, reasoning_chars: reasoning.length };
   }
   const open = s.match(/^\s*<think>/);
   if (open) { const reasoning = s.slice(open[0].length); return { content: '', reasoning, reasoning_chars: reasoning.length }; }

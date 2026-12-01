@@ -24,6 +24,11 @@ describe('splitThink', () => {
     assert.equal(splitThink('<think>x</think>\n\n  indented\nlast\n').content, '  indented\nlast\n');
     assert.equal(splitThink('  indented\n').content, '  indented\n');
   });
+  it('drops only the template\'s separator, so a document that starts with a blank line keeps it', () => {
+    assert.equal(splitThink('<think>x</think>\n\n\nfirst\n').content, '\nfirst\n');
+    assert.equal(splitThink('<think>x</think>\r\n\r\nfirst').content, 'first');
+    assert.equal(splitThink('<think>x</think>first').content, 'first');
+  });
   it('passes plain content through', () => {
     assert.deepEqual(splitThink('hello'), { content: 'hello', reasoning: '', reasoning_chars: 0 });
   });
