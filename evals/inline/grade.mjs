@@ -286,7 +286,8 @@ export function gradeRun(c, run) {
   const steps = tests.flatMap(t => t.steps.map(bare));
   const cov = c.spec ? specCoverage(c.spec, tests) : coverage(c.expected.steps, declared(tests).flatMap(t => t.steps.map(bare)));
   const place = placement(original, cmp, tests);
-  const comment_only = run.text != null && cmp.ok ? 1 : 0;
+  // An unusable reply leaves the original in place, which would otherwise pass as "only comments added".
+  const comment_only = run.text != null && !run.parse_error && cmp.ok ? 1 : 0;
   return {
     grade: {
       complete: comment_only && cov.score === 1 ? 1 : 0,

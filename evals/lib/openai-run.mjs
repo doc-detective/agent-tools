@@ -209,13 +209,17 @@ export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = pr
   // llama-server reports its model file (`C:/models/Qwen3.5-4B-Q8_0.gguf`), not the requested name, so
   // the runners' exact-id check can't see a swap. Accept a served id whose file name contains the requested one.
   const served = data?.model;
+  const usage = { input_tokens: data?.usage?.prompt_tokens ?? 0, output_tokens: data?.usage?.completion_tokens ?? 0,
+                  cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   if (model && served && served !== model && !basename(served).toLowerCase().includes(model.toLowerCase()))
-    throw Object.assign(new Error(`Couldn't use the completion: the server ran \`${served}\`, not \`${model}\`.`), { failure_class: 'serving_substitution' });
+    throw Object.assign(new Error(`Couldn't use the completion: the server ran \`${served}\`, not \`${model}\`.`),
+      { failure_class: 'serving_substitution', model: served, usage });
   const choice = data?.choices?.[0] ?? {};
   const msg = choice.message ?? {};
-  // llama-server's --reasoning-format puts reasoning in reasoning_content; otherwise it's inline.
-  const think = splitThink(msg.content);
+  // llama-server's --reasoning-format puts reasoning in reasoning_content; then the content is all
+  // answer, even if it contains `</think>`. Otherwise the reasoning is inline.
   const separate = String(msg.reasoning_content ?? '');
+  const think = separate ? { content: String(msg.content ?? ''), reasoning: '', reasoning_chars: 0 } : splitThink(msg.content);
   return {
     model: model ?? data?.model ?? null,
     served_model: data?.model ?? null,
@@ -225,8 +229,7 @@ export async function runOpenAI({ baseUrl = DEFAULT_BASE_URL, model, apiKey = pr
     finish_reason: choice.finish_reason ?? null,
     // The runners' `max_tokens` rule is Claude's name for this; the report keys on `status`.
     ...(choice.finish_reason === 'length' ? { status: 'truncated' } : {}),
-    usage: { input_tokens: data?.usage?.prompt_tokens ?? 0, output_tokens: data?.usage?.completion_tokens ?? 0,
-             cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    usage,
     cost_usd_reported: 0,
   };
 }

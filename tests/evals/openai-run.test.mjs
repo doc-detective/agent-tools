@@ -114,7 +114,7 @@ describe('runOpenAI', () => {
   it('posts to /chat/completions and maps usage, reasoning, and finish reason', async () => {
     const fetchImpl = ok({
       model: 'C:/m/Qwen-Q8_0.gguf',
-      choices: [{ message: { content: '<think>hm</think>{"x":1}', reasoning_content: 'abc' }, finish_reason: 'stop' }],
+      choices: [{ message: { content: '{"x":1}', reasoning_content: 'abcde' }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 10, completion_tokens: 5 },
     });
     const r = await runOpenAI({ baseUrl: 'http://h:1/v1/', model: 'qwen', apiKey: 'k', system: 'S', user: 'U', fetchImpl });
@@ -260,5 +260,47 @@ describe('resumeConflict', () => {
     assert.match(resumeConflict(null, '{"prompt_id":"a"}\n', claude), /no model/);
     const noModel = JSON.stringify({ backend: 'claude', model: null }, null, 2) + '\n';
     assert.match(resumeConflict(null, '{"prompt_id":"a","model":"m"}\n', noModel), /`--model`/);
+  });
+});
+
+describe('review round: empty replies, model pinning, substitution usage, separate reasoning', () => {
+  const streamed = events => async () => new Response(new ReadableStream({ start(c) {
+    c.enqueue(new TextEncoder().encode(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join(''))); c.close(); } }),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } });
+
+  it('gives no comment-only credit to a reply that could not be used', async () => {
+    const { gradeRun } = await import('../../evals/inline/grade.mjs');
+    const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const cdir = mkdtempSync(join(tmpdir(), 'inl-'));
+    try {
+      writeFileSync(join(cdir, 'doc.md'), '# A\n');
+      const c = { cdir, docFile: 'doc.md', ext: '.md', spec: null, expected: { steps: [] } };
+      assert.equal(gradeRun(c, { text: '# A\n', dry: { tests: [] }, parse_error: 'empty' }).grade.comment_only, 0);
+      assert.equal(gradeRun(c, { text: '# A\n', dry: { tests: [] } }).grade.comment_only, 1);
+    } finally { rmSync(cdir, { recursive: true, force: true }); }
+  });
+
+  it('requires `--model` with the openai backend', () => {
+    for (const f of ['evals/inline/run-eval.mjs', 'evals/spec-generation/run-eval.mjs']) {
+      let err;
+      try { execFileSync(process.execPath, [f, '--backend', 'openai'], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { err = e; }
+      assert.equal(err?.status, 2, f);
+      assert.match(err.stderr, /`--backend openai` needs `--model`/, f);
+    }
+  });
+
+  it('keeps the served model and usage on a substitution error', async () => {
+    await assert.rejects(runOpenAI({ baseUrl: 'http://h/v1', model: 'qwen', system: 'S', user: 'U',
+      fetchImpl: streamed([{ model: 'bonsai.gguf', choices: [{ delta: { content: 'x' }, finish_reason: 'stop' }], usage: { prompt_tokens: 5, completion_tokens: 2 } }]) }),
+      e => e.failure_class === 'serving_substitution' && e.model === 'bonsai.gguf' && e.usage?.input_tokens === 5 && e.usage?.output_tokens === 2);
+  });
+
+  it('leaves the content alone when the server returns reasoning separately', async () => {
+    const r = await runOpenAI({ baseUrl: 'http://h/v1', system: 'S', user: 'U',
+      fetchImpl: streamed([{ choices: [{ delta: { reasoning_content: 'plan', content: 'Close it with </think> here.\n' }, finish_reason: 'stop' }] }]) });
+    assert.equal(r.content, 'Close it with </think> here.\n');
+    assert.equal(r.reasoning, 'plan');
   });
 });

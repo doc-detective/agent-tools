@@ -252,6 +252,7 @@ function parseArgs(argv) {
     else { eprint(`unknown argument: ${k}`); usage(); process.exit(2); }
   }
   if (!['claude', 'openai'].includes(a.backend)) { eprint(`Couldn't run: \`--backend\` must be \`claude\` or \`openai\`, got '${a.backend}'.`); usage(); process.exit(2); }
+  if (a.backend === 'openai' && !a.model) { eprint("Couldn't run: `--backend openai` needs `--model`, so every row in a variant comes from one model."); usage(); process.exit(2); }
   if (!/^(baseline|v[1-9]\d*)$/.test(a.variant)) {
     // The report only reads directories named 'baseline' or 'v<N>' - any other
     // name runs to completion but spends the pass into a directory the Summary,
