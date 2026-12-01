@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
 import { loadCases as loadInlineCases, makeWorkspace, dryRun, gradeRun } from './grade.mjs';
-import { runOpenAI, skillPrompt, unwrapDocument, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, systemPrompt, unwrapDocument, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
 
@@ -183,7 +183,7 @@ const DOC_INSTRUCTION = 'You have no tools: you can\'t read files, run commands,
 const docSystems = new Map();
 async function runCaseOpenAI(c, ctx, ws) {
   const skills = c.specFile ? ['doc-detective-inline'] : ['doc-detective-inline', 'doc-detective-generate'];
-  if (!docSystems.has(skills.length)) docSystems.set(skills.length, skillPrompt(skills, DOC_INSTRUCTION));
+  if (!docSystems.has(skills.length)) docSystems.set(skills.length, systemPrompt(skills, DOC_INSTRUCTION, ctx.prompt));
   const system = docSystems.get(skills.length);
   const doc = readFileSync(join(ws, c.docPath), 'utf8');
   const user = [c.prompt,
@@ -228,7 +228,7 @@ let runArgs; // the parsed flags, for the backend fields perfFrom adds to each r
 function parseArgs(argv) {
   const a = { flow: '.claude/hillclimb/flow', variant: 'baseline',
               model: undefined, reps: 1, concurrency: 4, timeoutS: 1800,
-              approveHarness: false, backend: 'claude', baseUrl: DEFAULT_BASE_URL };
+              approveHarness: false, backend: 'claude', baseUrl: DEFAULT_BASE_URL, prompt: 'full' };
   // A flag at the end of argv would otherwise consume undefined - which for
   // --model equals the default and silently disables the served-model check.
   const val = (i) => { if (argv[i] === undefined) { eprint(`missing value for ${argv[i - 1]}`); usage(); process.exit(2); } return argv[i]; };
@@ -247,11 +247,14 @@ function parseArgs(argv) {
     }
     else if (k === '--backend') a.backend = val(++i);
     else if (k === '--base-url') a.baseUrl = val(++i);
+    else if (k === '--prompt') a.prompt = val(++i);
     else if (k === '--guided') { eprint("Couldn't run: `--guided` applies only to spec-generation. An inline reply is a whole document, not a spec."); usage(); process.exit(2); }
     else if (k === '-h' || k === '--help') { usage(); process.exit(0); }
     else { eprint(`unknown argument: ${k}`); usage(); process.exit(2); }
   }
   if (!['claude', 'openai'].includes(a.backend)) { eprint(`Couldn't run: \`--backend\` must be \`claude\` or \`openai\`, got '${a.backend}'.`); usage(); process.exit(2); }
+  if (!['full', 'short'].includes(a.prompt)) { eprint(`Couldn't run: \`--prompt\` must be \`full\` or \`short\`, got '${a.prompt}'.`); usage(); process.exit(2); }
+  if (a.prompt === 'short' && a.backend !== 'openai') { eprint("Couldn't run: `--prompt short` needs `--backend openai`."); usage(); process.exit(2); }
   if (a.backend === 'openai' && !a.model) { eprint("Couldn't run: `--backend openai` needs `--model`, so every row in a variant comes from one model."); usage(); process.exit(2); }
   if (!/^(baseline|v[1-9]\d*)$/.test(a.variant)) {
     // The report only reads directories named 'baseline' or 'v<N>' - any other
@@ -267,7 +270,7 @@ function parseArgs(argv) {
   return a;
 }
 function usage() {
-  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--split train|val|test] [--backend claude|openai] [--base-url URL] [--approve-harness]');
+  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--split train|val|test] [--backend claude|openai] [--base-url URL] [--prompt full|short] [--approve-harness]');
 }
 
 // Harness integrity gate. The hillclimb loop gets this runner command

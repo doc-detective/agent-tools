@@ -138,7 +138,7 @@ const REF_EXTS = ['', '.html', '.txt', '.json'];
 // Spec-generation eval: see grade.mjs for the case slices, workspaces, and grading.
 
 import { runClaude, buildPlugin, removeWorkspace } from '../lib/claude-run.mjs';
-import { runOpenAI, skillPrompt, guidedSchema, extractJson, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
+import { runOpenAI, systemPrompt, guidedSchema, extractJson, backendInfo, resumeConflict, servedPin, openaiPerf, DEFAULT_BASE_URL } from '../lib/openai-run.mjs';
 import { loadCases as loadSpecCases, makeWorkspace, ensureServers, usesServers, sessionEnv, checkToolchain, findSpec, runDocDetective, gradeRun, stepsOf } from './grade.mjs';
 
 // --- run (hooks) --------------------------------------------------------------------
@@ -190,7 +190,7 @@ const SPEC_INSTRUCTION = 'You have no tools: you can\'t read files, run commands
   + 'Reply with only the complete Doc Detective test spec as one JSON object, with no other text.';
 let specSystem;
 async function runCaseOpenAI(c, ctx, ws) {
-  specSystem ??= skillPrompt(['doc-detective-generate'], SPEC_INSTRUCTION);
+  specSystem ??= systemPrompt(['doc-detective-generate'], SPEC_INSTRUCTION, ctx.prompt);
   const out = `tests/${c.name}.spec.json`;
   const doc = readFileSync(join(ws, c.docPath), 'utf8');
   const user = `${c.prompt}\n\nThe spec will be saved to \`${out}\` and run from the repository root.\n\n`
@@ -235,7 +235,7 @@ function perfFrom(run) {
 function parseArgs(argv) {
   const a = { flow: '.claude/hillclimb/flow', variant: 'baseline',
               model: undefined, reps: 1, concurrency: 4, timeoutS: 1800,
-              approveHarness: false, backend: 'claude', baseUrl: DEFAULT_BASE_URL, guided: false };
+              approveHarness: false, backend: 'claude', baseUrl: DEFAULT_BASE_URL, guided: false, prompt: 'full' };
   // A flag at the end of argv would otherwise consume undefined - which for
   // --model equals the default and silently disables the served-model check.
   const val = (i) => { if (argv[i] === undefined) { eprint(`missing value for ${argv[i - 1]}`); usage(); process.exit(2); } return argv[i]; };
@@ -250,11 +250,14 @@ function parseArgs(argv) {
     else if (k === '--approve-harness') a.approveHarness = true;
     else if (k === '--backend') a.backend = val(++i);
     else if (k === '--base-url') a.baseUrl = val(++i);
+    else if (k === '--prompt') a.prompt = val(++i);
     else if (k === '--guided') a.guided = true;
     else if (k === '-h' || k === '--help') { usage(); process.exit(0); }
     else { eprint(`unknown argument: ${k}`); usage(); process.exit(2); }
   }
   if (!['claude', 'openai'].includes(a.backend)) { eprint(`Couldn't run: \`--backend\` must be \`claude\` or \`openai\`, got '${a.backend}'.`); usage(); process.exit(2); }
+  if (!['full', 'short'].includes(a.prompt)) { eprint(`Couldn't run: \`--prompt\` must be \`full\` or \`short\`, got '${a.prompt}'.`); usage(); process.exit(2); }
+  if (a.prompt === 'short' && a.backend !== 'openai') { eprint("Couldn't run: `--prompt short` needs `--backend openai`."); usage(); process.exit(2); }
   if (a.backend === 'openai' && !a.model) { eprint("Couldn't run: `--backend openai` needs `--model`, so every row in a variant comes from one model."); usage(); process.exit(2); }
   if (a.guided && a.backend !== 'openai') { eprint("Couldn't run: `--guided` needs `--backend openai`."); usage(); process.exit(2); }
   if (!/^(baseline|v[1-9]\d*)$/.test(a.variant)) {
@@ -271,7 +274,7 @@ function parseArgs(argv) {
   return a;
 }
 function usage() {
-  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--backend claude|openai] [--base-url URL] [--guided] [--approve-harness]');
+  eprint('usage: node run-eval.mjs --flow DIR --variant ID [--model ID] [--reps N] [--concurrency N] [--timeout-s N (0 = no ceiling)] [--backend claude|openai] [--base-url URL] [--prompt full|short] [--guided] [--approve-harness]');
 }
 
 // Harness integrity gate. The hillclimb loop gets this runner command

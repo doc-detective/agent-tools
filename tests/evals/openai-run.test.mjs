@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt, resumeConflict, servedPin } from '../../evals/lib/openai-run.mjs';
+import { splitThink, extractJson, unwrapDocument, buildRequest, runOpenAI, guidedSchema, skillPrompt, resumeConflict, servedPin, systemPrompt, backendInfo } from '../../evals/lib/openai-run.mjs';
 
 describe('splitThink', () => {
   it('strips a <think> block and keeps its length', () => {
@@ -326,5 +326,30 @@ describe('served-model pinning', () => {
     assert.deepEqual(servedPin('{"served_model":"a.gguf"}\n{"served_model":"a.gguf"}\n'), { served: 'a.gguf' });
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":"b.gguf"}\n').error, /`a\.gguf`.*`b\.gguf`/);
     assert.match(servedPin('{"served_model":"a.gguf"}\n{"served_model":null}\n').error, /no served model/);
+  });
+});
+
+describe('systemPrompt', () => {
+  it('is the full skill prompt by default', () => {
+    assert.equal(systemPrompt(['doc-detective-generate'], 'X.'), skillPrompt(['doc-detective-generate'], 'X.'));
+  });
+
+  it('is a few lines naming the task when short', () => {
+    const gen = systemPrompt(['doc-detective-generate'], 'Reply with JSON.', 'short');
+    assert.match(gen, /Doc Detective test spec/);
+    assert.ok(gen.endsWith('Reply with JSON.\n'));
+    assert.ok(gen.length < 500);
+    assert.doesNotMatch(gen, /SKILL\.md/);
+    const inl = systemPrompt(['doc-detective-inline', 'doc-detective-generate'], 'Reply with the doc.', 'short');
+    assert.match(inl, /inline/);
+    assert.equal(inl, systemPrompt(['doc-detective-inline'], 'Reply with the doc.', 'short'));
+  });
+});
+
+describe('backendInfo', () => {
+  it('records a short prompt, and leaves full-prompt runs as they were', () => {
+    const a = { backend: 'openai', baseUrl: 'u', guided: false };
+    assert.deepEqual(backendInfo(a), { backend: 'openai', base_url: 'u', guided: false });
+    assert.deepEqual(backendInfo({ ...a, prompt: 'short' }), { backend: 'openai', base_url: 'u', guided: false, prompt: 'short' });
   });
 });

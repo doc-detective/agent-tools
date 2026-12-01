@@ -62,7 +62,7 @@ export function unwrapDocument(text, original) {
 
 /** What each results row records about the backend; with the model, the variant's run.json. */
 export const backendInfo = a => a.backend === 'openai'
-  ? { backend: 'openai', base_url: a.baseUrl, guided: a.guided }
+  ? { backend: 'openai', base_url: a.baseUrl, guided: a.guided, ...(a.prompt === 'short' ? { prompt: 'short' } : {}) }
   : { backend: 'claude' };
 
 /** The served model id a variant's earlier rows pinned, for `runOpenAI({ pin })`, or `{ error }` when they disagree. */
@@ -152,6 +152,21 @@ export function skillPrompt(skills, instruction) {
         parts.push(`<file path="skills/${name}/references/${f}">\n${readFileSync(join(refs, f), 'utf8')}\n</file>`);
   }
   return `${parts.join('\n\n')}\n\n${instruction}\n`;
+}
+
+// `--prompt short`: a few lines naming the task instead of the skill files, for a model
+// fine-tuned on the task (training records use the same prompt; see evals/training-data).
+const SHORT = {
+  'doc-detective-generate': "You turn documentation procedures into Doc Detective test specs: JSON objects whose tests' steps check each documented action and result.",
+  'doc-detective-inline': "You add Doc Detective inline tests to documentation: test and step comments in the document's own markup, placed beside the text each step checks.",
+};
+
+/** The system prompt: the skill files (`full`), or the short task line for a fine-tuned model. */
+export function systemPrompt(skills, instruction, prompt = 'full') {
+  return prompt === 'short' ? `${SHORT[skills[0]]}
+
+${instruction}
+` : skillPrompt(skills, instruction);
 }
 
 /** A streamed completion folded back into the non-streamed response shape. */

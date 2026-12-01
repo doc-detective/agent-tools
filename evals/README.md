@@ -179,6 +179,7 @@ node evals/inline/run-eval.mjs --flow .claude/hillclimb/inline --variant v20 \
 - `--model` is required. The server's model file name must contain it, or the case fails as a serving substitution. A variant also pins the exact id its first reply reports, so a reply or resume from another file fails the same way.
 - `--base-url` defaults to `http://127.0.0.1:8080/v1`. Set `EVAL_OPENAI_API_KEY` for a server started with `--api-key`.
 - `--guided` (spec-generation only) sends doc-detective-common's `spec_v3` schema as a `json_schema` response format, which llama.cpp turns into a grammar. Annotations, `pattern`, `format`, and `if`/`then`/`not` are dropped from it first.
+- `--prompt short` replaces the skill files in the system prompt with one line naming the task, then the reply instruction. Use it for a model fine-tuned on that prompt; the training records in `evals/training-data` use the same line. The default, `--prompt full`, sends the skill files. A variant records `prompt: short` in `run.json`, so a resume can't mix the two.
 - `<think>` reasoning is stripped from the reply. Its length goes in each row's `reasoning_chars`, and the text goes in the trace.
 - Each row records `backend`, `base_url`, `guided`, and `served_model`, and cost is 0. The variant's `run.json` records the backend and model. A variant holds one backend and model, so resuming with others is refused.
 
