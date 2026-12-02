@@ -18,6 +18,7 @@ CKPTS=(); while (($#)) && [ "$1" != -- ]; do CKPTS+=("$1"); shift; done; [ "${1:
 WSL_RUN=/home/hawkeyexl/ft/runs/$RUN
 BASE_GGUF=${BASE_GGUF:-'C:\Users\hawkeyexl\.hawkeyexl-inference\models\Qwen3.5-4B-Q8_0.gguf'}
 LLAMA=${LLAMA_SERVER:-/c/llama/llama-server.exe}
+PORT=${PORT:-8095}  # off 8080, which other local servers often hold
 LORA_DIR="$AT/.tmp/lora/$RUN"; mkdir -p "$LORA_DIR"
 export DD_REPO=${DD_REPO:-'C:\Users\hawkeyexl\Documents\Workspaces\doc-detective\.claude\worktrees\finetuned-llm-doc-detective-69059a'}
 export MANNI_PREFIX="$(cygpath -w "$AT/.tmp/npm-global")" MANNI_VERSION=2.6.0 DD_NODE_DIR="$(dirname "$(which node)")"
@@ -48,16 +49,16 @@ for ck in "${CKPTS[@]}"; do
     lora=(--lora "$(cygpath -w "$gguf")")
   fi
   echo "== $ck -> $variant"
-  "$LLAMA" -m "$BASE_GGUF" "${lora[@]}" -a "$alias" --port 8080 -ngl 99 -c 196608 -np 4 -n 8192 \
+  "$LLAMA" -m "$BASE_GGUF" "${lora[@]}" -a "$alias" --port "$PORT" -ngl 99 -c 196608 -np 4 -n 8192 \
     --chat-template-kwargs '{"enable_thinking":false}' > "$LORA_DIR/$ck.server.log" 2>&1 &
   SERVER=$!
-  until curl -sf http://127.0.0.1:8080/health > /dev/null; do
+  until curl -sf "http://127.0.0.1:$PORT/health" > /dev/null; do
     kill -0 "$SERVER" 2>/dev/null || { echo "Couldn't start llama-server for $ck. See $LORA_DIR/$ck.server.log." >&2; exit 1; }
     sleep 2
   done
   for f in spec-generation inline; do
     node "evals/$f/run-eval.mjs" --flow ".claude/hillclimb/ft-$RUN-$f" --variant "$variant" \
-      --backend openai --model "$alias" --prompt short --concurrency 4 "$@" | tail -2 \
+      --backend openai --base-url "http://127.0.0.1:$PORT/v1" --model "$alias" --prompt short --concurrency 4 "$@" | tail -2 \
       || echo "$f $variant: some cases failed; see its results.jsonl."
   done
   stop
