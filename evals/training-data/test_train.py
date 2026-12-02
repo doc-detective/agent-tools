@@ -14,11 +14,12 @@ for w in range(0, 1000, 100):  # each window of 100 keeps the 60/30/10 mix
 assert [r['i'] for r in o if r['slice'] == 'web'][:5] != [0, 1, 2, 3, 4], 'shuffled within a slice'
 assert order(recs, 1) != o, 'a new order per epoch'
 assert order(recs, 0) == o, 'the same order for the same seed, so `--resume` can skip what was seen'
-assert resume_start({'records': 900, 'per_epoch': 5600}, 4, 5600) == 900
-assert resume_start({'records': 900}, 4, 5600) == 900, 'checkpoints from before per_epoch was recorded'
-for bad in ({'records': 902}, {'records': 12, 'per_epoch': 8}, {'records': 12}):  # the last: an old checkpoint past epoch 1
+assert resume_start({'records': 900, 'per_epoch': 5600}, 4, 5600, 2) == 900
+assert resume_start({'records': 900}, 4, 5600, 1) == 900, 'an old checkpoint, one epoch: no boundary to move'
+for bad, epochs in (({'records': 902}, 1), ({'records': 12, 'per_epoch': 8}, 2),
+                    ({'records': 8}, 2)):  # the last: an old checkpoint whose epoch boundary may have moved
     try:
-        resume_start(bad, 4, 10); raise AssertionError(f'accepted {bad}')
+        resume_start(bad, 4, 10, epochs); raise AssertionError(f'accepted {bad}')
     except ValueError:
         pass
 

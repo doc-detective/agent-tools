@@ -38,7 +38,7 @@ def checkpoint_name(name, records, per_epoch):
     return f'{name}_epoch{epoch}_step{records - (epoch - 1) * per_epoch:05d}'
 
 
-def resume_start(state, per_step, per_epoch):
+def resume_start(state, per_step, per_epoch, epochs):
     """Records a checkpoint has seen, from its train_state.json: where `--resume` picks up.
     The epoch size must match, or the regenerated stream would skip or repeat records."""
     n = state['records']
@@ -48,10 +48,11 @@ def resume_start(state, per_step, per_epoch):
         if state['per_epoch'] != per_epoch:
             raise ValueError(f'Couldn\'t resume: the checkpoint\'s epochs held {state["per_epoch"]} records, these settings '
                              f'give {per_epoch}. Use the `--batch` x `--accum` it was trained with.')
-    # An older checkpoint doesn't record its epoch size. Within epoch 1 the order doesn't depend
-    # on it, so skipping is exact; past that, the boundary may have moved.
-    elif n >= per_epoch:
-        raise ValueError(f'Couldn\'t resume: the checkpoint is past its first epoch and doesn\'t record its epoch size.')
+    # An older checkpoint doesn't record its epoch size. With one epoch the order doesn't depend
+    # on it, so skipping is exact; with more, the epoch boundary may have moved.
+    elif epochs > 1:
+        raise ValueError('Couldn\'t resume: the checkpoint doesn\'t record its epoch size, so it can only resume '
+                         'a one-epoch run (`--epochs 1`).')
     return n
 
 
@@ -124,7 +125,7 @@ def main():
     start = 0
     if resume_state:
         try:
-            start = resume_start(resume_state, per_step, per_epoch)
+            start = resume_start(resume_state, per_step, per_epoch, a.epochs)
         except ValueError as e:
             p.error(str(e))
 
