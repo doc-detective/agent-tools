@@ -4,6 +4,7 @@
   python train.py --train train.jsonl --name qwen35-4b-dd --out runs
       [--model Qwen/Qwen3.5-4B] [--epochs 1] [--every 100] [--max-records N]
       [--seq-len 8192] [--rank 16] [--lr 2e-4] [--batch 2] [--accum 2] [--seed 0]
+      [--resume <checkpoint folder>]
 
 Each epoch gets its own stratified shuffle: every task/slice is shuffled, then the
 slices are interleaved by jittered position, so each window of `--every` records holds
@@ -37,6 +38,14 @@ def checkpoint_name(name, records, per_epoch):
     return f'{name}_epoch{epoch}_step{records - (epoch - 1) * per_epoch:05d}'
 
 
+def resume_start(state, per_step):
+    """Records a checkpoint has seen, from its train_state.json: where `--resume` picks up."""
+    n = state['records']
+    if n % per_step:
+        raise ValueError(f'Couldn\'t resume: {n} records is not a multiple of `--batch` x `--accum` ({per_step}).')
+    return n
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--train', required=True)
@@ -52,10 +61,18 @@ def main():
     p.add_argument('--batch', type=int, default=2)
     p.add_argument('--accum', type=int, default=2)
     p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--resume', help='a checkpoint folder: load its adapter and skip the records it saw '
+                                    '(same --train, --seed and --epochs; optimizer state starts fresh)')
     a = p.parse_args()
     per_step = a.batch * a.accum
     if a.every % per_step:
         p.error(f'`--every` ({a.every}) must be a multiple of `--batch` x `--accum` ({per_step}).')
+    start = 0
+    if a.resume:
+        try:
+            start = resume_start(json.loads((Path(a.resume) / 'train_state.json').read_text()), per_step)
+        except ValueError as e:
+            p.error(str(e))
 
     from unsloth import FastModel  # first, so it can patch transformers
     import torch
@@ -68,6 +85,13 @@ def main():
                                      finetune_vision_layers=False, finetune_language_layers=True,
                                      finetune_attention_modules=True, finetune_mlp_modules=True,
                                      use_gradient_checkpointing='unsloth', random_state=a.seed)
+    if a.resume:
+        from peft import set_peft_model_state_dict
+        from safetensors.torch import load_file
+        r = set_peft_model_state_dict(model, load_file(str(Path(a.resume) / 'adapter_model.safetensors')))
+        if getattr(r, 'unexpected_keys', None):
+            raise SystemExit(f"Couldn't resume: {len(r.unexpected_keys)} adapter weights don't match the model.")
+        print(f'Resumed from {a.resume} after {start} records.')
 
     def encode(r):
         msgs = r['messages']
@@ -99,16 +123,17 @@ def main():
         stream += order([{**x, 'task': x['_slice'][0], 'slice': x['_slice'][1]} for x in encoded], a.seed + e)[:per_epoch]
     if a.max_records:
         stream = stream[:a.max_records - a.max_records % per_step]
-    stream = [{k: x[k] for k in ('input_ids', 'attention_mask', 'labels')} for x in stream]
-    print(f'Training on {len(stream)} records, {per_epoch} per epoch, an adapter every {a.every}.')
+    total = len(stream)
+    stream = [{k: x[k] for k in ('input_ids', 'attention_mask', 'labels')} for x in stream[start:]]
+    print(f'Training on records {start + 1}-{total}, {per_epoch} per epoch, an adapter every {a.every}.')
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
 
     class Save(TrainerCallback):
         def on_step_end(self, args, state, control, **kw):
-            seen = state.global_step * per_step
-            if seen % a.every == 0 or seen == len(stream):
+            seen = start + state.global_step * per_step
+            if seen % a.every == 0 or seen == total:
                 d = out / checkpoint_name(a.name, seen, per_epoch)
                 model.save_pretrained(d)
                 (d / 'train_state.json').write_text(json.dumps(
