@@ -44,9 +44,14 @@ def resume_start(state, per_step, per_epoch):
     n = state['records']
     if n % per_step:
         raise ValueError(f'Couldn\'t resume: {n} records is not a multiple of `--batch` x `--accum` ({per_step}).')
-    if state.get('per_epoch', per_epoch) != per_epoch:
-        raise ValueError(f'Couldn\'t resume: the checkpoint\'s epochs held {state["per_epoch"]} records, these settings give '
-                         f'{per_epoch}. Use the `--batch` x `--accum` it was trained with.')
+    if 'per_epoch' in state:
+        if state['per_epoch'] != per_epoch:
+            raise ValueError(f'Couldn\'t resume: the checkpoint\'s epochs held {state["per_epoch"]} records, these settings '
+                             f'give {per_epoch}. Use the `--batch` x `--accum` it was trained with.')
+    # An older checkpoint doesn't record its epoch size. Within epoch 1 the order doesn't depend
+    # on it, so skipping is exact; past that, the boundary may have moved.
+    elif n >= per_epoch:
+        raise ValueError(f'Couldn\'t resume: the checkpoint is past its first epoch and doesn\'t record its epoch size.')
     return n
 
 

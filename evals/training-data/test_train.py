@@ -16,7 +16,7 @@ assert order(recs, 1) != o, 'a new order per epoch'
 assert order(recs, 0) == o, 'the same order for the same seed, so `--resume` can skip what was seen'
 assert resume_start({'records': 900, 'per_epoch': 5600}, 4, 5600) == 900
 assert resume_start({'records': 900}, 4, 5600) == 900, 'checkpoints from before per_epoch was recorded'
-for bad in ({'records': 902}, {'records': 12, 'per_epoch': 8}):
+for bad in ({'records': 902}, {'records': 12, 'per_epoch': 8}, {'records': 12}):  # the last: an old checkpoint past epoch 1
     try:
         resume_start(bad, 4, 10); raise AssertionError(f'accepted {bad}')
     except ValueError:
