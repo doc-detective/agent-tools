@@ -14,11 +14,13 @@ for w in range(0, 1000, 100):  # each window of 100 keeps the 60/30/10 mix
 assert [r['i'] for r in o if r['slice'] == 'web'][:5] != [0, 1, 2, 3, 4], 'shuffled within a slice'
 assert order(recs, 1) != o, 'a new order per epoch'
 assert order(recs, 0) == o, 'the same order for the same seed, so `--resume` can skip what was seen'
-assert resume_start({'records': 900}, 4) == 900
-try:
-    resume_start({'records': 902}, 4); raise AssertionError('accepted a count off the step size')
-except ValueError:
-    pass
+assert resume_start({'records': 900, 'per_epoch': 5600}, 4, 5600) == 900
+assert resume_start({'records': 900}, 4, 5600) == 900, 'checkpoints from before per_epoch was recorded'
+for bad in ({'records': 902}, {'records': 12, 'per_epoch': 8}):
+    try:
+        resume_start(bad, 4, 10); raise AssertionError(f'accepted {bad}')
+    except ValueError:
+        pass
 
 assert checkpoint_name('m', 100, 5600) == 'm_epoch1_step00100'
 assert checkpoint_name('m', 5600, 5600) == 'm_epoch1_step05600'

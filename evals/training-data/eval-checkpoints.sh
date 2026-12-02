@@ -46,6 +46,10 @@ for ck in "${CKPTS[@]}"; do
     [ -f "$gguf" ] || wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
       --base \$(ls -d ~/.cache/huggingface/hub/models--*[Qq]wen3.5-4[Bb]*/snapshots/* | head -1) \
       --outfile '/mnt/c${gguf#/c}' $WSL_RUN/$ck > /dev/null"
+    # Weights rewritten during the conversion would sit under the old hash.
+    if [ "$(wsl "sha1sum $WSL_RUN/$ck/adapter_model.safetensors" | cut -c1-8)" != "$fp" ]; then
+      rm -f "$gguf"; echo "Couldn't convert $ck: its adapter changed during conversion. Rerun once training stops." >&2; exit 1
+    fi
     lora=(--lora "$(cygpath -w "$gguf")")
   fi
   echo "== $ck -> $variant"
