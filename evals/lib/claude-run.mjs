@@ -28,8 +28,32 @@ export function tempWorkspace(prefix) {
 // Retries: on Windows a folder stays locked for a moment after the processes in it are killed.
 export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 
-/** `spawn`, for a child that `killTree` may have to stop: off Windows it leads its own process group. */
-export const spawnTree = (cmd, args, opts) => spawn(cmd, args, { ...opts, detached: process.platform !== 'win32' });
+const running = new Set(); // `spawnTree` children to stop if the runner is cancelled
+
+/**
+ * `spawn`, for a child that `killTree` may have to stop: off Windows it leads its own process
+ * group. Ctrl+C in the terminal doesn't reach that group, so cancelling the runner stops it here.
+ */
+export function spawnTree(cmd, args, opts) {
+  const own = process.platform !== 'win32';
+  const child = spawn(cmd, args, { ...opts, detached: own });
+  if (own) {
+    if (!running.size) for (const s of ['SIGINT', 'SIGTERM']) process.on(s, cancel);
+    running.add(child);
+    const done = () => {
+      running.delete(child);
+      if (!running.size) for (const s of ['SIGINT', 'SIGTERM']) process.off(s, cancel);
+    };
+    child.on('exit', done);
+    child.on('error', done);
+  }
+  return child;
+}
+function cancel(signal) {
+  for (const child of running) killTree(child);
+  for (const s of ['SIGINT', 'SIGTERM']) process.off(s, cancel);
+  process.kill(process.pid, signal); // end by the same signal, as without the handler
+}
 
 /**
  * Stops a `spawnTree` child and everything it started. `child.kill()` stops only the child,

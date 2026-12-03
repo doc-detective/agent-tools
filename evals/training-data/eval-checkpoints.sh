@@ -7,10 +7,10 @@
 #
 # <run> is the training run's folder under ~/ft/runs in WSL. Results go to the flows
 # .claude/hillclimb/ft-<run>-think-spec-generation and ft-<run>-think-inline. THINK=false
-# turns thinking off and drops `-think` from the names, so the two never share rows. `base` is variant
+# turns thinking off and ends the names in `-nothink-...` instead, so the two never share rows. `base` is variant
 # `baseline`; a checkpoint is variant v<records trained>, so v500 saw 500 records.
-# A checkpoint is served as <checkpoint>-<adapter hash>; retrained weights under the same
-# name then stop at the runners' model check instead of resuming the old rows.
+# A model is served as base-<base hash> or <checkpoint>-<adapter hash>-<base hash>; new weights
+# under the same name then stop at the runners' model check instead of resuming the old rows.
 # Args after `--` go to both runners, for example `--approve-harness` on a first run.
 # Windows (Git Bash) with WSL; the environment is as for evals/training-data/filter.mjs.
 set -euo pipefail
@@ -18,7 +18,7 @@ AT="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$AT"
 RUN=${1:?usage: eval-checkpoints.sh <run> <checkpoint|base>... [-- <run-eval args>]}; shift
 CKPTS=(); while (($#)) && [ "$1" != -- ]; do CKPTS+=("$1"); shift; done; [ "${1:-}" = -- ] && shift
 THINK=${THINK:-true}
-case $THINK in true) FLOW=ft-$RUN-think;; false) FLOW=ft-$RUN;; *) echo "\`THINK\` must be \`true\` or \`false\`." >&2; exit 2;; esac
+case $THINK in true) FLOW=ft-$RUN-think;; false) FLOW=ft-$RUN-nothink;; *) echo "\`THINK\` must be \`true\` or \`false\`." >&2; exit 2;; esac
 WSL_RUN=/home/hawkeyexl/ft/runs/$RUN
 BASE_GGUF=${BASE_GGUF:-'C:\Users\hawkeyexl\.hawkeyexl-inference\models\Qwen3.5-4B-Q8_0.gguf'}
 # The folder in WSL with the base model's config.json. For Bonsai, set this and BASE_GGUF.
@@ -35,20 +35,22 @@ for f in spec-generation inline; do
   [ -f "$d/_state.json" ] || { mkdir -p "$d"; sed "s/\"flow\": \"local-$f\"/\"flow\": \"$FLOW-$f\"/" ".claude/hillclimb/local-$f/_state.json" > "$d/_state.json"; }
 done
 
+BASE_FP=$(sha1sum < "$(cygpath -u "$BASE_GGUF")" | cut -c1-8)
+
 SERVER=
 stop() { [ -n "$SERVER" ] && kill "$SERVER" 2>/dev/null; wait "$SERVER" 2>/dev/null || true; SERVER=; }
 trap stop EXIT
 
 for ck in "${CKPTS[@]}"; do
   lora=()
-  if [ "$ck" = base ]; then variant=baseline alias=qwen3.5-4b-base-short
+  if [ "$ck" = base ]; then variant=baseline alias=base-$BASE_FP
   else
     records=$(wsl "python3 -c 'import json;print(json.load(open(\"$WSL_RUN/$ck/train_state.json\"))[\"records\"])'")
     # The weights' hash names the GGUF and the served model, so retrained weights never
     # reuse an old conversion or resume an old variant's rows.
     fp=$(wsl "sha1sum $WSL_RUN/$ck/adapter_model.safetensors" | cut -c1-8)
-    variant=v$records alias=$ck-$fp
-    gguf="$LORA_DIR/$alias.gguf"
+    variant=v$records alias=$ck-$fp-$BASE_FP
+    gguf="$LORA_DIR/$ck-$fp.gguf"
     [ -f "$gguf" ] || wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
       --base $LORA_BASE \
       --outfile '/mnt/c${gguf#/c}' $WSL_RUN/$ck > /dev/null"

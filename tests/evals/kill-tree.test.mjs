@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,5 +32,24 @@ describe('killTree', () => {
     assert.equal(await Promise.race([closed, new Promise(r => setTimeout(() => r('still open'), 8000))]), 'closed');
     for (let i = 0; i < 50 && alive(grandchild); i++) await new Promise(r => setTimeout(r, 100));
     assert.equal(alive(grandchild), false, 'the grandchild survived');
+  });
+
+  // Off Windows the child leads its own process group, so Ctrl+C in the terminal doesn't reach it.
+  it('stops running children when the runner is cancelled', async function () {
+    if (process.platform === 'win32') this.skip();
+    this.timeout(20_000);
+    writeFileSync(join(dir, 'child.js'), 'console.log(process.pid); setTimeout(() => {}, 60_000);');
+    const lib = new URL('../../evals/lib/claude-run.mjs', import.meta.url).href;
+    writeFileSync(join(dir, 'runner.mjs'), `import { spawnTree } from ${JSON.stringify(lib)};
+      spawnTree(process.execPath, ['child.js'], { stdio: 'inherit' }); setTimeout(() => {}, 60_000);`);
+    for (const sig of ['SIGINT', 'SIGTERM']) {
+      const runner = spawn(process.execPath, ['runner.mjs'], { cwd: dir, stdio: ['ignore', 'pipe', 'inherit'] });
+      const exited = new Promise(r => runner.on('exit', (code, signal) => r(signal)));
+      grandchild = await new Promise(r => runner.stdout.once('data', d => r(Number(String(d).trim()))));
+      runner.kill(sig);
+      assert.equal(await exited, sig, 'the runner still ends by the signal');
+      for (let i = 0; i < 50 && alive(grandchild); i++) await new Promise(r => setTimeout(r, 100));
+      assert.equal(alive(grandchild), false, `the child survived ${sig}`);
+    }
   });
 });
