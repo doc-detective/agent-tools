@@ -53,7 +53,9 @@ for ck in "${CKPTS[@]}"; do
     gguf="$LORA_DIR/$ck-$fp.gguf"
     if [ ! -f "$gguf" ]; then
       # Convert beside the final name, so a conversion that stops halfway is never reused.
-      wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \n        --base $LORA_BASE \n        --outfile '/mnt/c${gguf#/c}.part' $WSL_RUN/$ck > /dev/null"
+      wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
+        --base $LORA_BASE \
+        --outfile '/mnt/c${gguf#/c}.part' $WSL_RUN/$ck > /dev/null"
       # Weights rewritten during the conversion would sit under the old hash.
       if [ "$(wsl "sha1sum $WSL_RUN/$ck/adapter_model.safetensors" | cut -c1-8)" != "$fp" ]; then
         rm -f "$gguf.part"; echo "Couldn't convert $ck: its adapter changed during conversion. Rerun once training stops." >&2; exit 1
