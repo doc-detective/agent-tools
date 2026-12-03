@@ -4,7 +4,7 @@ description: 'Set up Doc Detective in a repository that does not use it yet. Fin
 metadata:
   version: '3.4.2'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Initialize Doc Detective in a repository with documentation detection, config generation, test creation, and iterative fix loop. Supports interactive and CI modes.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective
   user-invocable: 'true'

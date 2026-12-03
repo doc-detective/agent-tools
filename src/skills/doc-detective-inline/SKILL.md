@@ -4,7 +4,7 @@ description: 'Put Doc Detective tests into documentation source files as inline 
 metadata:
   version: '3.4.2'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Inject Doc Detective test specifications into documentation source files as inline comments, next to the content each step tests. Supports Markdown, MDX, HTML, AsciiDoc, reStructuredText, and XML/DITA.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective
   user-invocable: 'true'

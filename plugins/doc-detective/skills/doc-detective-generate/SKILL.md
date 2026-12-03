@@ -4,7 +4,7 @@ description: 'Turn documented procedures into a Doc Detective test spec (JSON) w
 metadata:
   version: '3.4.2'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Interpret documentation procedures into Doc Detective test specifications without executing the tests. Parses docs, maps language to actions, validates the spec, and outputs the result.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
