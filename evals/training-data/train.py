@@ -192,6 +192,8 @@ def main():
         def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
             labels = inputs.pop('labels')
             first = answer_start(labels)
+            if ternary:
+                return self.sliced_loss(inputs, labels, first, num_items_in_batch)
             out = model(**inputs, logits_to_keep=labels.shape[1] - first + 1)
             loss = torch.nn.functional.cross_entropy(out.logits[:, :-1].float().flatten(0, 1), labels[:, first:].flatten(),
                                                      ignore_index=-100, reduction='sum')
@@ -199,6 +201,19 @@ def main():
             whole = num_items_in_batch is not None and self.model_accepts_loss_kwargs
             loss = loss / (num_items_in_batch if whole else (labels != -100).sum())
             return (loss, out) if return_outputs else loss
+
+        # The 27B leaves about 8 GB for training, and the logits of a 1,900-token answer alone don't fit.
+        # So predict 256 tokens at a time, and redo each slice in the backward pass instead of keeping it.
+        def sliced_loss(self, inputs, labels, first, num_items_in_batch):
+            base, total = self.model.get_base_model(), 0
+            nll = lambda h, y: torch.nn.functional.cross_entropy(
+                base.lm_head(h).float().flatten(0, 1), y.flatten(), ignore_index=-100, reduction='sum')
+            with torch.autocast('cuda', torch.bfloat16):
+                hidden = base.model(**inputs).last_hidden_state[:, first - 1:-1]
+                for h, y in zip(hidden.split(256, 1), labels[:, first:].split(256, 1)):
+                    total = total + torch.utils.checkpoint.checkpoint(nll, h, y, use_reentrant=False)
+            whole = num_items_in_batch is not None and self.model_accepts_loss_kwargs
+            return total / (num_items_in_batch if whole else (labels != -100).sum())
 
     trainer = InOrder(
         model=model, train_dataset=stream, callbacks=[Save()],
