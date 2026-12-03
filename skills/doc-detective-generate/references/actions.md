@@ -399,13 +399,13 @@ Type text into an element. Supports special keys.
 ```json
 {
   "type": {
-    "keys": "search query$ENTER$",
+    "keys": ["search query", "$ENTER$"],
     "selector": "#search"
   }
 }
 ```
 
-**Special key codes:**
+**Special key codes** (each one is its own item in the `keys` array; inside a longer string it types as plain text):
 - `$ENTER$` - Enter/Return
 - `$TAB$` - Tab
 - `$ESCAPE$` - Escape
