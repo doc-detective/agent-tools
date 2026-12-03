@@ -44,7 +44,7 @@ export function spawnTree(cmd, args, opts) {
       running.delete(child);
       if (!running.size) for (const s of ['SIGINT', 'SIGTERM']) process.off(s, cancel);
     };
-    child.on('exit', done);
+    child.on('close', done); // not `exit`: what it started can outlive it
     child.on('error', done);
   }
   return child;

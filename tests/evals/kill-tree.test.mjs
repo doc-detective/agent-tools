@@ -35,13 +35,17 @@ describe('killTree', () => {
   });
 
   // Off Windows the child leads its own process group, so Ctrl+C in the terminal doesn't reach it.
-  it('stops running children when the runner is cancelled', async function () {
+  const cancels = (what, childJs) => it(`stops ${what} when the runner is cancelled`, async function () {
     if (process.platform === 'win32') this.skip();
     this.timeout(20_000);
-    writeFileSync(join(dir, 'child.js'), 'console.log(process.pid); setTimeout(() => {}, 60_000);');
+    writeFileSync(join(dir, 'grandchild.js'), 'console.log(process.pid); setTimeout(() => {}, 60_000);');
+    writeFileSync(join(dir, 'child.js'), childJs);
     const lib = new URL('../../evals/lib/claude-run.mjs', import.meta.url).href;
     writeFileSync(join(dir, 'runner.mjs'), `import { spawnTree } from ${JSON.stringify(lib)};
-      spawnTree(process.execPath, ['child.js'], { stdio: 'inherit' }); setTimeout(() => {}, 60_000);`);
+      const c = spawnTree(process.execPath, ['child.js'], { stdio: ['ignore', 'pipe', 'inherit'] });
+      let pid = ''; c.stdout.on('data', d => { pid += d; });
+      setTimeout(() => process.stdout.write(pid), 1500); // by now a child that exits has exited
+      setTimeout(() => {}, 60_000);`);
     for (const sig of ['SIGINT', 'SIGTERM']) {
       const runner = spawn(process.execPath, ['runner.mjs'], { cwd: dir, stdio: ['ignore', 'pipe', 'inherit'] });
       const exited = new Promise(r => runner.on('exit', (code, signal) => r(signal)));
@@ -49,7 +53,10 @@ describe('killTree', () => {
       runner.kill(sig);
       assert.equal(await exited, sig, 'the runner still ends by the signal');
       for (let i = 0; i < 50 && alive(grandchild); i++) await new Promise(r => setTimeout(r, 100));
-      assert.equal(alive(grandchild), false, `the child survived ${sig}`);
+      assert.equal(alive(grandchild), false, `${what} survived ${sig}`);
     }
   });
+  cancels('a running child', 'console.log(process.pid); setTimeout(() => {}, 60_000);');
+  cancels('what an exited child left running',
+    "require('node:child_process').spawn(process.execPath, ['grandchild.js'], { stdio: 'inherit' }); setTimeout(() => process.exit(), 500);");
 });
