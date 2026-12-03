@@ -1,6 +1,6 @@
 # python3 evals/training-data/test_train.py
 from collections import Counter
-from train import order, checkpoint_name, resume_start
+from train import order, checkpoint_name, resume_start, answer_start, split_plan
 
 recs = [{'task': 'generate', 'slice': 'web', 'i': i} for i in range(600)] \
      + [{'task': 'inline', 'slice': 'cli', 'i': i} for i in range(300)] \
@@ -22,6 +22,16 @@ for bad, epochs in (({'records': 902}, 1), ({'records': 12, 'per_epoch': 8}, 2),
         resume_start(bad, 4, 10, epochs); raise AssertionError(f'accepted {bad}')
     except ValueError:
         pass
+
+class Rows(list):
+    tolist = lambda self: self
+assert answer_start(Rows([[-100, -100, 5, 6], [-100, 7, 8, -100]])) == 1, 'the earliest answer in the batch'
+
+u = {'role': 'user', 'content': 'x'}
+assert split_plan([u, {'role': 'assistant', 'content': '<think>\nplan\n</think>\n\n{}'}]) == \
+    [u, {'role': 'assistant', 'reasoning_content': 'plan', 'content': '{}'}], 'the plan goes in its own field'
+assert split_plan([u, {'role': 'assistant', 'content': '<think>\n\n</think>\n\n{}'}])[-1]['reasoning_content'] == ''
+assert split_plan([u, {'role': 'assistant', 'content': '{}'}]) == [u, {'role': 'assistant', 'content': '{}'}], 'no plan, no change'
 
 assert checkpoint_name('m', 100, 5600) == 'm_epoch1_step00100'
 assert checkpoint_name('m', 5600, 5600) == 'm_epoch1_step05600'

@@ -2,7 +2,7 @@
 """LoRA fine-tune on the merged training records, saving an adapter every N records.
 
   python train.py --train train.jsonl --name qwen35-4b-dd --out runs
-      [--model Qwen/Qwen3.5-4B] [--epochs 1] [--every 100] [--max-records N]
+      [--model Qwen/Qwen3.5-4B | bonsai.gguf] [--epochs 1] [--every 100] [--max-records N]
       [--seq-len 8192] [--rank 16] [--lr 2e-4] [--batch 2] [--accum 2] [--seed 0]
       [--resume <checkpoint folder>]
 
@@ -56,12 +56,28 @@ def resume_start(state, per_step, per_epoch, epochs):
     return n
 
 
+def answer_start(labels):
+    """The first column where any row of a (rows x tokens) batch is trained on."""
+    return min(next(i for i, t in enumerate(row) if t != -100) for row in labels.tolist())
+
+
+def split_plan(msgs):
+    """Moves the reply's `<think>` block to `reasoning_content`. Qwen3.5's template finds it in the
+    content; Qwen3.8's doesn't, and would put an empty plan in front of it."""
+    c = msgs[-1]['content']
+    if not c.startswith('<think>') or '</think>' not in c:
+        return msgs
+    plan, reply = c[len('<think>'):].split('</think>', 1)
+    return msgs[:-1] + [{'role': 'assistant', 'reasoning_content': plan.strip(), 'content': reply.lstrip('\n')}]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--train', required=True)
     p.add_argument('--name', required=True)
     p.add_argument('--out', required=True)
-    p.add_argument('--model', default='Qwen/Qwen3.5-4B')
+    p.add_argument('--model', default='Qwen/Qwen3.5-4B', help='a Hugging Face model, or a Ternary Bonsai 27B Q2_0 .gguf')
+    p.add_argument('--tokenizer', default='Qwen/Qwen3.8-27B', help='for a .gguf model')
     p.add_argument('--epochs', type=int, default=1)
     p.add_argument('--every', type=int, default=100)
     p.add_argument('--max-records', type=int)
@@ -79,17 +95,33 @@ def main():
         p.error(f'`--every` ({a.every}) must be a multiple of `--batch` x `--accum` ({per_step}).')
     resume_state = json.loads((Path(a.resume) / 'train_state.json').read_text()) if a.resume else None
 
-    from unsloth import FastModel  # first, so it can patch transformers
+    ternary = a.model.endswith('.gguf')
+    if not ternary:
+        from unsloth import FastModel  # first, so it can patch transformers
     import torch
     from torch.utils.data import SequentialSampler
     from transformers import Trainer, TrainingArguments, TrainerCallback, DataCollatorForSeq2Seq
 
-    model, proc = FastModel.from_pretrained(a.model, max_seq_length=a.seq_len, load_in_4bit=True)
-    tok = getattr(proc, 'tokenizer', proc)
-    model = FastModel.get_peft_model(model, r=a.rank, lora_alpha=a.rank, lora_dropout=0,
-                                     finetune_vision_layers=False, finetune_language_layers=True,
-                                     finetune_attention_modules=True, finetune_mlp_modules=True,
-                                     use_gradient_checkpointing='unsloth', random_state=a.seed)
+    # Leave the driver some room: PyTorch then frees its cache at the cap, where a full card crashes.
+    torch.cuda.set_per_process_memory_fraction(0.92 if ternary else 0.9)
+
+    if ternary:
+        import bonsai
+        from peft import LoraConfig, get_peft_model
+        from transformers import AutoTokenizer
+        tok = AutoTokenizer.from_pretrained(a.tokenizer)
+        model, _ = bonsai.load(a.model, check=False)
+        model.is_loaded_in_4bit, model.config.use_cache = True, False
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
+        model = get_peft_model(model, LoraConfig(r=a.rank, lora_alpha=a.rank, lora_dropout=0, target_modules=[
+            'q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj', 'in_proj_qkv', 'in_proj_z', 'out_proj']))
+    else:
+        model, proc = FastModel.from_pretrained(a.model, max_seq_length=a.seq_len, load_in_4bit=True)
+        tok = getattr(proc, 'tokenizer', proc)
+        model = FastModel.get_peft_model(model, r=a.rank, lora_alpha=a.rank, lora_dropout=0,
+                                         finetune_vision_layers=False, finetune_language_layers=True,
+                                         finetune_attention_modules=True, finetune_mlp_modules=True,
+                                         use_gradient_checkpointing='unsloth', random_state=a.seed)
     if a.resume:
         from peft import set_peft_model_state_dict
         from safetensors.torch import load_file
@@ -99,7 +131,7 @@ def main():
         print(f'Loaded the adapter from {a.resume}.')
 
     def encode(r):
-        msgs = r['messages']
+        msgs = split_plan(r['messages'])
         text = tok.apply_chat_template(msgs, tokenize=False)
         head = tok.apply_chat_template(msgs[:-1], tokenize=False, add_generation_prompt=True)
         if not text.startswith(head):
@@ -154,6 +186,19 @@ def main():
     class InOrder(Trainer):
         def _get_train_sampler(self, *args, **kw):
             return SequentialSampler(self.train_dataset)
+
+        # Predict only from the last prompt token on. Logits for a whole page (its length times a
+        # 248k vocabulary) don't fit on a 24 GB GPU, and the prompt isn't trained on anyway.
+        def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+            labels = inputs.pop('labels')
+            first = answer_start(labels)
+            out = model(**inputs, logits_to_keep=labels.shape[1] - first + 1)
+            loss = torch.nn.functional.cross_entropy(out.logits[:, :-1].float().flatten(0, 1), labels[:, first:].flatten(),
+                                                     ignore_index=-100, reduction='sum')
+            # Like the model's own loss: over the whole step's tokens when the trainer counts them, else this batch's.
+            whole = num_items_in_batch is not None and self.model_accepts_loss_kwargs
+            loss = loss / (num_items_in_batch if whole else (labels != -100).sum())
+            return (loss, out) if return_outputs else loss
 
     trainer = InOrder(
         model=model, train_dataset=stream, callbacks=[Save()],
