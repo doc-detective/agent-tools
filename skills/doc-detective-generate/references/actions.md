@@ -60,7 +60,7 @@ With options:
 
 ## Browser windows and tabs
 
-Most browser steps accept a `surface` that targets a specific window or tab instead of the active one. These steps take it: `goTo`, `click`, `find`, `dragAndDrop`, `runBrowserScript`, `record`, `screenshot`, `type`, and `closeSurface`. The targeted tab is focused before the step runs and stays focused afterward. Omit `surface` to keep the default behavior, where the step acts on the active tab. A tab given without a window is searched for across every tab in the browser in creation order. That includes tabs the page opened itself through `target="_blank"` or `window.open`.
+Most browser steps accept a `surface` that targets a specific window or tab instead of the active one. These steps take it: `goTo`, `click`, `find`, `dragAndDrop`, `runBrowserScript`, `record`, `screenshot`, `type`, `upload`, and `closeSurface`. The targeted tab is focused before the step runs and stays focused afterward. Omit `surface` to keep the default behavior, where the step acts on the active tab. A tab given without a window is searched for across every tab in the browser in creation order. That includes tabs the page opened itself through `target="_blank"` or `window.open`.
 
 A browser `surface` is an object with a required `browser` plus an optional `window` and/or `tab` selector:
 
@@ -503,6 +503,38 @@ Set `surface` to a browser window or tab to type into a field there (see [Browse
   }
 }
 ```
+
+### upload
+
+Set the files of a file input (`<input type="file">`) without opening the operating system's file dialog. Use it for a step such as "Choose your avatar image" or "Attach the receipts". `click` and `type` can't fill a file input. `type` on one fails with ``Couldn't type into a file input. Use `upload` to set its file.``
+
+```json
+{ "upload": { "selector": "#avatar", "path": "avatar.png" } }
+```
+
+```json
+{ "upload": { "elementText": "Choose files", "path": ["receipt-1.pdf", "receipt-2.pdf"] } }
+```
+
+**Options:**
+- `path`: Required. A file path, or an array of paths for an input with the `multiple` attribute. Relative paths resolve against the spec file's folder, like other `path` fields. For an inline test, that's the doc file's folder. Each file must exist when the spec runs.
+- `selector`, `elementText`, `elementId`, `elementTestId`, `elementClass`, `elementAttribute`, `elementAria`: At least one is required. They find the file input or its `<label>`, and the element must match every field you set. There's no string shorthand and no `elementImage`.
+- `timeout`: Milliseconds to wait for the element (default `5000`; `0` checks once).
+- `surface`: A browser window or tab (see [Browser windows and tabs](#browser-windows-and-tabs)). `upload` fails on an app or process surface.
+
+The files replace any that the input already holds. Outputs are `found` and `files`, the absolute paths in order.
+
+**Find the input:**
+- Most pages hide the input and style its label as a button. Target the label with `elementText`, or the hidden input with `selector`, `elementId`, or `elementTestId`. Both work.
+- A button that opens the dialog from a script isn't a label. Target the input itself, which is often hidden near the button.
+- A drop zone works only when a file input sits behind it. With no file input, `upload` can't fill it, and `dragAndDrop` can't drag files from the desktop either.
+
+In a mobile browser (an `android` or `ios` context), the step is SKIPPED, because the file isn't on the device.
+
+**Failures:**
+- ``Couldn't upload `<path>`: the file doesn't exist.``: fix `path`, relative to the spec file.
+- ``Couldn't upload: the element isn't a file input. Set `selector` to the `<input type="file">`.``: the step found a button, not the input or its label.
+- ``Couldn't upload 2 files: the file input accepts one. Set `path` to one file.``: the input has no `multiple` attribute.
 
 ---
 
