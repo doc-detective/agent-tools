@@ -19,9 +19,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 import YAML from 'yaml';
-import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
+import { tempWorkspace, removeWorkspace, spawnTree, killTree } from '../lib/claude-run.mjs';
 import { DD_VERSION, toolEnv, coverage } from '../spec-generation/grade.mjs';
 
 const WIN = process.platform === 'win32';
@@ -82,11 +81,11 @@ export function dryRun(c, text) {
   const args = ['-y', `doc-detective@${DD_VERSION}`, '--dry-run', '-c', 'dd.json', '--input', file,
                 '--no-env-file', '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
-    const child = spawn(WIN ? 'npx.cmd' : 'npx', args, { cwd: dir, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnTree(WIN ? 'npx.cmd' : 'npx', args, { cwd: dir, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { err += d; });
-    const timer = setTimeout(() => child.kill(), 120_000);
+    const timer = setTimeout(() => killTree(child), 120_000);
     const done = (code, tests, log) => { clearTimeout(timer); removeWorkspace(dir); resolvePromise({ code, tests, log }); };
     child.on('error', e => done(null, [], `Couldn't start Doc Detective: ${e.message}`));
     child.on('close', code => {

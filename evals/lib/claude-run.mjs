@@ -25,7 +25,27 @@ export function buildPlugin() {
 export function tempWorkspace(prefix) {
   return mkdtempSync(join(tmpdir(), `dd-eval-${prefix}-`));
 }
-export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true });
+// Retries: on Windows a folder stays locked for a moment after the processes in it are killed.
+export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+
+/** `spawn`, for a child that `killTree` may have to stop: off Windows it leads its own process group. */
+export const spawnTree = (cmd, args, opts) => spawn(cmd, args, { ...opts, detached: process.platform !== 'win32' });
+
+/**
+ * Stops a `spawnTree` child and everything it started. `child.kill()` stops only the child,
+ * which on Windows is the shell around `npx`. What it started lives on and holds the
+ * output pipes open, so `close` never fires.
+ */
+export function killTree(child) {
+  if (child.pid == null) return; // never started; `error` reports it
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else process.kill(-child.pid, 'SIGKILL');
+  } catch {} // already gone, or part of the tree exited during the kill
+  // A process that left the tree can still hold the pipes; closing our ends lets `close` fire.
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+}
 
 /**
  * @param {object} o

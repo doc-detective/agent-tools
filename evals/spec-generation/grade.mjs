@@ -30,7 +30,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync,
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
-import { tempWorkspace } from '../lib/claude-run.mjs';
+import { tempWorkspace, spawnTree, killTree } from '../lib/claude-run.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -207,11 +207,11 @@ export function runDocDetective(c, ws, specPath) {
                 '-o', join(out, 'results.json'), '--output-dir', out,
                 '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
-    const child = spawn(WIN ? 'npx.cmd' : 'npx', args, { cwd: ws, env: gradeEnv(ws), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnTree(WIN ? 'npx.cmd' : 'npx', args, { cwd: ws, env: gradeEnv(ws), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', d => { log += d; });
     child.stderr.on('data', d => { log += d; });
-    const timer = setTimeout(() => child.kill(), 300_000);
+    const timer = setTimeout(() => killTree(child), 300_000);
     // A spawn failure (npx missing, not executable) emits 'error' instead of
     // 'close'; without a listener it would crash the whole run.
     child.on('error', err => {
