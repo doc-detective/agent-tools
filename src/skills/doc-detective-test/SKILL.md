@@ -2,9 +2,9 @@
 name: doc-detective-test
 description: 'Run Doc Detective tests to check that documented procedures still work as written, from a doc file, an existing spec, or docs with inline tests, and optionally fix failing tests. Use for test my docs, verify these steps, or run-and-fix requests. To write a spec without running it, use doc-detective-generate. Not for Playwright, unit, or app end-to-end tests, or for testing Doc Detective itself.'
 metadata:
-  version: '3.4.1'
+  version: '3.4.2'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Convert documentation procedures into executable Doc Detective test specifications, run them, fix failures, and verify the documentation matches actual behavior.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
@@ -191,4 +191,5 @@ Explicit IDs in your specs always take precedence. The content hash excludes `lo
 
 - `/doc-detective-generate`: Generate test specs without running them.
 - `/doc-detective-validate`: Validate an existing test spec.
+- `/doc-detective-audit`: Find procedures that no test covers.
 - `/doc-detective-inline`: Inject passing test specs into source files.
