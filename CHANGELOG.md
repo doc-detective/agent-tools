@@ -1,3 +1,9 @@
+## [3.5.0](https://github.com/doc-detective/agent-tools/compare/v3.4.2...v3.5.0) (2026-12-04)
+
+### Features
+
+* **skills:** add doc-detective-audit to find untested procedures ([#147](https://github.com/doc-detective/agent-tools/issues/147)) ([6d99f74](https://github.com/doc-detective/agent-tools/commit/6d99f74b2b4dcb599ab6fa423015a8dacee32242))
+
 ## [3.4.2](https://github.com/doc-detective/agent-tools/compare/v3.4.1...v3.4.2) (2026-11-26)
 
 ### Bug Fixes

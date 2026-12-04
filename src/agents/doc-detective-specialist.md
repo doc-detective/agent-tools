@@ -4,7 +4,7 @@ description: "Use this agent to answer questions about Doc Detective, including 
 model: inherit
 metadata:
   organization: Doc Detective
-  version: '3.4.2'
+  version: '3.5.0'
   date: December 2026
 ---
 

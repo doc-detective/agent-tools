@@ -2,7 +2,7 @@
 name: doc-detective-audit
 description: 'Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.'
 metadata:
-  version: '3.4.2'
+  version: '3.5.0'
   organization: Doc Detective
   date: December 2026
   abstract: Report which documentation content has a Doc Detective test step with the read-only doc-detective audit command, choose what to test first, and check coverage after adding tests.
