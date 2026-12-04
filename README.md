@@ -365,7 +365,8 @@ What installing the plugin gives you:
 
 - **Skills.** The Doc Detective skills load into Cursor and are invocable as slash
   commands (`/doc-detective-test`, `/doc-detective-generate`, `/doc-detective-validate`,
-  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-install-github-action`).
+  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`,
+  `/doc-detective-install-github-action`).
 - **Agent.** The `doc-detective-specialist` subagent is available for documentation-testing tasks.
 - **Rule.** A persistent "docs as tests" rule reminds the agent to validate and test
   documented procedures (and to use the correct `{ "action-name": ... }` spec format)
@@ -467,6 +468,14 @@ Validates structure before execution:
 ```
 
 Takes a well-formed test specification and injects test steps as inline comments into the associated documentation content so you don't have to maintain separate files.
+
+### Find Untested Procedures
+
+```bash
+/doc-detective-audit docs/
+```
+
+Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://docs.doc-detective.com/docs/test-docs/audit-test-coverage).
 
 ### Install the Doc Detective GitHub Action
 

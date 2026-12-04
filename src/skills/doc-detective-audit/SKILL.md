@@ -1,0 +1,78 @@
+---
+name: doc-detective-audit
+description: 'Find which documented procedures, steps, code blocks, links, and images have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.'
+metadata:
+  version: '3.4.2'
+  organization: Doc Detective
+  date: December 2026
+  abstract: Report which documentation content has a Doc Detective test step with the read-only doc-detective audit command, choose what to test first, and check coverage after adding tests.
+  references: https://docs.doc-detective.com/docs/test-docs/audit-test-coverage, https://docs.doc-detective.com/reference/cli#audit
+  user-invocable: 'true'
+---
+
+# Audit Test Coverage
+
+**Skill:** `doc-detective:doc-detective-audit`
+
+## Goal
+
+Tell the user which documented procedures no test covers, and what to test first. `doc-detective audit` reads the docs the way a run does, but runs nothing and changes nothing. Run it before you write tests, to choose what to test. Run it again afterward, to confirm the new tests count.
+
+## Usage
+
+```bash
+/doc-detective-audit [<docs-file-or-folder>...]
+```
+
+## Guardrails
+
+- **Report first, and edit only when asked.** A question about coverage isn't a request to write tests or to add comments to the docs.
+- **Never edit only to raise the count.** `audit` credits any step that would run, so a pasted template such as `{"click": "Save"}` counts while it checks the wrong thing. An `ignore` around a real procedure hides the gap. Ignore only a list that isn't a procedure, or one the user chose not to test.
+
+## Run the audit
+
+`audit` needs Doc Detective 5.10.0 or later. Keep the version range in the command. `npx doc-detective@5` can pick up an older install, which exits `2` with `unknown command 'audit'`.
+
+```bash
+npx "doc-detective@^5.10.0" audit <docs> --json
+```
+
+- **Name the docs.** Without a path, `audit` reads the config's `input`. That's often a folder of specs, such as `doc-detective-tests`, and `audit` then exits `2` with `Couldn't find any files to audit`.
+- **Pass the spec folder too, when there is one:** `audit docs doc-detective-tests`. Standalone specs can then give credit to code blocks, links, and images.
+- **Exit `0` means a report printed,** whatever the coverage, so read the counts. Exit `2` means bad usage, a bad config, or no files to audit. Report stderr. `audit` never exits `1`, so it can't gate CI by itself.
+
+When the CLI can't run, say so, and find the procedures by reading the docs.
+
+## Read the report
+
+Untested procedure steps are the `files[].items[]` with `kind: "procedureStep"`, `state: "untested"`, and a `source` other than `possible`. Each has a `line` and `text`. [What gives an item a step](https://docs.doc-detective.com/docs/test-docs/audit-test-coverage#what-gives-an-item-a-step) defines every state. The counts mislead in four ways:
+
+- **A standalone spec never credits a procedure step.** Only steps in the doc itself do. The report doesn't link specs to docs. Before you call a procedure untested, compare it with the steps in the project's specs, and report it as covered when one matches.
+- **`hasStep` includes steps nobody wrote.** With `detectSteps` on, the default, "Click **Save**" gets a step from its markup alone. To count only written steps, put `DOC_DETECTIVE_CONFIG='{"detectSteps":false}'` before the command.
+- **`navigationOnly: true` is weak coverage.** The item's only steps open a page or check a link.
+- **Some procedures aren't counted.** `audit` finds numbered lists, not bullets or prose. It doesn't search a file with `measured: false`, such as reStructuredText, at all. So read each file that has no procedure steps in the report. Lists it isn't sure about have `source: "possible"`, and so do most that aren't in English. Read those too, and report the ones that are procedures.
+
+To choose what to test first, start with the procedures that readers depend on most, such as installation, sign-in, and the main task. Among those, take the ones with the most untested steps. List each with its file and line.
+
+## Act on the findings
+
+`guidance.syntaxes[<file's syntax>]` in the JSON holds the exact statements to write for that file. Replace the example action and `testId` in them.
+
+- **Cover a procedure.** Use `/doc-detective-inline` to put its test in the doc, which gives its steps credit. Where the project keeps its tests in spec files, use `/doc-detective-generate` instead, and expect its procedure steps to stay `untested`.
+- **Fix a false positive.** Put `ignoreStart` and `ignoreEnd` around a list that isn't a procedure. Tag a code block that won't run as `ignoreCodeBlock` shows.
+- **Fix a missed procedure.** Put `procedure` directly before the list, with only blank lines between them. It works for bullets too.
+- **Leave `skipped` items to the user.** Their steps run only with `allowUnsafeSteps`, which lets a run execute code from the docs.
+
+Then audit the same paths again. Each item you covered is now `hasStep` or `inTest`, and each one you ignored is `ignored`. `inTest` means the item is inside a test but has no step of its own, so check that the test really exercises it.
+
+## Done when
+
+- The user has the untested procedures, with files and lines, and which to test first.
+- Procedures that a standalone spec covers aren't reported as untested.
+- After any edit, a second audit shows the change, and the report gives both counts.
+
+## Related commands
+
+- `/doc-detective-inline`: Put tests in a doc.
+- `/doc-detective-generate`: Write a spec for a doc.
+- `/doc-detective-test`: Run the tests. `audit` doesn't show that a test passes.

@@ -47,6 +47,8 @@ Search for documentation files that match `**/*.md`, `**/*.mdx`, `**/*.adoc`, `*
 
 Tests are worth generating only for files that walk a reader through a task. Read each file. Flag it as procedure-heavy when it has three or more numbered steps, or sequential bullet points with action verbs. Such verbs include navigate, click, enter, verify, type, and select. See [references/procedure-heuristics.md](references/procedure-heuristics.md) for more signals.
 
+When the docs already have tests, use `/doc-detective-audit` to find the procedures that none covers, and generate tests only for those.
+
 Report the file counts, the key directories, and the procedure-heavy files to the user.
 
 ## Configure
@@ -125,5 +127,6 @@ Name each test that ran by its ID, with its result. For each failure, say whethe
 
 - `/doc-detective-test`: Run existing tests without bootstrapping again.
 - `/doc-detective-generate`: Generate tests for a single file.
+- `/doc-detective-audit`: Find procedures that no test covers.
 - `/doc-detective-validate`: Validate an existing test spec.
 - `/doc-detective-install-github-action`: Install the Doc Detective GitHub Action workflow.
