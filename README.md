@@ -475,7 +475,7 @@ Takes a well-formed test specification and injects test steps as inline comments
 /doc-detective-audit docs/
 ```
 
-Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://docs.doc-detective.com/docs/test-docs/audit-test-coverage).
+Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx).
 
 ### Install the Doc Detective GitHub Action
 

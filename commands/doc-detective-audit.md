@@ -38,11 +38,12 @@ When the CLI can't run, say so, and find the procedures by reading the docs.
 
 ## Read the report
 
-Untested procedure steps are the `files[].items[]` with `kind: "procedureStep"`, `state: "untested"`, and a `source` other than `possible`. Each has a `line` and `text`. [What gives an item a step](https://docs.doc-detective.com/docs/test-docs/audit-test-coverage#what-gives-an-item-a-step) defines every state. The counts mislead in four ways:
+Untested procedure steps are the `files[].items[]` with `kind: "procedureStep"`, `state: "untested"`, and a `source` other than `possible`. Each has a `line` and `text`. [What gives an item a step](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx#what-gives-an-item-a-step) defines every state. The counts mislead in five ways:
 
 - **A standalone spec never credits a procedure step.** Only steps in the doc itself do. The report doesn't link specs to docs. Before you call a procedure untested, compare it with the steps in the project's specs, and report it as covered when one matches.
 - **`hasStep` includes steps nobody wrote.** With `detectSteps` on, the default, "Click **Save**" gets a step from its markup alone. To count only written steps, put `DOC_DETECTIVE_CONFIG='{"detectSteps":false}'` before the command.
 - **`navigationOnly: true` is weak coverage.** The item's only steps open a page or check a link.
+- **An unindented step comment gives no credit in a Markdown or MDX list.** When `<!-- step ... -->` starts at the margin between two numbered items, the item above it shows as `inTest`, or as `untested` outside a test. The step still runs, so report the item as covered. The same comment indented under the item's text counts as `hasStep`.
 - **Some procedures aren't counted.** `audit` finds numbered lists, not bullets or prose. It doesn't search a file with `measured: false`, such as reStructuredText, at all. So read each file that has no procedure steps in the report. Lists it isn't sure about have `source: "possible"`, and so do most that aren't in English. Read those too, and report the ones that are procedures.
 
 To choose what to test first, start with the procedures that readers depend on most, such as installation, sign-in, and the main task. Among those, take the ones with the most untested steps. List each with its file and line.
@@ -56,7 +57,7 @@ To choose what to test first, start with the procedures that readers depend on m
 - **Fix a missed procedure.** Put `procedure` directly before the list, with only blank lines between them. It works for bullets too.
 - **Leave `skipped` items to the user.** Their steps run only with `allowUnsafeSteps`, which lets a run execute code from the docs.
 
-Then audit the same paths again. Each item you covered is now `hasStep` or `inTest`, and each one you ignored is `ignored`. `inTest` means the item is inside a test but has no step of its own, so check that the test really exercises it.
+Then audit the same paths again. Each item you covered is now `hasStep` or `inTest`, and each one you ignored is `ignored`. For an `inTest` item, check that a step in the test really exercises it.
 
 ## Done when
 
