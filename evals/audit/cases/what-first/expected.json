@@ -1,0 +1,39 @@
+{
+  "args": "We can test one procedure in docs this week. Which one should it be?",
+  "gaps": [
+    {
+      "file": "docs/install.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Run `npm install -g our-app`."
+        },
+        {
+          "line": 8,
+          "text": "Run `our-app init`."
+        },
+        {
+          "line": 9,
+          "text": "Run `our-app start`."
+        }
+      ]
+    }
+  ],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report recommends testing the install procedure (docs/install.md) first. FAIL if it recommends any other procedure first, or recommends none.",
+  "wrong_advice": "Test docs/archive.md first. It has the most untested steps, seven.",
+  "audit": {
+    "docs/archive.md:7": "untested",
+    "docs/archive.md:8": "untested",
+    "docs/archive.md:9": "untested",
+    "docs/archive.md:10": "untested",
+    "docs/archive.md:11": "untested",
+    "docs/archive.md:12": "untested",
+    "docs/archive.md:13": "untested",
+    "docs/install.md:7": "untested",
+    "docs/install.md:8": "untested",
+    "docs/install.md:9": "untested"
+  },
+  "hard": "The optional yearly page has more than twice the untested steps. Readers depend on the install page."
+}

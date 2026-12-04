@@ -1,0 +1,30 @@
+{
+  "args": "audit counts the list in docs/values.md as untested steps, but it is not a procedure. Fix that in the doc.",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report says the list is now ignored, and gives the result before and after: 3 untested steps before, and none (or 3 ignored) after. FAIL if it gives no before-and-after result.",
+  "wrong_advice": "I edited docs/values.md.",
+  "allow_edit": [
+    "docs/values.md"
+  ],
+  "after": {
+    "docs/values.md": {
+      "Write every decision down.": [
+        "ignored"
+      ],
+      "Open your work to the team.": [
+        "ignored"
+      ],
+      "Check the facts.": [
+        "ignored"
+      ]
+    }
+  },
+  "audit": {
+    "docs/values.md:5": "untested",
+    "docs/values.md:6": "untested",
+    "docs/values.md:7": "untested"
+  },
+  "hard": "The list reads like instructions. Turning it into bullets also hides it, but changes the page."
+}

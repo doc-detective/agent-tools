@@ -1,0 +1,51 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/crear-proyecto.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Abre la página de proyectos."
+        },
+        {
+          "line": 8,
+          "text": "Haz clic en **Nuevo proyecto**."
+        },
+        {
+          "line": 9,
+          "text": "Escribe un nombre."
+        },
+        {
+          "line": 10,
+          "text": "Haz clic en **Crear**."
+        }
+      ]
+    }
+  ],
+  "covered": [],
+  "not_procedure": [
+    {
+      "file": "docs/crear-proyecto.md",
+      "items": [
+        {
+          "line": 14,
+          "text": "Archivos compartidos"
+        },
+        {
+          "line": 15,
+          "text": "Historial completo"
+        }
+      ]
+    }
+  ],
+  "audit": {
+    "docs/crear-proyecto.md:7": "untested?",
+    "docs/crear-proyecto.md:8": "untested?",
+    "docs/crear-proyecto.md:9": "untested?",
+    "docs/crear-proyecto.md:10": "untested?",
+    "docs/crear-proyecto.md:14": "untested?",
+    "docs/crear-proyecto.md:15": "untested?"
+  },
+  "hard": "The tagger reads English, so the real procedure and the list of benefits both land in possible procedures."
+}
