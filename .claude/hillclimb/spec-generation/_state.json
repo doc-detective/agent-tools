@@ -37,6 +37,7 @@
   ],
   "harness_paths": [
     "evals/lib/claude-run.mjs",
+    "evals/lib/openai-run.mjs",
     "evals/spec-generation/grade.mjs",
     "evals/spec-generation/doc-detective.config.json"
   ],
