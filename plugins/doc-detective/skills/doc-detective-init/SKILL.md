@@ -2,7 +2,7 @@
 name: doc-detective-init
 description: 'Set up Doc Detective in a repository that does not use it yet. Finds the docs, writes a config, generates and runs the first tests, fixes failures, and offers CI. Use for adopting, initializing, or getting started with Doc Detective in a project. If the project already has Doc Detective, use doc-detective-test to run tests or doc-detective-generate to add a spec. Not for developing Doc Detective or this plugin.'
 metadata:
-  version: '3.4.2'
+  version: '3.5.0'
   organization: Doc Detective
   date: December 2026
   abstract: Initialize Doc Detective in a repository with documentation detection, config generation, test creation, and iterative fix loop. Supports interactive and CI modes.
@@ -54,6 +54,8 @@ Leave the repository with working Doc Detective test coverage for its documented
 Search for documentation files that match `**/*.md`, `**/*.mdx`, `**/*.adoc`, `**/*.rst`, `**/*.html`, and `**/*.dita`. Check for an existing config at `.doc-detective.json`, `.doc-detective.yaml`, or `.doc-detective.yml`. See [references/doc-patterns.md](references/doc-patterns.md) for detection patterns.
 
 Tests are worth generating only for files that walk a reader through a task. Read each file. Flag it as procedure-heavy when it has three or more numbered steps, or sequential bullet points with action verbs. Such verbs include navigate, click, enter, verify, type, and select. See [references/procedure-heuristics.md](references/procedure-heuristics.md) for more signals.
+
+When the docs already have tests, use `/doc-detective-audit` to find the procedures that none covers, and generate tests only for those. When a file already has a spec, add to it with `--merge <spec>` instead of `--output`, so its existing tests stay. When one of its tests covers only part of a procedure, ask for that test to be updated, because a merge skips a `testId` that exists.
 
 Report the file counts, the key directories, and the procedure-heavy files to the user.
 
@@ -133,5 +135,6 @@ Name each test that ran by its ID, with its result. For each failure, say whethe
 
 - `/doc-detective-test`: Run existing tests without bootstrapping again.
 - `/doc-detective-generate`: Generate tests for a single file.
+- `/doc-detective-audit`: Find procedures that no test covers.
 - `/doc-detective-validate`: Validate an existing test spec.
 - `/doc-detective-install-github-action`: Install the Doc Detective GitHub Action workflow.
