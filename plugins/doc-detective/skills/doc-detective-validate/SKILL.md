@@ -4,7 +4,7 @@ description: 'Check whether a Doc Detective test spec or config is valid, whethe
 metadata:
   version: '3.4.2'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Validate Doc Detective test specifications or configuration files to ensure they are correctly structured.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective, https://github.com/doc-detective/doc-detective-common
   user-invocable: 'true'
