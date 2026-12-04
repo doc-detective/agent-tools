@@ -1,12 +1,12 @@
 ---
 name: doc-detective-audit
-description: 'Find which documented procedures, steps, code blocks, links, and images have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.'
+description: 'Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.'
 metadata:
   version: '3.4.2'
   organization: Doc Detective
   date: December 2026
   abstract: Report which documentation content has a Doc Detective test step with the read-only doc-detective audit command, choose what to test first, and check coverage after adding tests.
-  references: https://docs.doc-detective.com/docs/test-docs/audit-test-coverage, https://docs.doc-detective.com/reference/cli#audit
+  references: https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx, https://docs.doc-detective.com/reference/cli#audit
   user-invocable: 'true'
 ---
 
@@ -48,10 +48,10 @@ When the CLI can't run, say so, and find the procedures by reading the docs.
 Untested procedure steps are the `files[].items[]` with `kind: "procedureStep"`, `state: "untested"`, and a `source` other than `possible`. Each has a `line` and `text`. [What gives an item a step](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx#what-gives-an-item-a-step) defines every state. The counts mislead in five ways:
 
 - **A standalone spec never credits a procedure step.** Only steps in the doc itself do. The report doesn't link specs to docs. Before you call a procedure untested, compare it with the steps in the project's specs, and report it as covered when one matches.
-- **`hasStep` includes steps nobody wrote.** With `detectSteps` on, the default, "Click **Save**" gets a step from its markup alone. To count only written steps, put `DOC_DETECTIVE_CONFIG='{"detectSteps":false}'` before the command.
+- **`hasStep` includes steps nobody wrote.** With `detectSteps` on, the default, "Click **Save**" gets a step from its markup alone. To count only written steps, set the `DOC_DETECTIVE_CONFIG` environment variable to `{"detectSteps":false}` for that command only.
 - **`navigationOnly: true` is weak coverage.** The item's only steps open a page or check a link.
-- **An unindented step comment gives no credit in a Markdown or MDX list.** When `<!-- step ... -->` starts at the margin between two numbered items, the item above it shows as `inTest`, or as `untested` outside a test. The step still runs, so report the item as covered. The same comment indented under the item's text counts as `hasStep`.
-- **Some procedures aren't counted.** `audit` finds numbered lists, not bullets or prose. It doesn't search a file with `measured: false`, such as reStructuredText, at all. So read each file that has no procedure steps in the report. Lists it isn't sure about have `source: "possible"`, and so do most that aren't in English. Read those too, and report the ones that are procedures.
+- **An unindented step comment gives no credit in a Markdown or MDX list.** When `<!-- step ... -->` starts at the margin between two numbered items, the item above it shows as `inTest`, or as `untested` outside a test. The step still runs, so report the item as covered when the step exercises it. The same comment indented under the item's text counts as `hasStep`.
+- **Some procedures aren't counted.** `audit` finds numbered lists, not bullets or prose. It doesn't search a file with `measured: false`, such as reStructuredText, at all. So read every audited file for procedures the report leaves out, including files where it lists others. Lists it isn't sure about have `source: "possible"`, and so do most that aren't in English. Read those too, and report the ones that are procedures.
 
 To choose what to test first, start with the procedures that readers depend on most, such as installation, sign-in, and the main task. Among those, take the ones with the most untested steps. List each with its file and line.
 
@@ -64,13 +64,13 @@ To choose what to test first, start with the procedures that readers depend on m
 - **Fix a missed procedure.** Put `procedure` directly before the list, with only blank lines between them. It works for bullets too.
 - **Leave `skipped` items to the user.** Their steps run only with `allowUnsafeSteps`, which lets a run execute code from the docs.
 
-Then audit the same paths again. Each item you covered is now `hasStep` or `inTest`, and each one you ignored is `ignored`. For an `inTest` item, check that a step in the test really exercises it.
+Then audit the same paths again. Each item you covered with an inline test is now `hasStep` or `inTest`, and each one you ignored is `ignored`. Check an item you covered in a standalone spec by hand, because its state doesn't change. For an `inTest` item, check that a step in the test really exercises it.
 
 ## Done when
 
 - The user has the untested procedures, with files and lines, and which to test first.
 - Procedures that a standalone spec covers aren't reported as untested.
-- After any edit, a second audit shows the change, and the report gives both counts.
+- After any edit to the docs, a second audit shows the change, and the report gives both counts.
 
 ## Related commands
 

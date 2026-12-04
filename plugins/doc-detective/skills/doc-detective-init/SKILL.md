@@ -55,7 +55,7 @@ Search for documentation files that match `**/*.md`, `**/*.mdx`, `**/*.adoc`, `*
 
 Tests are worth generating only for files that walk a reader through a task. Read each file. Flag it as procedure-heavy when it has three or more numbered steps, or sequential bullet points with action verbs. Such verbs include navigate, click, enter, verify, type, and select. See [references/procedure-heuristics.md](references/procedure-heuristics.md) for more signals.
 
-When the docs already have tests, use `/doc-detective-audit` to find the procedures that none covers, and generate tests only for those.
+When the docs already have tests, use `/doc-detective-audit` to find the procedures that none covers, and generate tests only for those. When a file already has a spec, add to it with `--merge <spec>` instead of `--output`, so its existing tests stay.
 
 Report the file counts, the key directories, and the procedure-heavy files to the user.
 
