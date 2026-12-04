@@ -414,6 +414,8 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 | `ffmpeg` | The screen (`target` `display`/`window`/`viewport`; `fps` `30`) | A headed context on a real or virtual display; FFmpeg auto-installs | Serialized with other browser-driven tests |
 
 - Default: `browser` for any Chrome context, `ffmpeg` otherwise. A second overlapping `browser` recording falls back to `ffmpeg` with a `viewport` target and a warning.
+- macOS can give frames to only one screen capture at a time. When a second `ffmpeg` recording starts in a context that already has one, Doc Detective waits up to 10 seconds for its first frame. If none arrives, that `record` step is SKIPPED: ``Skipped: macOS gave this recording no frames, because another screen recording is running in this context. Stop that one with `stopRecord` first.`` The skipped recording leaves a handle, so the next untargeted `stopRecord` is SKIPPED and the first recording keeps running. Stop the first one by `name` or with a later `stopRecord`. To keep both, stop the first recording before the second starts, or record one of them in Chrome with the `browser` engine.
+- A screen capture that produced no video FAILs its `stopRecord`, on any platform. The result says ``Couldn't save the recording: the screen capture produced no video, which can happen when another screen capture is running.`` On macOS, two Doc Detective runs that record at the same time on one Mac can cause this. Record in one run at a time.
 - App surfaces (`surface: { "app": ... }`) record with `ffmpeg` cropped to the window; `viewport` target or `browser` engine on an app skips.
 - Android and iOS record the device screen. `engine` doesn't apply (an explicit one skips). One recording per device, 30-minute cap, fully concurrent.
 
@@ -430,6 +432,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
   |---|---|
   | Headless Chrome (default) | `browser` engine |
   | Headless Chrome with its own `record` step | Not automatically; the step wins |
+  | macOS context with its own `record` step that uses `ffmpeg` | Not automatically; the step wins |
   | Headed Chrome, Firefox, Safari | `ffmpeg` |
   | Headless Firefox | Run headed + `ffmpeg` if the host can capture; else not recorded |
   | Native app (Windows, macOS) | `ffmpeg`, scoped to the first app window |
@@ -439,7 +442,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 - Saved at `<runDir>/specs/<specId>/tests/<testId>/contexts/<contextId>/recordings/<contextId>.mp4`. Reported in the context's `autoRecording` field (`result`, `recordingPath` relative to `runDir`, and more), not in `steps`.
 - Unset (default): what the host can't record is left out with one warning (``Warning: Not recording automatically: ...``); a recording that can't start is SKIPPED. `true`: what the host can't record is SKIPPED; a failed start FAILs the context and SKIPs its steps.
 - Opt out: `autoRecord: false` at config, spec, or test, or `--no-auto-record`.
-- On Linux each runner records its own Xvfb display. On Windows and macOS, concurrent `ffmpeg` auto-recordings overlap on the shared display, with a warning.
+- On Linux each runner records its own Xvfb display. On Windows, concurrent `ffmpeg` auto-recordings with `autoRecord: true` overlap on the shared display, with a warning. On macOS, contexts that record the screen run one at a time, even with `autoRecord: true`.
 - An untargeted `stopRecord` never stops the automatic recording. Checkpoints don't apply to it.
 
 ### `overwrite` modes
@@ -506,7 +509,7 @@ Recordings have no audio. To narrate, use `annotate`: annotations persist across
 
 Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
-Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md, adrs/01253-one-screen-capture-at-a-time-on-macos.md
 
 ## Inline and detected tests
 

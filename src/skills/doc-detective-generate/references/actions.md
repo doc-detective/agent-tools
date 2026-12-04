@@ -945,6 +945,8 @@ Stop a specific recording by name:
 
 Doc Detective catches a reused `name` before the run starts when a recording by that name is still active. It skips the affected test across all contexts with a warning, rather than failing partway through.
 
+On macOS, don't overlap two `ffmpeg` recordings in one context. macOS can give frames to only one screen capture at a time, so the second recording can be SKIPPED after 10 seconds with no frames. Then the next untargeted `stopRecord` is SKIPPED too, and the first recording keeps running. Stop the first recording before you start the next, or record one of them in Chrome with the `browser` engine.
+
 #### Auto-record every context
 
 Automatic recording is on by default. Doc Detective records a full video of every context that drives a browser, native app, or device, from before its first step to after its last. Turn it off with `autoRecord: false` at the config, spec, or test level, or `--no-auto-record`, which sets only the config level.
