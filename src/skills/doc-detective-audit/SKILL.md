@@ -6,7 +6,7 @@ metadata:
   organization: Doc Detective
   date: December 2026
   abstract: Report which documentation content has a Doc Detective test step with the read-only doc-detective audit command, choose what to test first, and check coverage after adding tests.
-  references: https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx, https://docs.doc-detective.com/reference/cli#audit
+  references: https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx
   user-invocable: 'true'
 ---
 
