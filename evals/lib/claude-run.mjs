@@ -8,17 +8,18 @@
 // Code's built-in skills compete with it. (--safe-mode is not usable here: it
 // also disables skills from --plugin-dir.)
 //
-// Settings aren't files, though, and a session with Bash can read anything on disk.
-// So each session also gets a scratch HOME (and USERPROFILE) and a scratch
-// CLAUDE_CONFIG_DIR, which keeps `~/.claude/plugins/cache` and older installed copies
-// of this plugin out of reach, and loads a copy of the plugin from outside the repo,
-// so the eval's cases and answer keys aren't one `ls ..` away. With no config dir of
-// its own the session can't use the stored login: set CLAUDE_CODE_OAUTH_TOKEN (from
-// `claude setup-token`) or ANTHROPIC_API_KEY. The real home is still on disk; this
-// removes the paths a session finds by looking around, not every path.
+// Settings aren't files, though: a session can still read the installed plugins in
+// `~/.claude/plugins/cache`, and a plugin loaded from inside the repo sits one `ls ..`
+// from the cases and answer keys. So the session loads a copy of the plugin from outside
+// the repo, and permission rules deny Read, Edit, Glob, and Grep on the Claude config
+// dir and the repo. Bash isn't covered by those rules, so on Windows, where Claude Code
+// finds its login through USERPROFILE, Bash also gets a scratch HOME: `ls ~/.claude`
+// finds nothing. Elsewhere HOME is where the login lives, so it stays. A session that
+// already knows an absolute path can still read it with Bash; this removes the paths it
+// finds by looking around.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,23 +45,17 @@ function isolatedPluginDir() {
   return pluginCopy;
 }
 
-/**
- * Environment that gives a session its own empty home and config dir. Caches that only
- * make downloads faster keep their real locations: on Windows they live under
- * LOCALAPPDATA, elsewhere under the home this replaces.
- */
-export function isolatedEnv(base, scratch) {
-  if (!base.CLAUDE_CODE_OAUTH_TOKEN && !base.ANTHROPIC_API_KEY)
-    throw Object.assign(new Error('Couldn\'t start an isolated session: set `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`.'), { failure_class: 'harness' });
-  const home = join(scratch, 'home'), config = join(scratch, 'config');
-  mkdirSync(home, { recursive: true });
-  mkdirSync(config, { recursive: true });
-  const real = homedir();
-  const caches = process.platform === 'win32' ? {} : {
-    npm_config_cache: base.npm_config_cache ?? join(real, '.npm'),
-    XDG_CACHE_HOME: base.XDG_CACHE_HOME ?? join(real, '.cache'),
-  };
-  return { ...base, ...caches, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: config };
+/** A permission-rule path for an absolute directory: `//c/Users/x/.claude/**`, `//home/x/.claude/**`. */
+export const rulePath = dir => '/' + resolve(dir).replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()) + '/**';
+
+/** `--settings` JSON that denies the file tools on the Claude config dir and the repo. */
+export function denySettings(base = process.env) {
+  // In a git worktree, the main checkout holds the same cases.
+  let main = REPO;
+  try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: REPO, encoding: 'utf8' }).trim()); } catch {}
+  const dirs = [...new Set([base.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), REPO, main].map(d => resolve(d)))];
+  const deny = dirs.flatMap(d => ['Read', 'Edit', 'Glob', 'Grep'].map(t => `${t}(${rulePath(d)})`));
+  return JSON.stringify({ permissions: { deny } });
 }
 
 export function tempWorkspace(prefix) {
@@ -86,6 +81,7 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
     '--model', model,
     '--setting-sources', '',
     '--plugin-dir', isolatedPluginDir(),
+    '--settings', denySettings(),
     '--strict-mcp-config',
     '--no-session-persistence',
     '--permission-mode', 'bypassPermissions',
@@ -94,14 +90,13 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
   if (maxTurns) args.push('--max-turns', String(maxTurns));
   if (agent) args.push('--agent', agent);
 
-  const scratch = mkdtempSync(join(tmpdir(), 'dd-eval-home-'));
-  let sessionEnv;
-  try { sessionEnv = isolatedEnv({ ...process.env, ...env }, scratch); }
-  catch (e) { removeWorkspace(scratch); return Promise.reject(e); }
+  const scratch = process.platform === 'win32' ? mkdtempSync(join(tmpdir(), 'dd-eval-home-')) : null;
+  const sessionEnv = { ...process.env, ...env, ...(scratch && { HOME: scratch }) };
 
   return new Promise((resolveOuter, rejectOuter) => {
-    const resolvePromise = v => { removeWorkspace(scratch); resolveOuter(v); };
-    const reject = e => { removeWorkspace(scratch); rejectOuter(e); };
+    const done = () => scratch && removeWorkspace(scratch);
+    const resolvePromise = v => { done(); resolveOuter(v); };
+    const reject = e => { done(); rejectOuter(e); };
     const child = spawn('claude', args, { cwd, env: sessionEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     const state = { init: null, model: null, usageById: new Map(), toolCalls: [], transcript: [],
                     result: null, stopped: false, stderr: '' };
