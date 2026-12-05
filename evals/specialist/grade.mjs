@@ -265,10 +265,19 @@ export async function gradeRun(c, facts, judgeFn = judge, runFn = runSpec) {
   const snippets_run = ran.score;
 
   const q = `Question: ${e.question}\n\n`;
-  const [vc, vn] = await Promise.all([
+  // Settle both judges first, so a failed one's error row carries both calls' billed usage.
+  const settled = await Promise.allSettled([
     judgeFn(CORRECT_SYSTEM, `${q}The answer must state each of these:\n${bullets(e.facts.map(f => f.text))}`, answer),
     judgeFn(NO_INVENTION_SYSTEM, `${q}The answer must not claim any of these:\n${bullets(e.must_not)}`, answer),
   ]);
+  const failed = settled.find(s => s.status === 'rejected');
+  if (failed) {
+    const err = failed.reason;
+    const usages = settled.map(s => s.status === 'fulfilled' ? s.value.usage : s.reason?.judge_usage);
+    if (err && typeof err === 'object') err.judge_usage = usages.reduce(addUsage, undefined);
+    throw err;
+  }
+  const [vc, vn] = settled.map(s => s.value);
   const correct = vc.pass ? 1 : 0;
   // A flag the question names is the user's; an answer may quote it to say it doesn't exist.
   // Endorsing it is a `must_not` claim, which the judge catches.
