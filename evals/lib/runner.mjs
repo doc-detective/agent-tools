@@ -233,7 +233,9 @@ function checkHarness(statePath, st, approve) {
 // under rate limits and can turn one transient 429 into a torn-down batch.
 // The attempt count lands in the row's meta (or the errors sidecar) so retry
 // churn is visible in the data, not just the bill.
-async function withBackoff(fn, retry, deadline = Infinity, tries = 5) {
+const addUsage = (a, b) => !a ? b : !b ? a : Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(k => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
+
+export async function withBackoff(fn, retry, deadline = Infinity, tries = 5) {
   for (let attempt = 0; ; attempt++) {
     // Checked before every attempt, not just before sleeps: once the case's
     // ceiling has passed, an abandoned chain must not issue another call
@@ -245,9 +247,13 @@ async function withBackoff(fn, retry, deadline = Infinity, tries = 5) {
     }
     try { return await fn(); } catch (e) {
       const status = e?.status ?? e?.response?.status;
-      const transient = status === 429 || status === 529 || (status >= 500 && status < 600)
-        || /overloaded|rate.?limit/i.test(String(e?.message ?? ''));
+      // An error that says whether it's retryable wins over the guess from its message.
+      const transient = typeof e?.retryable === 'boolean' ? e.retryable
+        : status === 429 || status === 529 || (status >= 500 && status < 600)
+          || /overloaded|rate.?limit/i.test(String(e?.message ?? ''));
       if (!transient || attempt >= tries - 1) throw e;
+      // A retried attempt may have billed judge calls; keep their usage for the row.
+      retry.judge_usage = addUsage(retry.judge_usage, e?.judge_usage);
       const delay = Math.min(60_000, 1000 * 2 ** attempt) * (0.5 + Math.random());
       // Never start a retry that would outlive the case's wall-clock ceiling - 
       // otherwise an abandoned chain keeps issuing API calls after the case failed.
@@ -478,7 +484,7 @@ async function main() {
           // run.status to override the max_tokens rule.
           status: run.status ?? (run.stop_reason === 'max_tokens' ? 'truncated' : 'ok'),
           judge_model: g.judge_model ?? run.judge_model,
-          judge_usage: g.judge_usage ?? run.judge_usage,
+          judge_usage: addUsage(g.judge_usage ?? run.judge_usage, judgeRetry.judge_usage),
           latency_s, ...H.perfFrom(run),
           grade: g.grade, explanation: g.explanation,
         };
@@ -518,7 +524,7 @@ async function main() {
           // ceiling), carry its identity and usage on the error row.
           model: e?.model ?? lastRun?.model, usage: e?.usage ?? lastRun?.usage,
           judge_model: e?.judge_model ?? lastRun?.judge_model,
-          judge_usage: e?.judge_usage ?? lastRun?.judge_usage,
+          judge_usage: addUsage(e?.judge_usage ?? lastRun?.judge_usage, judgeRetry.judge_usage),
           latency_s: (Date.now() - t0) / 1000,
         }) + '\n');
         eprint(`  [${args.variant}] ${c.id} rep${rep} FAILED: ${e?.message || e}`);

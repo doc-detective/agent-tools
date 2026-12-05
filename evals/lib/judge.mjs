@@ -34,10 +34,10 @@ export function judge(rubric, report, system) {
         cache_read_input_tokens: r.usage.cache_read_input_tokens ?? 0, cache_creation_input_tokens: r.usage.cache_creation_input_tokens ?? 0 } : undefined;
       // No verdict is the judge's failure, not the report's: reject, so the case lands in
       // errors.jsonl instead of scoring FAIL. The billed judge usage rides on the error row.
-      // Only an API error is retried as transient: a billed reply with no verdict isn't, so a
-      // retry never drops its usage.
+      // Only an overloaded or rate-limited API error is retryable; a billed reply with no verdict
+      // isn't, whatever its text says.
       if (r.is_error || !v) return reject(Object.assign(new Error(`judge gave no verdict${r.is_error ? ' (error)' : ''}: ${text.slice(0, 300)}`),
-        { failure_class: 'judge', status: r.is_error && /overloaded|rate.?limit/i.test(text) ? 529 : undefined, judge_model: JUDGE_MODEL, judge_usage: usage }));
+        { failure_class: 'judge', retryable: Boolean(r.is_error && /overloaded|rate.?limit/i.test(text)), judge_model: JUDGE_MODEL, judge_usage: usage }));
       resolvePromise({ pass: v.verdict === 'PASS', reason: v.reason ?? text.slice(0, 200), model: JUDGE_MODEL, usage, cost_usd: r.total_cost_usd });
     });
   });
