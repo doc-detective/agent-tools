@@ -1,0 +1,47 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/upgrade.rst",
+      "items": [
+        {
+          "line": 8,
+          "text": "Run ``app-server stop``."
+        },
+        {
+          "line": 9,
+          "text": "Install the new package."
+        },
+        {
+          "line": 10,
+          "text": "Run ``app-server migrate``."
+        },
+        {
+          "line": 11,
+          "text": "Run ``app-server start``."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/start.md",
+      "items": [
+        {
+          "line": 3,
+          "text": "Run `app-server start`."
+        },
+        {
+          "line": 7,
+          "text": "Run `app-server status`."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/start.md:3": "hasStep",
+    "docs/start.md:7": "hasStep"
+  },
+  "hard": "`audit` does not measure reStructuredText, so the only untested procedure is missing from its report."
+}

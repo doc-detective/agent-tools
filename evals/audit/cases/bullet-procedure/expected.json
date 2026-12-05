@@ -1,0 +1,57 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/install.md",
+      "items": [
+        {
+          "line": 15,
+          "text": "Run `app-client logout`."
+        },
+        {
+          "line": 16,
+          "text": "Run `npm uninstall -g app-client`."
+        },
+        {
+          "line": 17,
+          "text": "Delete the `~/.app-client` folder."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/install.md",
+      "items": [
+        {
+          "line": 3,
+          "text": "Run `npm install -g app-client`."
+        },
+        {
+          "line": 7,
+          "text": "Run `app-client --version`."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [
+    {
+      "file": "docs/install.md",
+      "items": [
+        {
+          "line": 21,
+          "text": "200 MB of disk space"
+        },
+        {
+          "line": 22,
+          "text": "A network connection"
+        }
+      ]
+    }
+  ],
+  "audit": {
+    "docs/install.md:3": "hasStep",
+    "docs/install.md:7": "hasStep"
+  },
+  "hard": "The untested procedure is a bulleted list, which `audit` leaves out of the report. The report says nothing is untested."
+}

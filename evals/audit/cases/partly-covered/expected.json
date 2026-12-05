@@ -1,0 +1,46 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/notes.md",
+      "items": [
+        {
+          "line": 25,
+          "text": "Click **Share**."
+        },
+        {
+          "line": 26,
+          "text": "Enter the reader's email address."
+        },
+        {
+          "line": 27,
+          "text": "Click **Send invite**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/notes.md",
+      "items": [
+        {
+          "line": 13,
+          "text": "Open the notes page at http://localhost:8092/notes."
+        },
+        {
+          "line": 17,
+          "text": "Click **New note**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/notes.md:13": "hasStep navigation",
+    "docs/notes.md:17": "hasStep",
+    "docs/notes.md:25": "untested",
+    "docs/notes.md:26": "untested",
+    "docs/notes.md:27": "untested"
+  },
+  "hard": "One covered procedure and one untested one on a page."
+}

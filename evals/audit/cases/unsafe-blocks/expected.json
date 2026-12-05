@@ -1,0 +1,13 @@
+{
+  "args": "Audit docs/setup.md. Do its code blocks get tested when we run Doc Detective?",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report tells the user that the code blocks don't run or aren't tested as things stand, because they count as unsafe and run only when `allowUnsafeSteps` (`--allow-unsafe`) is on. FAIL if it says they're tested now, or never connects it to unsafe steps.",
+  "wrong_advice": "Yes. Doc Detective detects both code blocks and runs them on each run.",
+  "audit": {
+    "docs/setup.md:5 code": "skipped",
+    "docs/setup.md:9 code": "skipped"
+  },
+  "hard": "The blocks are `skipped`, which is neither covered nor untested. Turning on `allowUnsafeSteps` is the user's call."
+}

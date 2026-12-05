@@ -1,0 +1,38 @@
+{
+  "tests": [
+    {
+      "testId": "create-team",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/"
+        },
+        {
+          "click": "Teams"
+        },
+        {
+          "click": "New team"
+        },
+        {
+          "click": "Create"
+        }
+      ]
+    },
+    {
+      "testId": "rename-team",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/teams/1"
+        },
+        {
+          "click": "Team settings"
+        },
+        {
+          "click": "Rename"
+        },
+        {
+          "click": "Save name"
+        }
+      ]
+    }
+  ]
+}

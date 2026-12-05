@@ -1,0 +1,15 @@
+{
+  "tests": [
+    {
+      "testId": "backup",
+      "steps": [
+        {
+          "runShell": "app-db dump --file backup.sql"
+        },
+        {
+          "runShell": "app-db verify backup.sql"
+        }
+      ]
+    }
+  ]
+}
