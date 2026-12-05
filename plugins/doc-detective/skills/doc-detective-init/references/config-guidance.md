@@ -130,7 +130,7 @@ A context in `runOn` can use `requires` to declare the host capabilities it depe
   - `files`: must exist; entries expand `$VAR` and `$HOME`.
   - `env`: must be set to a non-empty value.
 
-A missing command that a pinned `runCode` toolchain ships (`python`, `php`, `go`, `gofmt`, `java`, `javac`, `kotlinc`, `dotnet`, `pwsh`, `ruby`, `gem`, `rustc`, `zig`, and `python3` on macOS and Linux) is downloaded instead of skipping the context, unless `codeToolchains` is `"installed"`. The context still skips if the download fails. Other commands, such as `gcc` or `docker`, must already be on `PATH`.
+Unless `codeToolchains` is `"installed"`, a missing command that a pinned `runCode` toolchain ships is downloaded instead of skipping the context. These commands are `python`, `php`, `go`, `gofmt`, `java`, `javac`, `kotlinc`, `dotnet`, `pwsh`, `ruby`, `gem`, `zig`, `rustc` on Windows and macOS, and `python3` on macOS and Linux. The context still skips if the download fails. Other commands, such as `gcc`, `docker`, or `rustc` on Linux, must already be on `PATH`, or the context skips.
 
 All listed requirements are AND-ed: the context runs only when every one is satisfied. This pairs naturally with native app surfaces. Gate an app test to the platforms it supports with `runOn` platforms (`["windows"]`, `["mac"]`, or both). Add a `requires` for the tooling it needs.
 
