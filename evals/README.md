@@ -148,7 +148,8 @@ Each case's verdict and error lines come from `doc-detective@5.6.3 validate` its
 ## Run the audit eval
 
 ```bash
-DD_NODE_DIR=<node dir> \n  node evals/audit/run-eval.mjs --flow .claude/hillclimb/audit --variant baseline --model claude-sonnet-5-5 --reps 3
+DD_NODE_DIR=<node dir> \
+  node evals/audit/run-eval.mjs --flow .claude/hillclimb/audit --variant baseline --model claude-sonnet-5-5 --reps 3
 ```
 
 Each case is a small docs repo, one git commit, and a request about its test coverage. The session gets `/doc-detective:doc-detective-audit <args>`. Most cases plant something that `doc-detective audit` misreads, such as a standalone spec that covers a page, a bulleted procedure, or a step nobody wrote. The session should correct for it. No test server is needed. The grade reads the final report and the workspace:
