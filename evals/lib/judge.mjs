@@ -30,12 +30,12 @@ export function judge(rubric, report, system) {
       try { r = JSON.parse(out); } catch { return reject(Object.assign(new Error(`judge exited ${code}: ${(err || out).slice(0, 300)}`), { status: /overloaded|rate.?limit/i.test(err + out) ? 529 : undefined })); }
       const text = String(r.result ?? '');
       const v = verdict(text);
-      // No verdict is the judge's failure, not the report's: reject, so the case lands in
-      // errors.jsonl instead of scoring FAIL.
-      if (r.is_error || !v) return reject(Object.assign(new Error(`judge gave no verdict${r.is_error ? ' (error)' : ''}: ${text.slice(0, 300)}`),
-        { failure_class: 'judge', status: /overloaded|rate.?limit/i.test(text) ? 529 : undefined }));
       const usage = r.usage ? { input_tokens: r.usage.input_tokens ?? 0, output_tokens: r.usage.output_tokens ?? 0,
         cache_read_input_tokens: r.usage.cache_read_input_tokens ?? 0, cache_creation_input_tokens: r.usage.cache_creation_input_tokens ?? 0 } : undefined;
+      // No verdict is the judge's failure, not the report's: reject, so the case lands in
+      // errors.jsonl instead of scoring FAIL. The billed judge usage rides on the error row.
+      if (r.is_error || !v) return reject(Object.assign(new Error(`judge gave no verdict${r.is_error ? ' (error)' : ''}: ${text.slice(0, 300)}`),
+        { failure_class: 'judge', status: /overloaded|rate.?limit/i.test(text) ? 529 : undefined, judge_model: JUDGE_MODEL, judge_usage: usage }));
       resolvePromise({ pass: v.verdict === 'PASS', reason: v.reason ?? text.slice(0, 200), model: JUDGE_MODEL, usage, cost_usd: r.total_cost_usd });
     });
   });
@@ -43,13 +43,13 @@ export function judge(rubric, report, system) {
 
 /**
  * The judge's { verdict, reason }, or null when it gave none. Its JSON sometimes doesn't
- * parse (an unescaped quote in the reason); then a text that names exactly one verdict counts.
+ * parse (an unescaped quote in the reason); then a text that names exactly one verdict counts,
+ * with no reason. JSON that parses but has no valid top-level verdict is no verdict.
  */
 export function verdict(text) {
-  try {
-    const v = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? '');
-    if (v.verdict === 'PASS' || v.verdict === 'FAIL') return v;
-  } catch {}
+  let v;
+  try { v = JSON.parse(text.match(/\{[\s\S]*\}/)?.[0] ?? ''); } catch {}
+  if (v !== undefined) return v?.verdict === 'PASS' || v?.verdict === 'FAIL' ? v : null;
   const pass = /"verdict"\s*:\s*"PASS"/.test(text), fail = /"verdict"\s*:\s*"FAIL"/.test(text);
   return pass !== fail ? { verdict: pass ? 'PASS' : 'FAIL' } : null;
 }

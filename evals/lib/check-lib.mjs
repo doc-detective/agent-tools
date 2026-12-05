@@ -9,6 +9,8 @@ assert.equal(verdict('{"verdict": "PASS", "reason": "says "x""}').verdict, 'PASS
 assert.equal(verdict('I cannot grade this.'), null);
 assert.equal(verdict('{"verdict": "MAYBE"}'), null);
 assert.equal(verdict('"verdict": "PASS" ... "verdict": "FAIL"'), null);
+assert.equal(verdict('{"verdict": "MAYBE", "example": {"verdict": "PASS"}}'), null);
+assert.equal(verdict('[1]'), null);
 
 if (process.platform === 'win32') assert.equal(rulePath('C:\\Users\\x\\.claude'), '//c/Users/x/.claude/**');
 else assert.equal(rulePath('/home/x/.claude'), '//home/x/.claude/**');

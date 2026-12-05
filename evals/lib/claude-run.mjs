@@ -38,9 +38,10 @@ export function buildPlugin() {
 function isolatedPluginDir() {
   if (!pluginCopy) {
     const dir = mkdtempSync(join(tmpdir(), 'dd-eval-plugin-'));
+    try { cpSync(PLUGIN_DIR, join(dir, 'doc-detective'), { recursive: true }); }
+    catch (e) { removeWorkspace(dir); throw e; }
     process.once('exit', () => removeWorkspace(dir));
     pluginCopy = join(dir, 'doc-detective');
-    cpSync(PLUGIN_DIR, pluginCopy, { recursive: true });
   }
   return pluginCopy;
 }
@@ -75,13 +76,16 @@ export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true
  * @param {string} [o.agent]    run the whole session as this agent (`--agent`), such as a plugin's `<plugin>:<agent>`
  */
 export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, maxTurns, env, agent }) {
+  const pluginDir = isolatedPluginDir();
+  const scratch = process.platform === 'win32' ? mkdtempSync(join(tmpdir(), 'dd-eval-home-')) : null;
+  const sessionEnv = { ...process.env, ...env, ...(scratch && { HOME: scratch }) };
   const args = [
     '-p', prompt,
     '--output-format', 'stream-json', '--verbose',
     '--model', model,
     '--setting-sources', '',
-    '--plugin-dir', isolatedPluginDir(),
-    '--settings', denySettings(),
+    '--plugin-dir', pluginDir,
+    '--settings', denySettings(sessionEnv),
     '--strict-mcp-config',
     '--no-session-persistence',
     '--permission-mode', 'bypassPermissions',
@@ -89,9 +93,6 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
   if (disallowedTools.length) args.push('--disallowed-tools', ...disallowedTools);
   if (maxTurns) args.push('--max-turns', String(maxTurns));
   if (agent) args.push('--agent', agent);
-
-  const scratch = process.platform === 'win32' ? mkdtempSync(join(tmpdir(), 'dd-eval-home-')) : null;
-  const sessionEnv = { ...process.env, ...env, ...(scratch && { HOME: scratch }) };
 
   return new Promise((resolveOuter, rejectOuter) => {
     const done = () => scratch && removeWorkspace(scratch);
