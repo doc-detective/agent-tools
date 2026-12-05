@@ -86,6 +86,13 @@ interface Config {
   autoRecord?: boolean;           // Default: true
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
+  codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = always Doc Detective's pinned copies
+  codeLanguages?: Record<string, {  // Add a runCode language, or change a built-in one (key = full language name)
+    file?: string;                  // File name for the code, such as "main.lua". Required for a new language
+    run?: string;                   // Command that runs the code, in bash. Required for a new language
+    compile?: string;               // Command run before `run`; non-zero exit fails the step
+    tools?: string[];               // Tools to install with mise (https://mise.jdx.dev), as "name@version", put first on PATH for the step
+  }>;                               // Placeholders in compile/run: {file}, {dir}, {output}
 }
 ```
 
@@ -122,6 +129,8 @@ A context in `runOn` can use `requires` to declare the host capabilities it depe
   - `commands`: resolvable on `PATH`.
   - `files`: must exist; entries expand `$VAR` and `$HOME`.
   - `env`: must be set to a non-empty value.
+
+A missing command that a pinned `runCode` toolchain ships (`python`, `php`, `go`, `gofmt`, `java`, `javac`, `kotlinc`, `dotnet`, `pwsh`, `ruby`, `gem`, `rustc`, `zig`, and `python3` on macOS and Linux) is downloaded instead of skipping the context, unless `codeToolchains` is `"installed"`. The context still skips if the download fails. Other commands, such as `gcc` or `docker`, must already be on `PATH`.
 
 All listed requirements are AND-ed: the context runs only when every one is satisfied. This pairs naturally with native app surfaces. Gate an app test to the platforms it supports with `runOn` platforms (`["windows"]`, `["mac"]`, or both). Add a `requires` for the tooling it needs.
 
