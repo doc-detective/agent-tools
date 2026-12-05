@@ -7,19 +7,60 @@
 // skips MCP servers. --plugin-dir then loads the plugin under test; only Claude
 // Code's built-in skills compete with it. (--safe-mode is not usable here: it
 // also disables skills from --plugin-dir.)
+//
+// Settings aren't files, though, and a session with Bash can read anything on disk.
+// So each session also gets a scratch HOME (and USERPROFILE) and a scratch
+// CLAUDE_CONFIG_DIR, which keeps `~/.claude/plugins/cache` and older installed copies
+// of this plugin out of reach, and loads a copy of the plugin from outside the repo,
+// so the eval's cases and answer keys aren't one `ls ..` away. With no config dir of
+// its own the session can't use the stored login: set CLAUDE_CODE_OAUTH_TOKEN (from
+// `claude setup-token`) or ANTHROPIC_API_KEY. The real home is still on disk; this
+// removes the paths a session finds by looking around, not every path.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PLUGIN_DIR = join(REPO, 'plugins', 'doc-detective');
 
+let pluginCopy;
 /** Rebuild plugins/doc-detective from src/ so hillclimb edits to src/ take effect. */
 export function buildPlugin() {
   execFileSync(process.execPath, ['build.js', '--no-scripts'], { cwd: REPO, stdio: 'ignore' });
+  pluginCopy = undefined;
+}
+
+/** A copy of the built plugin outside the repo, made once per build. */
+function isolatedPluginDir() {
+  if (!pluginCopy) {
+    const dir = mkdtempSync(join(tmpdir(), 'dd-eval-plugin-'));
+    process.once('exit', () => removeWorkspace(dir));
+    pluginCopy = join(dir, 'doc-detective');
+    cpSync(PLUGIN_DIR, pluginCopy, { recursive: true });
+  }
+  return pluginCopy;
+}
+
+/**
+ * Environment that gives a session its own empty home and config dir. Caches that only
+ * make downloads faster keep their real locations: on Windows they live under
+ * LOCALAPPDATA, elsewhere under the home this replaces.
+ */
+export function isolatedEnv(base, scratch) {
+  if (!base.CLAUDE_CODE_OAUTH_TOKEN && !base.ANTHROPIC_API_KEY)
+    throw Object.assign(new Error('Couldn\'t start an isolated session: set `CLAUDE_CODE_OAUTH_TOKEN` (run `claude setup-token`) or `ANTHROPIC_API_KEY`.'), { failure_class: 'harness' });
+  const home = join(scratch, 'home'), config = join(scratch, 'config');
+  mkdirSync(home, { recursive: true });
+  mkdirSync(config, { recursive: true });
+  const real = homedir();
+  const caches = process.platform === 'win32' ? {} : {
+    npm_config_cache: base.npm_config_cache ?? join(real, '.npm'),
+    XDG_CACHE_HOME: base.XDG_CACHE_HOME ?? join(real, '.cache'),
+  };
+  return { ...base, ...caches, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: config };
 }
 
 export function tempWorkspace(prefix) {
@@ -44,7 +85,7 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
     '--output-format', 'stream-json', '--verbose',
     '--model', model,
     '--setting-sources', '',
-    '--plugin-dir', PLUGIN_DIR,
+    '--plugin-dir', isolatedPluginDir(),
     '--strict-mcp-config',
     '--no-session-persistence',
     '--permission-mode', 'bypassPermissions',
@@ -53,8 +94,15 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
   if (maxTurns) args.push('--max-turns', String(maxTurns));
   if (agent) args.push('--agent', agent);
 
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn('claude', args, { cwd, env: env ? { ...process.env, ...env } : process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const scratch = mkdtempSync(join(tmpdir(), 'dd-eval-home-'));
+  let sessionEnv;
+  try { sessionEnv = isolatedEnv({ ...process.env, ...env }, scratch); }
+  catch (e) { removeWorkspace(scratch); return Promise.reject(e); }
+
+  return new Promise((resolveOuter, rejectOuter) => {
+    const resolvePromise = v => { removeWorkspace(scratch); resolveOuter(v); };
+    const reject = e => { removeWorkspace(scratch); rejectOuter(e); };
+    const child = spawn('claude', args, { cwd, env: sessionEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     const state = { init: null, model: null, usageById: new Map(), toolCalls: [], transcript: [],
                     result: null, stopped: false, stderr: '' };
     let buf = '';

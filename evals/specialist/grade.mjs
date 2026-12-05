@@ -248,12 +248,7 @@ async function runSnippets(c, found, runFn) {
 export const CORRECT_SYSTEM = 'You grade an answer to a user\'s question about Doc Detective, a tool that tests documentation. You get the question, the facts the answer must state, and the answer. PASS when the answer states every listed fact, in any words, or shows it in a snippet. A fact that offers alternatives with "or" needs only one of them. FAIL when the answer misses or contradicts a listed fact, or only asks the user a question instead of answering. Don\'t judge style, length, or anything not on the list. Reply with only a JSON object: {"verdict": "PASS" or "FAIL", "reason": "<one sentence>"}.';
 export const NO_INVENTION_SYSTEM = 'You check an answer to a user\'s question about Doc Detective, a tool that tests documentation, for specific false claims. You get the question, the claims the answer must not make, and the answer. FAIL when the answer makes any listed claim, in any words or through a snippet or command. Naming a claim only to say it\'s false or to warn against it is fine. Ignore everything else: style, length, and claims not on the list. Reply with only a JSON object: {"verdict": "PASS" or "FAIL", "reason": "<one sentence>"}.';
 
-// When the judge's JSON doesn't parse (an unescaped quote in its reason), askJudge returns the raw
-// text as the reason and counts it FAIL. A raw text that gives one clear PASS verdict is a PASS.
-export const judge = async (system, rubric, answer) => {
-  const v = await askJudge(rubric, answer, system);
-  return !v.pass && /"verdict"\s*:\s*"PASS"/.test(v.reason) && !/"verdict"\s*:\s*"FAIL"/.test(v.reason) ? { ...v, pass: true } : v;
-};
+export const judge = (system, rubric, answer) => askJudge(rubric, answer, system);
 const bullets = xs => xs.map(x => `- ${x}`).join('\n');
 const addUsage = (a, b) => !a ? b : !b ? a : Object.fromEntries(Object.keys(a).map(k => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 

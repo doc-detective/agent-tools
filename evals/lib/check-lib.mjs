@@ -1,0 +1,21 @@
+// Offline checks for the shared eval library: the judge verdict parser and session isolation. Run: node evals/lib/check-lib.mjs
+import assert from 'node:assert/strict';
+import { verdict } from './judge.mjs';
+import { isolatedEnv, runClaude } from './claude-run.mjs';
+import { mkdtempSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+assert.equal(verdict('{"verdict": "PASS", "reason": "ok"}').verdict, 'PASS');
+assert.equal(verdict('{"verdict": "FAIL", "reason": "says "x""}').verdict, 'FAIL');
+assert.equal(verdict('{"verdict": "PASS", "reason": "says "x""}').verdict, 'PASS');
+assert.equal(verdict('I cannot grade this.'), null);
+assert.equal(verdict('{"verdict": "MAYBE"}'), null);
+assert.equal(verdict('"verdict": "PASS" ... "verdict": "FAIL"'), null);
+const s = mkdtempSync(join(tmpdir(), 'chk-'));
+assert.throws(() => isolatedEnv({ PATH: 'x' }, s), /CLAUDE_CODE_OAUTH_TOKEN/);
+const e = isolatedEnv({ PATH: 'x', CLAUDE_CODE_OAUTH_TOKEN: 't' }, s);
+assert.equal(e.HOME, join(s, 'home')); assert.equal(e.USERPROFILE, e.HOME); assert.equal(e.CLAUDE_CONFIG_DIR, join(s, 'config'));
+assert.ok(existsSync(e.HOME) && existsSync(e.CLAUDE_CONFIG_DIR));
+delete process.env.CLAUDE_CODE_OAUTH_TOKEN; delete process.env.ANTHROPIC_API_KEY;
+await assert.rejects(runClaude({ prompt: 'x', cwd: s, model: 'claude-haiku-4-5' }), e => e.failure_class === 'harness');
+console.log('ok');

@@ -18,6 +18,7 @@ Results go to `.claude/hillclimb/<eval>/<variant>/`, one directory per variant (
 ## Requirements
 
 - The `claude` CLI, signed in. Runs are billed to that account.
+- `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) or `ANTHROPIC_API_KEY` in the environment. Each model session runs with an empty scratch home and config directory, so it can't find your installed plugins or settings by browsing, and with a copy of the plugin outside this repository, so it can't find the cases. A session without a config directory of its own can't use your stored login. The judge doesn't need either variable.
 - Node.js 22.22.2 or later, 24.15 or later, or 26.12.1 or later. Doc Detective 5.6's Appium refuses older versions, so on an older default Node, point `DD_NODE_DIR` at a newer one.
 - `npm ci` in this repository.
 
