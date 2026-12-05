@@ -252,12 +252,13 @@ export async function withBackoff(fn, retry, deadline = Infinity, tries = 5) {
         : status === 429 || status === 529 || (status >= 500 && status < 600)
           || /overloaded|rate.?limit/i.test(String(e?.message ?? ''));
       if (!transient || attempt >= tries - 1) throw e;
-      // A retried attempt may have billed judge calls; keep their usage for the row.
-      retry.judge_usage = addUsage(retry.judge_usage, e?.judge_usage);
       const delay = Math.min(60_000, 1000 * 2 ** attempt) * (0.5 + Math.random());
-      // Never start a retry that would outlive the case's wall-clock ceiling - 
+      // Never start a retry that would outlive the case's wall-clock ceiling -
       // otherwise an abandoned chain keeps issuing API calls after the case failed.
       if (Date.now() + delay >= deadline) throw e;
+      // A retried attempt may have billed judge calls; keep their usage for the row. Only
+      // here, once the error is swallowed: a rethrown error carries its own usage.
+      retry.judge_usage = addUsage(retry.judge_usage, e?.judge_usage);
       retry.count++;
       await new Promise(r => setTimeout(r, delay));
     }

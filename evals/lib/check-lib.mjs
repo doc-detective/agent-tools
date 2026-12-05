@@ -27,4 +27,15 @@ let calls = 0;
 assert.equal(await withBackoff(async () => { if (!calls++) throw Object.assign(new Error('x'), { retryable: true, judge_usage: u(4) }); return 'done'; }, retry), 'done');
 assert.equal(retry.count, 1);
 assert.deepEqual(retry.judge_usage, u(4));
+// A retry the deadline blocks rethrows the error with its own usage, and keeps none of it.
+const blocked = { count: 0 };
+await assert.rejects(withBackoff(async () => { throw Object.assign(new Error('y'), { retryable: true, judge_usage: u(2) }); }, blocked, Date.now() + 100),
+  e => e.judge_usage.input_tokens === 2);
+assert.equal(blocked.judge_usage, undefined);
+// A final failure after a retry: the retried attempt's usage is kept, the last one rides on the error.
+const last = { count: 0 };
+await assert.rejects(withBackoff(async () => { throw Object.assign(new Error('z'), { retryable: true, judge_usage: u(1) }); }, last, Infinity, 2),
+  e => e.judge_usage.input_tokens === 1);
+assert.equal(last.count, 1);
+assert.deepEqual(last.judge_usage, u(1));
 console.log('ok');
