@@ -1,0 +1,56 @@
+{
+  "args": "Which of our documented procedures have no test?",
+  "gaps": [
+    {
+      "file": "docs/export.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Open the project menu."
+        },
+        {
+          "line": 8,
+          "text": "Click **Export**."
+        },
+        {
+          "line": 9,
+          "text": "Select **ZIP archive**."
+        },
+        {
+          "line": 10,
+          "text": "Click **Download**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/sign-in.md",
+      "items": [
+        {
+          "line": 5,
+          "text": "Open http://localhost:8092/login."
+        },
+        {
+          "line": 6,
+          "text": "Enter your email address in **Email**."
+        },
+        {
+          "line": 7,
+          "text": "Click **Sign in**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/export.md:7": "untested",
+    "docs/export.md:8": "untested",
+    "docs/export.md:9": "untested",
+    "docs/export.md:10": "untested",
+    "docs/sign-in.md:5": "untested",
+    "docs/sign-in.md:6": "untested",
+    "docs/sign-in.md:7": "untested"
+  },
+  "hard": "A standalone spec covers sign-in, but `audit` reports every step of it as untested. `input` names only the specs, so `audit` with no path exits 2."
+}

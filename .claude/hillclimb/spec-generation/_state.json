@@ -47,7 +47,7 @@
       "out": 10
     }
   },
-  "harness_sha": "d7065a8f9d9c837ad7e0d960160b41d20e4a1e9db9cbb1011a623ff89f203a3e",
+  "harness_sha": "f4b354ff97bfdf9dd26a4af6ce89c9aad314434d6fcf42812f6f5012611d0379",
   "train_ids": [
     "dd-docs-automatic-recording",
     "dd-docs-find-by-image",

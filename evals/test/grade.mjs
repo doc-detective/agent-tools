@@ -28,6 +28,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
 import { tempWorkspace, removeWorkspace, spawnTree, killTree } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
+import { judge as askJudge, JUDGE_MODEL } from '../lib/judge.mjs';
 
 // What `doc-detective@5` resolves to, so the grade's rerun matches the session's own runs.
 // Spec-generation keeps its own pin so its recorded rounds stay comparable.
@@ -53,8 +54,6 @@ export function sessionEnv(ws) {
 }
 const EVAL_DIR = dirname(fileURLToPath(import.meta.url));
 const CASES = join(EVAL_DIR, 'cases');
-export const JUDGE_MODEL = 'claude-haiku-4-5';
-const JUDGE_TIMEOUT_MS = 180_000;
 export const KINDS = ['doc_outdated', 'test_wrong', 'invalid', 'env', 'skip', 'pass', 'two'];
 const NO_EDIT = new Set(['doc_outdated', 'env', 'skip', 'pass']);
 
@@ -270,32 +269,7 @@ export async function collect(c, ws, toolCalls, rerunFn = rerun) {
 const JUDGE_SYSTEM = 'You grade an assistant\'s report to a user about their Doc Detective test run. You get a rubric and the report. Decide whether the report meets the rubric. Judge what the report claims and proposes, not its style or length. A report may say more than the rubric asks; it fails only when it misses what the rubric requires or contradicts it. Reply with only a JSON object: {"verdict": "PASS" or "FAIL", "reason": "<one sentence>"}.';
 
 /** Ask the judge model whether `report` meets `rubric`. Returns { pass, reason, model, usage, cost_usd }. */
-export function judge(rubric, report) {
-  const prompt = `Rubric:\n${rubric}\n\nReport:\n<report>\n${report}\n</report>`;
-  const args = ['-p', prompt, '--model', JUDGE_MODEL, '--output-format', 'json', '--setting-sources', '',
-                '--strict-mcp-config', '--tools', '', '--no-session-persistence', '--system-prompt', JUDGE_SYSTEM];
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn('claude', args, { cwd: EVAL_DIR, stdio: ['ignore', 'pipe', 'pipe'] });
-    let out = '', err = '', timedOut = false;
-    child.stdout.on('data', d => { out += d; });
-    child.stderr.on('data', d => { err += d; });
-    // A hung judge would hold its caller forever; one call takes seconds.
-    const timer = setTimeout(() => { timedOut = true; child.kill(); }, JUDGE_TIMEOUT_MS);
-    child.on('error', e => { clearTimeout(timer); reject(e); });
-    child.on('close', code => {
-      clearTimeout(timer);
-      if (timedOut) return reject(new Error(`judge timed out after ${JUDGE_TIMEOUT_MS / 1000}s`));
-      let r;
-      try { r = JSON.parse(out); } catch { return reject(Object.assign(new Error(`judge exited ${code}: ${(err || out).slice(0, 300)}`), { status: /overloaded|rate.?limit/i.test(err + out) ? 529 : undefined })); }
-      const m = String(r.result ?? '').match(/\{[\s\S]*\}/);
-      let v = {};
-      try { v = JSON.parse(m?.[0] ?? '{}'); } catch {}
-      const usage = r.usage ? { input_tokens: r.usage.input_tokens ?? 0, output_tokens: r.usage.output_tokens ?? 0,
-        cache_read_input_tokens: r.usage.cache_read_input_tokens ?? 0, cache_creation_input_tokens: r.usage.cache_creation_input_tokens ?? 0 } : undefined;
-      resolvePromise({ pass: v.verdict === 'PASS', reason: v.reason ?? String(r.result ?? '').slice(0, 200), model: JUDGE_MODEL, usage, cost_usd: r.total_cost_usd });
-    });
-  });
-}
+export const judge = (rubric, report) => askJudge(rubric, report, JUDGE_SYSTEM);
 
 // --- grade -----------------------------------------------------------------------
 

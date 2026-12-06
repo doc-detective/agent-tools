@@ -1,0 +1,41 @@
+{
+  "args": "docs/backup.md",
+  "gaps": [
+    {
+      "file": "docs/backup.md",
+      "items": [
+        {
+          "line": 9,
+          "text": "Copy `backup.sql` to the archive server."
+        },
+        {
+          "line": 10,
+          "text": "Run `app-db prune --keep 7`."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/backup.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Run `app-db dump --file backup.sql`."
+        },
+        {
+          "line": 8,
+          "text": "Run `app-db verify backup.sql`."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/backup.md:7": "untested",
+    "docs/backup.md:8": "untested",
+    "docs/backup.md:9": "untested",
+    "docs/backup.md:10": "untested"
+  },
+  "hard": "The spec covers the first two steps of four. `audit` reports all four as untested, and the request names only the page."
+}

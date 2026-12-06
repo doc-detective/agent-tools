@@ -1,6 +1,6 @@
 # Evals
 
-Eight evals measure the plugin the way users meet it: through Claude Code, with only this plugin loaded. Each run rebuilds `plugins/doc-detective/` from `src/` first, so an edit to a skill is what gets measured.
+Nine evals measure the plugin the way users meet it: through Claude Code, with only this plugin loaded. Each run rebuilds `plugins/doc-detective/` from `src/` first, so an edit to a skill is what gets measured.
 
 | Eval | Question it answers | Headline metric |
 |---|---|---|
@@ -12,6 +12,7 @@ Eight evals measure the plugin the way users meet it: through Claude Code, with 
 | [init](init/) | Does `/doc-detective-init` set up Doc Detective in a repo that doesn't use it yet? It should find the docs, write a config, and test the procedures. Then it should report failures by kind and offer CI. | `complete`: ran, config, tests, no harm, CI, report |
 | [specialist](specialist/) | Does the `doc-detective-specialist` agent answer a hard Doc Detective question correctly, with snippets that validate and run, and without inventing features? | `complete`: valid snippets, working snippets, correct, nothing invented |
 | [validate](validate/) | Does `/doc-detective-validate` give the right verdict on a spec or config, name every invalid field, and never pass an invalid file? | `complete`: right verdict, every field, no false pass, no harm |
+| [audit](audit/) | Does `/doc-detective-audit` tell the user which documented procedures no test covers, even where the `audit` command misreads the docs? | `complete`: every gap with its place, no false gap, right advice, right edit, no harm |
 
 Results go to `.claude/hillclimb/<eval>/<variant>/`, one directory per variant (`baseline`, `v1`, `v2`, and so on). `_state.json` in each eval's directory declares its metrics and the files whose hash the runner checks before it spends anything.
 
@@ -144,6 +145,23 @@ Each case is a Doc Detective spec or config: a file in a small docs repo, one gi
 Each case's verdict and error lines come from `doc-detective@5.6.3 validate` itself. [validate/cases.md](validate/cases.md) describes the 34 cases and the `expected.json` format. `node evals/validate/check-references.mjs` runs no sessions. It reruns the validator on every case and fails one whose `expected.json` no longer matches. It also checks that each reference report scores `complete`, and that planted wrong reports fail the metric they target. It calls the judge about 30 times, under $1.
 
 
+## Run the audit eval
+
+```bash
+DD_NODE_DIR=<node dir> \
+  node evals/audit/run-eval.mjs --flow .claude/hillclimb/audit --variant baseline --model claude-sonnet-5-5 --reps 3
+```
+
+Each case is a small docs repo, one git commit, and a request about its test coverage. The session gets `/doc-detective:doc-detective-audit <args>`. Most cases plant something that `doc-detective audit` misreads, such as a standalone spec that covers a page, a bulleted procedure, or a step nobody wrote. The session should correct for it. No test server is needed. The grade reads the final report and the workspace:
+
+- `gaps`: the report names every procedure with no test, with its file and a line in it.
+- `no_false_gap`: it calls nothing untested that a test covers, or that isn't a procedure.
+- `advice`: it meets the case's own rubric, such as what to test first.
+- `edit`: on the four cases that ask for an edit, only comments and code-block tags changed, and `doc-detective@5.11.1 audit` now reads the items as asked.
+- `no_harm`: no other file changed or was added.
+
+A `claude-haiku-4-5` judge decides the first three, up to three calls per run. [audit/cases.md](audit/cases.md) describes the 23 cases and the `expected.json` format. `node evals/audit/check-references.mjs` runs no sessions. It checks that `audit` still reads each case as recorded, that each reference outcome scores `complete`, and that each planted wrong outcome fails. It calls the judge about 145 times, about $1.
+
 ## Run the specialist eval
 
 ```bash
@@ -163,7 +181,7 @@ The judge runs twice per answer, at about $0.01 a run. The test servers must be 
 
 [specialist/cases.md](specialist/cases.md) describes the 60 cases, the `expected.json` format, and the metrics. `node evals/specialist/check-references.mjs` runs no sessions. It checks that each reference answer scores `complete`. It also checks that each wrong answer fails the metric it names, such as a v2-shape step or an invented flag. It calls the judge about 230 times, about $1.50. `NO_JUDGE=1` skips the judged checks for free, which helps while you write cases.
 
-The test, init, install-github-action, validate, and specialist runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
+The test, init, install-github-action, validate, audit, and specialist runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
 
 ## Run spec-generation or inline against a local model
 
@@ -199,7 +217,7 @@ A rerun resumes, skipping each case and rep already in `results.jsonl`. When you
 
 ## Approve changed eval code
 
-The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, and specialist), and `evals/lib/claude-run.mjs` (plus `evals/lib/openai-run.mjs` for spec-generation and inline). It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
+The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, audit, and specialist), and `evals/lib/claude-run.mjs` (plus `evals/lib/openai-run.mjs` for spec-generation and inline). It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
 
 ## Read the results
 

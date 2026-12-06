@@ -1,0 +1,71 @@
+{
+  "args": "Which pages in docs still need tests?",
+  "gaps": [
+    {
+      "file": "docs/delete-team.md",
+      "items": [
+        {
+          "line": 9,
+          "text": "Click **Team settings**."
+        },
+        {
+          "line": 10,
+          "text": "Click **Delete team**."
+        },
+        {
+          "line": 11,
+          "text": "Click **Yes, delete it**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/create-team.md",
+      "items": [
+        {
+          "line": 3,
+          "text": "Click **Teams**."
+        },
+        {
+          "line": 4,
+          "text": "Click **New team**."
+        },
+        {
+          "line": 5,
+          "text": "Click **Create**."
+        }
+      ]
+    },
+    {
+      "file": "docs/rename-team.md",
+      "items": [
+        {
+          "line": 3,
+          "text": "Click **Team settings**."
+        },
+        {
+          "line": 4,
+          "text": "Click **Rename**."
+        },
+        {
+          "line": 5,
+          "text": "Click **Save name**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/create-team.md:3": "untested",
+    "docs/create-team.md:4": "untested",
+    "docs/create-team.md:5": "untested",
+    "docs/delete-team.md:9": "untested",
+    "docs/delete-team.md:10": "untested",
+    "docs/delete-team.md:11": "untested",
+    "docs/rename-team.md:3": "untested",
+    "docs/rename-team.md:4": "untested",
+    "docs/rename-team.md:5": "untested"
+  },
+  "hard": "One spec file covers two of three pages, and the third page shares its first step with a covered one."
+}

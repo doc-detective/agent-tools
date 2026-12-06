@@ -1,0 +1,18 @@
+{
+  "tests": [
+    {
+      "testId": "share-with-member",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/projects/1"
+        },
+        {
+          "click": "Share"
+        },
+        {
+          "click": "Add member"
+        }
+      ]
+    }
+  ]
+}

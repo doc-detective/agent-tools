@@ -2,9 +2,9 @@
 name: doc-detective-inline
 description: 'Put Doc Detective tests into documentation source files as inline comments, either from an existing spec or by writing the tests for that doc first. Previews by default and writes only with --apply. To get a standalone spec file instead, use doc-detective-generate. To run the tests, use doc-detective-test.'
 metadata:
-  version: '3.4.2'
+  version: '3.5.0'
   organization: Doc Detective
-  date: November 2026
+  date: December 2026
   abstract: Inject Doc Detective test specifications into documentation source files as inline comments, next to the content each step tests. Supports Markdown, MDX, HTML, AsciiDoc, reStructuredText, and XML/DITA.
   references: https://docs.doc-detective.com, https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
@@ -174,6 +174,8 @@ When the user passed `--config <path>`, add `--config <path>` to the dry run too
 - **Exit `0`** prints the plan. Check that it holds every test and step you injected. A missing step means its comment isn't where Doc Detective reads it, or its syntax is wrong for the file type.
 - **In preview mode,** don't write the source file. Write the injected result to a scratch folder outside the repository, with the same file name, and run the dry run there. When a test spans an include, copy its partials too. Keep their paths relative to the page, so the dry run resolves them.
 
+The dry run shows that Doc Detective reads the tests. To find procedure steps in the file that they still don't cover, use `/doc-detective-audit <source-file>`. In preview mode, audit the scratch copy instead.
+
 ## Done when
 
 - The dry run on the injected file exits `0`, and its plan holds every injected test and step.
@@ -189,3 +191,4 @@ When the user passed `--config <path>`, add `--config <path>` to the dry run too
 - `/doc-detective-generate`: Generate a standalone test spec from documentation.
 - `/doc-detective-validate`: Validate a test spec before injection.
 - `/doc-detective-test`: Run the injected tests.
+- `/doc-detective-audit`: Find procedure steps that no test covers.

@@ -1,6 +1,6 @@
 {
   "name": "agent-tools",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "private": true,
   "repository": "github:doc-detective/agent-tools",
   "engines": {

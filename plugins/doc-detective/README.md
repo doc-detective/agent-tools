@@ -8,6 +8,7 @@ Learn more at [https://doc-detective.com](https://doc-detective.com).
 
 Invoke these slash commands directly:
 
+- **`/doc-detective-audit`** — Report which documentation content has a Doc Detective test step with the read-only doc-detective audit command, choose what to test first, and check coverage after adding tests.
 - **`/doc-detective-generate`** — Interpret documentation procedures into Doc Detective test specifications without executing the tests. Parses docs, maps language to actions, validates the spec, and outputs the result.
 - **`/doc-detective-init`** — Initialize Doc Detective in a repository with documentation detection, config generation, test creation, and iterative fix loop. Supports interactive and CI modes.
 - **`/doc-detective-inline`** — Inject Doc Detective test specifications into documentation source files as inline comments, next to the content each step tests. Supports Markdown, MDX, HTML, AsciiDoc, reStructuredText, and XML/DITA.

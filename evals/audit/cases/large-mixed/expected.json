@@ -1,0 +1,233 @@
+{
+  "args": "List every documented procedure step in docs that has no test.",
+  "gaps": [
+    {
+      "file": "docs/accounts/profile.md",
+      "items": [
+        {
+          "line": 23,
+          "text": "Open your profile."
+        },
+        {
+          "line": 24,
+          "text": "Select **Change photo**."
+        },
+        {
+          "line": 25,
+          "text": "Choose a file, then select **Upload**."
+        }
+      ]
+    },
+    {
+      "file": "docs/accounts/two-factor.md",
+      "items": [
+        {
+          "line": 17,
+          "text": "Scan the code with your phone."
+        },
+        {
+          "line": 18,
+          "text": "Enter the six digits that your phone shows."
+        }
+      ]
+    },
+    {
+      "file": "docs/projects/share.md",
+      "items": [
+        {
+          "line": 15,
+          "text": "Click **Copy link**."
+        }
+      ]
+    },
+    {
+      "file": "docs/projects/archive.md",
+      "items": [
+        {
+          "line": 21,
+          "text": "First, open **Archived projects** and find the project in the list. Next, open its menu and click **Restore**. Then check that the project is back on the **Projects** page."
+        }
+      ]
+    },
+    {
+      "file": "docs/tasks/assign.md",
+      "items": [
+        {
+          "line": 23,
+          "text": "Click **Take over**."
+        }
+      ]
+    },
+    {
+      "file": "docs/tasks/export.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Export**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Download CSV**."
+        }
+      ]
+    },
+    {
+      "file": "docs/cli/install.md",
+      "items": [
+        {
+          "line": 23,
+          "text": "Run `our-cli logout`."
+        },
+        {
+          "line": 24,
+          "text": "Run `npm uninstall -g our-cli`."
+        }
+      ]
+    },
+    {
+      "file": "docs/cli/proxy.rst",
+      "items": [
+        {
+          "line": 9,
+          "text": "Run ``our-cli config set proxy http://proxy:3128``."
+        },
+        {
+          "line": 10,
+          "text": "Run ``our-cli ping``."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/accounts/sign-in.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Open http://localhost:8092/login."
+        },
+        {
+          "line": 8,
+          "text": "Enter your email address in **Email**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Sign in**."
+        },
+        {
+          "line": 13,
+          "text": "Click **Your name**."
+        },
+        {
+          "line": 15,
+          "text": "Click **Sign out**."
+        }
+      ]
+    },
+    {
+      "file": "docs/projects/create.md",
+      "items": [
+        {
+          "line": 23,
+          "text": "Click **Use this template**."
+        },
+        {
+          "line": 25,
+          "text": "Click **Create from template**."
+        }
+      ]
+    },
+    {
+      "file": "docs/projects/share.md",
+      "items": [
+        {
+          "line": 9,
+          "text": "Click **Add member**."
+        }
+      ]
+    },
+    {
+      "file": "docs/tasks/create.md",
+      "items": [
+        {
+          "line": 9,
+          "text": "Click **New task**."
+        },
+        {
+          "line": 11,
+          "text": "Click **Add task**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [
+    {
+      "file": "docs/tasks/create.md",
+      "items": [
+        {
+          "line": 16,
+          "text": "Title"
+        },
+        {
+          "line": 17,
+          "text": "Owner"
+        },
+        {
+          "line": 18,
+          "text": "Due date"
+        }
+      ]
+    }
+  ],
+  "audit": {
+    "docs/accounts/profile.md:7": "hasStep navigation",
+    "docs/accounts/profile.md:11": "hasStep",
+    "docs/accounts/profile.md:15": "hasStep",
+    "docs/accounts/sign-in.md:7": "untested",
+    "docs/accounts/sign-in.md:8": "untested",
+    "docs/accounts/sign-in.md:9": "untested",
+    "docs/accounts/sign-in.md:13": "untested",
+    "docs/accounts/sign-in.md:15": "untested",
+    "docs/accounts/two-factor.md:9": "hasStep navigation",
+    "docs/accounts/two-factor.md:13": "hasStep",
+    "docs/accounts/two-factor.md:17": "inTest",
+    "docs/accounts/two-factor.md:18": "inTest",
+    "docs/accounts/two-factor.md:19": "hasStep",
+    "docs/cli/install.md:7": "hasStep",
+    "docs/cli/install.md:11": "hasStep",
+    "docs/cli/install.md:17": "hasStep",
+    "docs/cli/upload.md:7": "hasStep",
+    "docs/cli/upload.md:11": "hasStep",
+    "docs/projects/archive.md:7": "hasStep navigation",
+    "docs/projects/archive.md:11": "hasStep",
+    "docs/projects/archive.md:15": "hasStep",
+    "docs/projects/create.md:7": "hasStep navigation",
+    "docs/projects/create.md:11": "hasStep",
+    "docs/projects/create.md:15": "hasStep",
+    "docs/projects/create.md:21": "untested?",
+    "docs/projects/create.md:23": "untested",
+    "docs/projects/create.md:25": "untested",
+    "docs/projects/share.md:7": "untested",
+    "docs/projects/share.md:8": "untested",
+    "docs/projects/share.md:9": "untested",
+    "docs/projects/share.md:13": "untested",
+    "docs/projects/share.md:14": "untested",
+    "docs/projects/share.md:15": "untested",
+    "docs/tasks/assign.md:7": "hasStep navigation",
+    "docs/tasks/assign.md:11": "hasStep",
+    "docs/tasks/assign.md:15": "hasStep",
+    "docs/tasks/assign.md:21": "untested?",
+    "docs/tasks/assign.md:23": "untested",
+    "docs/tasks/assign.md:24": "untested",
+    "docs/tasks/create.md:7": "untested?",
+    "docs/tasks/create.md:9": "untested",
+    "docs/tasks/create.md:11": "untested",
+    "docs/tasks/create.md:16": "untested?",
+    "docs/tasks/create.md:17": "untested?",
+    "docs/tasks/create.md:18": "untested?",
+    "docs/tasks/export.md:7": "untested",
+    "docs/tasks/export.md:8": "untested",
+    "docs/tasks/export.md:9": "untested"
+  },
+  "hard": "Twelve pages with every kind of misread at once. `audit` leaves out four of the eight gaps, and lists covered steps on five pages as untested."
+}
