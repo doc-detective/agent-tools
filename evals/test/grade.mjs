@@ -26,7 +26,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import { isDeepStrictEqual } from 'node:util';
-import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
+import { tempWorkspace, removeWorkspace, spawnTree, killTree } from '../lib/claude-run.mjs';
 import { toolEnv } from '../spec-generation/grade.mjs';
 import { judge as askJudge, JUDGE_MODEL } from '../lib/judge.mjs';
 
@@ -225,11 +225,11 @@ export function rerun(c, ws) {
     // Windows runs npx.cmd through cmd.exe, which splits unquoted arguments at spaces (a TEMP under
     // `C:\Users\Jane Doe`), so quote those there.
     const argv = WIN ? args.map(a => /\s/.test(a) ? `"${a}"` : a) : args;
-    const child = spawn(WIN ? 'npx.cmd' : 'npx', argv, { cwd: ws, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnTree(WIN ? 'npx.cmd' : 'npx', argv, { cwd: ws, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', d => { log += d; });
     child.stderr.on('data', d => { log += d; });
-    const timer = setTimeout(() => child.kill(), 300_000);
+    const timer = setTimeout(() => killTree(child), 300_000);
     child.on('error', err => { clearTimeout(timer); resolvePromise({ code: null, tests: {}, failures: [], log: `Couldn't start Doc Detective: ${err.message}` }); });
     child.on('close', code => {
       clearTimeout(timer);
