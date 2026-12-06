@@ -86,7 +86,7 @@ interface Config {
   autoRecord?: boolean;           // Default: true
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
-  codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (javascript uses the Node.js that runs Doc Detective). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead
+  codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (bash still comes from the machine, and javascript uses the Node.js that runs Doc Detective). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead
   codeLanguages?: Record<string, {  // Add a runCode language, or change a built-in one (key = full language name)
     file?: string;                  // File name for the code, such as "main.lua". Required for a new language
     run?: string;                   // Command that runs the code, in bash. Required for a new language
