@@ -86,7 +86,7 @@ interface Config {
   autoRecord?: boolean;           // Default: true
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
-  codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (bash still comes from the machine, and javascript uses the Node.js that runs Doc Detective). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead
+  codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (javascript uses the Node.js that runs Doc Detective). Doesn't apply to bash, which comes from PATH, or on Windows from Git Bash, downloaded if Git for Windows is missing, even under installed (`doc-detective install bash` fetches it ahead of time). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead
   codeLanguages?: Record<string, {  // Add a runCode language, or change a built-in one (key = full language name)
     file?: string;                  // File name for the code, such as "main.lua". Required for a new language
     run?: string;                   // Command that runs the code, in bash. Required for a new language
@@ -130,7 +130,7 @@ A context in `runOn` can use `requires` to declare the host capabilities it depe
   - `files`: must exist; entries expand `$VAR` and `$HOME`.
   - `env`: must be set to a non-empty value.
 
-Unless `codeToolchains` is `"installed"`, a missing command that a pinned `runCode` toolchain ships is downloaded instead of skipping the context. These commands are `python`, `php`, `go`, `gofmt`, `java`, `javac`, `kotlinc`, `dotnet`, `pwsh`, `ruby`, `gem`, `zig`, `rustc` on Windows and macOS, and `python3` on macOS and Linux. The context still skips if the download fails. Other commands, such as `gcc`, `docker`, or `rustc` on Linux, must already be on `PATH`, or the context skips.
+Unless `codeToolchains` is `"installed"`, a missing command that a pinned `runCode` toolchain ships is downloaded instead of skipping the context. These commands are `python`, `php`, `go`, `gofmt`, `java`, `javac`, `kotlinc`, `dotnet`, and `zig`, plus `rustc` on Windows and macOS, and `pwsh`, `ruby`, `gem`, and `python3` on macOS and Linux. These downloads come only from Doc Detective's pinned builds. Pins cover Windows x64, macOS on Apple silicon, and Linux x64 and Arm64. A `requires` check doesn't fall back to mise as a `runCode` step does. On other platforms, such as Intel Macs and Windows on Arm, each command must already be on `PATH`. The context still skips if the download fails. Other commands, such as `gcc`, `docker`, or `rustc` on Linux, must already be on `PATH`, or the context skips.
 
 All listed requirements are AND-ed: the context runs only when every one is satisfied. This pairs naturally with native app surfaces. Gate an app test to the platforms it supports with `runOn` platforms (`["windows"]`, `["mac"]`, or both). Add a `requires` for the tooling it needs.
 
