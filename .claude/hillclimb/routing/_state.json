@@ -33,7 +33,7 @@
       "out": 10
     }
   },
-  "harness_sha": "bb29f98feb7e3eb29472ef9f56d181b85769626ef068b331deb2e3b6aae65ef3",
+  "harness_sha": "c12fdd70fc9ac6e37b245b7b9efd4d7634a8c559d9c3bec6251c653aa7f4f2bb",
   "train_ids": [
     "concept-file-scanning",
     "concept-spec-vs-inline",
