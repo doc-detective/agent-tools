@@ -7,19 +7,56 @@
 // skips MCP servers. --plugin-dir then loads the plugin under test; only Claude
 // Code's built-in skills compete with it. (--safe-mode is not usable here: it
 // also disables skills from --plugin-dir.)
+//
+// Settings aren't files, though: a session can still read the installed plugins in
+// `~/.claude/plugins/cache`, and a plugin loaded from inside the repo sits one `ls ..`
+// from the cases and answer keys. So the session loads a copy of the plugin from outside
+// the repo, and permission rules deny Read, Edit, Glob, and Grep on the Claude config
+// dir and the repo. Bash isn't covered by those rules, so on Windows, where Claude Code
+// finds its login through USERPROFILE, Bash also gets a scratch HOME: `ls ~/.claude`
+// finds nothing. Elsewhere HOME is where the login lives, so it stays. A session that
+// already knows an absolute path can still read it with Bash; this removes the paths it
+// finds by looking around.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PLUGIN_DIR = join(REPO, 'plugins', 'doc-detective');
 
+let pluginCopy;
 /** Rebuild plugins/doc-detective from src/ so hillclimb edits to src/ take effect. */
 export function buildPlugin() {
   execFileSync(process.execPath, ['build.js', '--no-scripts'], { cwd: REPO, stdio: 'ignore' });
+  pluginCopy = undefined;
+}
+
+/** A copy of the built plugin outside the repo, made once per build. */
+function isolatedPluginDir() {
+  if (!pluginCopy) {
+    const dir = mkdtempSync(join(tmpdir(), 'dd-eval-plugin-'));
+    try { cpSync(PLUGIN_DIR, join(dir, 'doc-detective'), { recursive: true }); }
+    catch (e) { removeWorkspace(dir); throw e; }
+    process.once('exit', () => removeWorkspace(dir));
+    pluginCopy = join(dir, 'doc-detective');
+  }
+  return pluginCopy;
+}
+
+/** A permission-rule path for an absolute directory: `//c/Users/x/.claude/**`, `//home/x/.claude/**`. */
+export const rulePath = dir => '/' + resolve(dir).replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()) + '/**';
+
+/** `--settings` JSON that denies the file tools on the Claude config dir and the repo. */
+export function denySettings(base = process.env) {
+  // In a git worktree, the main checkout holds the same cases.
+  let main = REPO;
+  try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: REPO, encoding: 'utf8' }).trim()); } catch {}
+  const dirs = [...new Set([base.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), REPO, main].map(d => resolve(d)))];
+  const deny = dirs.flatMap(d => ['Read', 'Edit', 'Glob', 'Grep'].map(t => `${t}(${rulePath(d)})`));
+  return JSON.stringify({ permissions: { deny } });
 }
 
 export function tempWorkspace(prefix) {
@@ -39,12 +76,16 @@ export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true
  * @param {string} [o.agent]    run the whole session as this agent (`--agent`), such as a plugin's `<plugin>:<agent>`
  */
 export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, maxTurns, env, agent }) {
+  const pluginDir = isolatedPluginDir();
+  const scratch = process.platform === 'win32' ? mkdtempSync(join(tmpdir(), 'dd-eval-home-')) : null;
+  const sessionEnv = { ...process.env, ...env, ...(scratch && { HOME: scratch }) };
   const args = [
     '-p', prompt,
     '--output-format', 'stream-json', '--verbose',
     '--model', model,
     '--setting-sources', '',
-    '--plugin-dir', PLUGIN_DIR,
+    '--plugin-dir', pluginDir,
+    '--settings', denySettings(sessionEnv),
     '--strict-mcp-config',
     '--no-session-persistence',
     '--permission-mode', 'bypassPermissions',
@@ -53,8 +94,11 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
   if (maxTurns) args.push('--max-turns', String(maxTurns));
   if (agent) args.push('--agent', agent);
 
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn('claude', args, { cwd, env: env ? { ...process.env, ...env } : process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+  return new Promise((resolveOuter, rejectOuter) => {
+    const done = () => scratch && removeWorkspace(scratch);
+    const resolvePromise = v => { done(); resolveOuter(v); };
+    const reject = e => { done(); rejectOuter(e); };
+    const child = spawn('claude', args, { cwd, env: sessionEnv, stdio: ['ignore', 'pipe', 'pipe'] });
     const state = { init: null, model: null, usageById: new Map(), toolCalls: [], transcript: [],
                     result: null, stopped: false, stderr: '' };
     let buf = '';
