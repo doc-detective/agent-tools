@@ -59,4 +59,7 @@ describe('killTree', () => {
   cancels('a running child', 'console.log(process.pid); setTimeout(() => {}, 60_000);');
   cancels('what an exited child left running',
     "require('node:child_process').spawn(process.execPath, ['grandchild.js'], { stdio: 'inherit' }); setTimeout(() => process.exit(), 500);");
+  // Output sent elsewhere frees the pipes, so `close` fires while the grandchild still runs.
+  cancels('what an exited child left running with its output elsewhere',
+    "console.log(require('node:child_process').spawn(process.execPath, ['grandchild.js'], { stdio: 'ignore' }).pid); setTimeout(() => process.exit(), 500);");
 });

@@ -55,7 +55,7 @@ for ck in "${CKPTS[@]}"; do
       # Convert beside the final name, so a conversion that stops halfway is never reused.
       wsl "cd ~/ft && . .venv/bin/activate && python llama.cpp/convert_lora_to_gguf.py --outtype f16 \
         --base $LORA_BASE \
-        --outfile '/mnt/c${gguf#/c}.part' $WSL_RUN/$ck > /dev/null"
+        --outfile '/mnt/${gguf:1:1}${gguf:2}.part' $WSL_RUN/$ck > /dev/null"
       # Weights rewritten during the conversion would sit under the old hash.
       if [ "$(wsl "sha1sum $WSL_RUN/$ck/adapter_model.safetensors" | cut -c1-8)" != "$fp" ]; then
         rm -f "$gguf.part"; echo "Couldn't convert $ck: its adapter changed during conversion. Rerun once training stops." >&2; exit 1
@@ -65,6 +65,10 @@ for ck in "${CKPTS[@]}"; do
     lora=(--lora "$(cygpath -w "$gguf")")
   fi
   echo "== $ck -> $variant"
+  # A server already on the port would pass the health check below with other weights or thinking.
+  if curl -sf "http://127.0.0.1:$PORT/health" > /dev/null; then
+    echo "Couldn't start llama-server for $ck: port $PORT is already in use. Stop that server, or set \`PORT\`." >&2; exit 1
+  fi
   "$LLAMA" -m "$BASE_GGUF" "${lora[@]}" -a "$alias" --port "$PORT" -ngl 99 -c 196608 -np 4 -n 8192 --cache-ram 2048 \
     --chat-template-kwargs "{\"enable_thinking\":$THINK}" > "$LORA_DIR/$ck.server.log" 2>&1 &
   SERVER=$!
@@ -74,8 +78,9 @@ for ck in "${CKPTS[@]}"; do
   done
   for f in spec-generation inline; do
     node "evals/$f/run-eval.mjs" --flow ".claude/hillclimb/$FLOW-$f" --variant "$variant" \
-      --backend openai --base-url "http://127.0.0.1:$PORT/v1" --model "$alias" --prompt short --concurrency 4 "$@" | tail -2 \
-      || echo "$f $variant: some cases failed; see its results.jsonl."
+      --backend openai --base-url "http://127.0.0.1:$PORT/v1" --model "$alias" --prompt short --concurrency 4 "$@" | tail -2 || rc=$?
+    # 1 is failed cases; anything else, such as a usage error (2), stops the script.
+    case ${rc:-0} in 0) ;; 1) echo "$f $variant: some cases failed; see its results.jsonl." ;; *) exit "$rc" ;; esac; rc=
   done
   stop
 done

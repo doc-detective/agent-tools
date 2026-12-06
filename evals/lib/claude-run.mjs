@@ -78,6 +78,8 @@ export function spawnTree(cmd, args, opts) {
     if (!running.size) for (const s of ['SIGINT', 'SIGTERM']) process.on(s, cancel);
     running.add(child);
     const done = () => {
+      // What it started can outlive `close` once it stops holding the pipes; track the group while any of it runs.
+      try { process.kill(-child.pid, 0); setTimeout(done, 1000).unref(); return; } catch {}
       running.delete(child);
       if (!running.size) for (const s of ['SIGINT', 'SIGTERM']) process.off(s, cancel);
     };

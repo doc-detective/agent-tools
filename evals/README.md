@@ -185,11 +185,11 @@ The test, init, install-github-action, validate, audit, and specialist runners u
 
 ## Run spec-generation or inline against a local model
 
-`--backend openai` calls an OpenAI-compatible server, such as llama.cpp's `llama-server`, instead of Claude Code. It sends one chat completion per case, with no tools. The system prompt is the skill's `SKILL.md` and its `references/`. An inline case with no spec also gets the generate skill. The runner writes the reply where the session would have: the spec JSON to `tests/<name>.spec.json`, or the whole document over the doc. The grade is the same. A reply with no JSON object, or an empty one, scores as a failed case and records `parse_error`.
+`--backend openai` calls an OpenAI-compatible server, such as llama.cpp's `llama-server`, instead of Claude Code. It sends one chat completion per case, with no tools. The system prompt is the skill's `SKILL.md` and its `references/`. An inline case with no spec also gets the generate skill. The runner writes the reply where the session would have: the spec JSON to `tests/<name>.spec.json`, or the whole document over the doc. The grade is the same. A spec-generation reply with no JSON object, or an empty one, scores as a failed case and records `parse_error`. An inline reply is used as the document as written, so only an empty one records `parse_error`.
 
 ```bash
 node evals/spec-generation/run-eval.mjs --flow .claude/hillclimb/spec-generation --variant v20 \
-  --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b [--guided]
+  --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b --guided
 node evals/inline/run-eval.mjs --flow .claude/hillclimb/inline --variant v20 \
   --backend openai --base-url http://127.0.0.1:8080/v1 --model qwen3-4b
 ```
@@ -199,7 +199,7 @@ node evals/inline/run-eval.mjs --flow .claude/hillclimb/inline --variant v20 \
 - `--guided` (spec-generation only) sends doc-detective-common's `spec_v3` schema as a `json_schema` response format, which llama.cpp turns into a grammar. Annotations, `pattern`, `format`, and `if`/`then`/`not` are dropped from it first.
 - `--prompt short` replaces the skill files in the system prompt with one line naming the task, then the reply instruction. Use it for a model fine-tuned on that prompt; the training records in `evals/training-data` use the same line. The default, `--prompt full`, sends the skill files. A variant records `prompt: short` in `run.json`, so a resume can't mix the two.
 - `<think>` reasoning is stripped from the reply. Its length goes in each row's `reasoning_chars`, and the text goes in the trace.
-- Each row records `backend`, `base_url`, `guided`, and `served_model`, and cost is 0. The variant's `run.json` records the backend and model. A variant holds one backend and model, so resuming with others is refused.
+- Each row records `backend`, `base_url`, and `served_model`, and cost is 0. A spec-generation row also records `guided`. The variant's `run.json` records the backend and model. A variant holds one backend and model, so resuming with others is refused.
 
 ## Run a subset
 
