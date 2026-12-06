@@ -108,5 +108,5 @@
     ]
   },
   "split_note": "21 cases written before any session ran, 10 held out. large-mixed (train) and large-specs (held out) were added after the first baseline and the first control run, which showed that the small repos barely need the skill. Train holds one of each shape: a plain gap, a spec that covers a page, detected steps, margin comments, a bulleted procedure, a test around unexercised steps, nothing untested, an old local install, what to test first, an ignore edit, and an inline-test edit. The held-out side holds variants: a spec that covers part of a page, a spec file that covers two of three pages, reStructuredText, Spanish, prose, AsciiDoc, navigation-only coverage, unsafe code blocks, a procedure statement, and a code-block tag.",
-  "harness_sha": "cd8b83f7325a76f686eb71d60066f0bea47306f79380ac1107d0da7fc7feec8b"
+  "harness_sha": "5fb168df08182070744e1ad96d3a769880b7116cb356ae76f5b08d8bc4412362"
 }
