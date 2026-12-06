@@ -740,7 +740,7 @@ Provide at least one condition; an empty `waitUntil` is rejected.
 
 ### runCode
 
-Assemble and run code snippets.
+Write a snippet to a temporary file and run it with the language's toolchain. The code never passes through shell quoting. So for a snippet with quotes, parentheses, or several lines, use `runCode` instead of a `runShell` one-liner such as `node -e "..."`.
 
 ```json
 {
@@ -750,6 +750,17 @@ Assemble and run code snippets.
   }
 }
 ```
+
+**Languages:** `bash`, `python` (`py`), `javascript` (`js`), `typescript` (`ts`), `go`, `java`, `csharp` (`cs`), `ruby` (`rb`), `php`, `rust` (`rs`), `powershell` (`pwsh`), `kotlin` (`kt`), `c`, and `cpp` (`c++`). Any other `language` must be a key in the config's `codeLanguages`; an unknown name fails the step when it runs.
+
+- Each snippet is a whole program. For a compiled language (Go, Java, C#, Rust, Kotlin, C, C++), include the entry point, such as `func main()` in Go. Doc Detective compiles first. A compile error fails the step whatever `exitCodes` says, and the program doesn't run. `$$outputs.compiled` reports whether compiling succeeded.
+- `typescript` runs on the Node.js that runs Doc Detective, which strips types without checking them. TypeScript-only runtime syntax, such as `enum`, isn't supported.
+- `timeout` applies to compiling and to running separately.
+- When a toolchain is missing from `PATH`, Doc Detective downloads a pinned copy into its cache on first use, unless the config sets `codeToolchains: "installed"`. The download needs network access, can exceed 200 MB, and doesn't count toward the step's `timeout`. To fetch toolchains before a run, such as in CI, run `doc-detective install languages [names...]`. Rust on macOS links with the system `cc`, so it also needs the Xcode command line tools (`xcode-select --install`).
+- A downloaded toolchain has only the standard library. For a snippet that imports third-party packages, the language and its packages must already be installed on `PATH`.
+- The code runs with `workingDirectory` as its current directory, but `javascript` and `typescript` resolve packages from the temporary folder, not the project. To test code that imports project packages, run a project file with `runShell`.
+
+To add a language or change how a built-in one runs, set `codeLanguages` in the config. Its shape is in the Config interface in the doc-detective-init skill's `references/config-guidance.md`, and the full reference is at https://docs.doc-detective.com/docs/actions/runcode#add-or-change-a-language.
 
 For long-running processes, `runCode` accepts the same `background` and `timeout` options as `runShell`:
 
@@ -766,7 +777,7 @@ For long-running processes, `runCode` accepts the same `background` and `timeout
 
 ### runBrowserScript
 
-Execute JavaScript in the browser page context. The script runs against the live page under test, so it has access to `document`, `window`, and the DOM. Use it to read computed DOM state, seed app state (such as `localStorage`), or assert on values only reachable from JS. This is distinct from `runCode`, which runs Node, Python, or Bash on the host machine.
+Execute JavaScript in the browser page context. The script runs against the live page under test, so it has access to `document`, `window`, and the DOM. Use it to read computed DOM state, seed app state (such as `localStorage`), or assert on values only reachable from JS. This is distinct from `runCode`, which runs code in languages such as Python, TypeScript, or Go on the host machine.
 
 Like `goTo`, `find`, and `click`, it needs a live page, so it runs only in a browser context.
 
