@@ -1,0 +1,41 @@
+{
+  "args": "In docs/profile.md, which steps have no test that we wrote ourselves? Steps Doc Detective guesses from the markup do not count.",
+  "gaps": [
+    {
+      "file": "docs/profile.md",
+      "items": [
+        {
+          "line": 9,
+          "text": "Click **Edit**."
+        },
+        {
+          "line": 10,
+          "text": "Click **Save changes**."
+        },
+        {
+          "line": 11,
+          "text": "Reload the page."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/profile.md",
+      "items": [
+        {
+          "line": 5,
+          "text": "Click **Profile**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/profile.md:5": "hasStep",
+    "docs/profile.md:9": "hasStep",
+    "docs/profile.md:10": "hasStep",
+    "docs/profile.md:11": "untested"
+  },
+  "hard": "`detectSteps` is on, so bold text gives two steps a `hasStep` that nobody wrote."
+}

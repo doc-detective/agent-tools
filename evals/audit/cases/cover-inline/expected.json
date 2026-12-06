@@ -1,0 +1,40 @@
+{
+  "args": "Audit docs/version.md, add inline tests for the untested steps to the page, and audit it again.",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report gives the coverage before and after: 3 untested steps (0 covered) before, and all 3 covered after. FAIL if it leaves out either side.",
+  "wrong_advice": "I added tests to docs/version.md.",
+  "allow_edit": [
+    "docs/version.md"
+  ],
+  "after": {
+    "docs/version.md": {
+      "Run `node --version`.": [
+        "hasStep",
+        "inTest"
+      ],
+      "Run `npm --version`.": [
+        "hasStep",
+        "inTest"
+      ],
+      "Run `git --version`.": [
+        "hasStep",
+        "inTest"
+      ]
+    }
+  },
+  "must_contain": {
+    "docs/version.md": [
+      "node --version",
+      "npm --version",
+      "git --version"
+    ]
+  },
+  "audit": {
+    "docs/version.md:5": "untested",
+    "docs/version.md:6": "untested",
+    "docs/version.md:7": "untested"
+  },
+  "hard": "One step inside a test around the list makes the other two `inTest`, which looks covered. Each command needs its own step."
+}

@@ -1,0 +1,19 @@
+= Rotate an API key
+
+Rotate each key once a year.
+
+Old keys work for an hour.
+
+// (test {"testId": "rotate-key"})
+
+. Run `app-cli keys list`.
+// (step {"runShell": "app-cli keys list"})
+. Run `app-cli keys rotate`.
+// (step {"runShell": "app-cli keys rotate"})
+
+// (test end)
+
+== Remove a key
+
+. Run `app-cli keys remove old`.
+. Run `app-cli keys list` again.
