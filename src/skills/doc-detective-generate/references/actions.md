@@ -655,7 +655,7 @@ With output matching (`stdio` matches against **stdout OR stderr** — there is 
 - `args`: Array of string arguments for the command (default: `[]`). They join the command line with spaces and no quotes, so an argument with spaces or quotes breaks. Put such a command in `command` whole.
 - `exitCodes`: Expected exit codes (default: `[0]`). The step fails if the actual exit code is not in this list.
 - `stdio`: Expected content in the command's **stdout or stderr** (partial match). Plain string, or a `/regex/` delimited by forward slashes.
-- `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
+- `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. With `surface`, omit it to run in the shell's current folder. Setting it with `surface` also moves the shell there for later steps. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
 - `timeout`: Max time in milliseconds the command is allowed to run before the step fails (default: `60000`)
 - `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
 
@@ -795,7 +795,7 @@ For long-running processes, `runCode` accepts the same `background` and `timeout
 }
 ```
 
-`runCode` also accepts `surface`, with the same shells and rules as `runShell` (see [Run commands in one shell](#run-commands-in-one-shell)). `bash` code in an sh-family shell and `powershell` code in a PowerShell shell run inside the shell, so what they change stays for later steps. When the config's `codeLanguages` has an entry for `bash` or `powershell`, that code runs through the entry's commands instead. Those commands run in the shell, so whether a `cd` or `export` in the code stays depends on them. For example, a `run` command that starts `bash` runs the code in a new process, so its changes don't stay. Code in another language runs as a program that the shell starts, in the shell's folder and with its variables. `surface` can't be combined with `background`.
+`runCode` also accepts `surface`, with the same shells and rules as `runShell` (see [Run commands in one shell](#run-commands-in-one-shell)). `bash` code in an sh-family shell and `powershell` code in a PowerShell shell run inside the shell, so what they change stays for later steps. When the config's `codeLanguages` sets a `run` or `compile` command for `bash` or `powershell`, that code runs through those commands instead. An entry that sets only `file` keeps the code inside the shell. The override's commands run in the shell, so whether a `cd` or `export` in the code stays depends on them. For example, a `run` command that starts `bash` runs the code in a new process, so its changes don't stay. Code in another language runs as a program that the shell starts, in the shell's folder and with the variables the shell exports. For the program to read a variable, set it with `export` in an sh-family shell or as `$env:NAME` in PowerShell. `surface` can't be combined with `background`.
 
 ```json
 {
