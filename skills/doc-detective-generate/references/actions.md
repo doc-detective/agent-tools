@@ -1146,9 +1146,11 @@ The step can also set `if`, which is checked before each included step along wit
 - Included steps can use `includeSteps` too. A chain that returns to a test already in it is invalid.
 - Values reach only the steps this include adds. To pass one into a nested include, forward it: `"with": { "user": "$$with.user" }`.
 - Every `$$with` reference needs a value, and every `with` key must be used. Otherwise the spec is invalid and doesn't run.
-- If an included `stepId` is already in the test, the copy gets a suffix, such as `submit-2`. `goToStep` and `$$steps.submit` in that copy follow the new ID.
+- If an included `stepId` is already in the test, the copy gets a suffix, such as `submit-2`. In that copy, `$$steps.submit` references and `goToStep` in `onPass`, `onFail`, `onWarning`, and `onSkip` follow the new ID. A `goToStep` key anywhere else, such as in a request body, is left unchanged.
+- If the included test repeats a `stepId`, its `$$steps` and `goToStep` references to that ID point at the first of those steps. A run of that test alone resolves them the same way.
+- If a nested include renames a step, later steps in the included test that contains that nested include follow the new ID. They don't if that test has its own step with the old ID. Steps in the top-level test never follow a rename.
 - Included steps report as ordinary steps, and each one's `location` names the file it came from. The `includeSteps` step itself doesn't appear in results.
-- A test that uses `$$with` runs only where another test includes it. If its file is in the run's input and nothing in the run includes it, the spec is invalid. In an input file, a field with a fixed format, such as `wait`'s number, can't hold a `$$with` reference. Keep shared files that use `$$with` out of the run's input.
+- A test whose steps use `$$with` runs only where another test includes it. If its file is in the run's input and nothing in the run includes it, the spec is invalid. In an input file, a field with a fixed format, such as `wait`'s number, can't hold a `$$with` reference. Keep shared files that use `$$with` out of the run's input.
 
 In a documentation page, put the step in an inline statement:
 
