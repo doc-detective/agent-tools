@@ -657,6 +657,7 @@ With output matching (`stdio` matches against **stdout OR stderr** — there is 
 - `stdio`: Expected content in the command's **stdout or stderr** (partial match). Plain string, or a `/regex/` delimited by forward slashes.
 - `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
 - `timeout`: Max time in milliseconds the command is allowed to run before the step fails (default: `60000`)
+- `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
 
 These fields capture the command's output to a file and compare it against the saved copy on later runs (a snapshot test):
 - `path`: File path to save the command's output, relative to `directory`. Use an extension that matches the output, such as `.txt` for plain text or `.json` for JSON.
@@ -738,6 +739,36 @@ Set `background` to start a long-lived process, such as a Docker container, dev 
 
 Provide at least one condition; an empty `waitUntil` is rejected.
 
+#### Run commands in one shell
+
+Each `runShell` and `runCode` step normally runs in a new process, so a `cd` or `export` in one step is gone by the next. A procedure can have the reader run commands in one terminal, where a later command depends on an earlier one. For that procedure, start a shell as a background process. Then set `surface` to the shell's name in each step. The shell keeps its folder, variables, and functions between steps. Each step still gets its own exit code and output, so `exitCodes`, `stdio`, and `path` work as they do without `surface`.
+
+```json
+{
+  "tests": [
+    {
+      "steps": [
+        { "runShell": { "command": "bash", "background": { "name": "term" } } },
+        { "runShell": { "command": "mkdir -p demo && cd demo && export GREETING=hello", "surface": "term" } },
+        { "runShell": { "command": "echo \"$GREETING from $(basename \"$PWD\")\"", "surface": "term", "stdio": "hello from demo" } },
+        { "runShell": { "command": "cd .. && rmdir demo", "surface": "term" } },
+        { "closeSurface": "term" }
+      ]
+    }
+  ]
+}
+```
+
+The shell needs no `waitUntil`. When the documented commands could also run as one command, a single step that chains them with `&&` works too and needs no shell. Write the steps with these rules in mind:
+
+- The shell process's command must be `bash`, `sh`, `zsh`, `dash`, `ksh`, `powershell`, or `pwsh`. Don't set `tty` in its `background` object. Otherwise, or when no process has that name, the step fails.
+- Write each command in the syntax of the shell you started. Don't set `shell` on a step that has `surface`.
+- With `surface`, Doc Detective doesn't replace `$NAME` in `command`, `args`, or `code`. The shell expands `$NAME` from its own variables.
+- With `surface`, `workingDirectory` changes the shell's folder, and later steps keep running in that folder.
+- In an sh-family shell, the command's stdin is empty, so a prompt such as `read` gets end of file.
+- A command that ends the shell, such as `exit`, ends the surface. A command that runs past its `timeout` fails the step and stops the shell. Later steps that name the shell then fail until a step starts it again.
+- Output from a job left running with `&` appears in the output of whichever step runs when the job prints.
+
 ### runCode
 
 Assemble and run code snippets.
@@ -760,6 +791,18 @@ For long-running processes, `runCode` accepts the same `background` and `timeout
     "code": "require('http').createServer((req, res) => res.end('ok')).listen(8088);",
     "background": { "name": "api", "waitUntil": { "port": 8088 } },
     "timeout": 15000
+  }
+}
+```
+
+`runCode` also accepts `surface`, with the same shells and rules as `runShell` (see [Run commands in one shell](#run-commands-in-one-shell)). `bash` code in an sh-family shell and `powershell` code in a PowerShell shell run inside the shell, so what they change stays for later steps. Code in another language runs as a program that the shell starts, in the shell's folder and with its variables. `surface` can't be combined with `background`.
+
+```json
+{
+  "runCode": {
+    "language": "bash",
+    "code": "export API_URL=http://localhost:3000",
+    "surface": "term"
   }
 }
 ```
