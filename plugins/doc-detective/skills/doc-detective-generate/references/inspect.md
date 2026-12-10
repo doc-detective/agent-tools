@@ -37,7 +37,7 @@ The first line out is `{"event":"ready"}`. Each request after it has an `id` and
 | `op` | Request fields | `result` |
 |---|---|---|
 | `start` | `surface`: a `startSurface` value | `{ "name" }`. The `startSurface` step joins the spec. Use it for app options `--app` can't set, such as `args`. |
-| `tree` | `surface` and `depth`, both optional | The element tree. Each element has a `ref`, `role`, `name`, `text`, `id`, `testId`, `bounds`, and `children`. |
+| `tree` | `surface` and `depth`, both optional | The element tree. `depth` counts levels from the top, so `1` returns the top-level elements without their children. Without `depth`, it returns the whole tree. Each element has a `ref`, `role`, `name`, `text`, `id`, `testId`, `bounds`, and `children`. |
 | `query` | `surface` (optional), and any of `elementText`, `elementId`, `elementTestId`, `elementAria`, `elementClass`, or `selector` | `[{ ref, matches, element }]`. `matches` is how many elements match. |
 | `screenshot` | `surface` (optional) | `{ "path" }`: a PNG file. `close` deletes it, so read it before you close. |
 | `suggest` | `ref` | `{ locator, locators, groups }`: the recommended locator, every locator with its `rating` and `matches`, and the actions you can take, with their steps. |
