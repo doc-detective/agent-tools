@@ -61,7 +61,16 @@ Use `"add": false` to check a step without keeping it, such as a `find` that con
 
 ## Save and finish
 
-Send `save`, then `close`. Without `save`, nothing is written: `close` and the end of stdin don't save. When `save` fails, its message names the problem. Fix it and send `save` again. The saved spec holds the `startSurface` step, or a `goTo` for a URL, and every step that passed. When the session used more than one surface, each element step names its surface.
+Send `save`, then `close`. Without `save`, nothing is written: `close` and the end of stdin don't save. When `save` fails, its message names the problem. Fix it and send `save` again. A later `save` in the same session rewrites the file the session saved.
+
+`save` doesn't overwrite a file that appeared at `--output` after the session started. It fails with ``Couldn't save the inspection: `<path>` already exists. Choose another file with `--output`.`` You can't change `--output` during a session, and that file isn't yours to delete. Send `steps` and keep its result, then ask the user whether to move the file or save somewhere else:
+
+- **They move it.** Send `save` again.
+- **Somewhere else.** Start a session with `--stdio` and a new `--output`, without a URL or `--app`, and send `save` with the kept spec as `spec`.
+
+A batch ends after its last line, so it can't retry `save`. Put `steps` before `save` in the file, so a failed `save` still leaves you the spec.
+
+The saved spec holds the `startSurface` step, or a `goTo` for a URL, and every step that passed. When the session used more than one surface, each element step names its surface.
 
 The saved spec isn't finished yet. Before you output it, as [SKILL.md](../SKILL.md) describes:
 
