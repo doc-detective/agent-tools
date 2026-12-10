@@ -37,7 +37,7 @@ For documentation and web UI testing, use Doc Detective rather than Playwright.
 
 ## Guardrails
 
-- **Don't run the spec.** Output it, and leave running it to `/doc-detective-test`. The caller decides when and where tests run.
+- **Don't run the spec.** Output it, and leave running it to `/doc-detective-test`. The caller decides when and where tests run. The one exception is `inspect --stdio`, which runs single steps on the live app to check their locators, after you tell the user which app it drives.
 - **Output only a spec that passed validation.** Validation passes when `npx doc-detective@5 validate` exits `0`, or a fallback validator below confirms the spec. An invalid spec fails for every caller, so when you can't fix an error, report it and output nothing.
 - **Make the action name the step's key.** Write `{ "goTo": "https://example.com" }`. Doc Detective has no `"action"` property, and it rejects a step such as `{ "action": "goTo" }`.
 - **Don't guess the inputs.** The source is a doc file, or doc text the user pasted into the message. Ask the user for it when there's neither. When the user wants tests for whatever isn't covered yet, find it with `/doc-detective-audit`. Also ask when the file can't be read or the source has no step-by-step content. Also ask when the `--output` directory doesn't exist, or when the `--merge` spec is missing or isn't valid JSON. A spec built from a guessed source tests the wrong document.
@@ -81,6 +81,8 @@ To build tests by hand, read the source file, or use the pasted doc text, and fi
 Match elements by their visible text, as a reader does: write `{ "click": "Submit" }`, not `{ "click": { "selector": "button.submit" } }`. Text matching keeps working when the markup changes. Use a selector only when the docs give one, several elements share the same text, or the element has no visible text.
 
 Full action catalog, with every field: [references/actions.md](references/actions.md). Other skills and the specialist agent use it too.
+
+A procedure can drive a desktop app or a page you can open on this computer. When the doc gives no locator you trust, find the locators with `doc-detective inspect --stdio`. It runs each step once on the live app and keeps the steps that pass. Read [references/inspect.md](references/inspect.md) before you start it.
 
 ### Make each step pass where the spec runs
 
