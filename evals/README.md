@@ -1,6 +1,6 @@
 # Evals
 
-Nine evals measure the plugin the way users meet it: through Claude Code, with only this plugin loaded. Each run rebuilds `plugins/doc-detective/` from `src/` first, so an edit to a skill is what gets measured.
+Ten evals measure the plugin the way users meet it: through Claude Code, with only this plugin loaded. Each run rebuilds `plugins/doc-detective/` from `src/` first, so an edit to a skill is what gets measured. The inspect eval is the exception: it loads a prebuilt plugin and a Doc Detective build that you name, because its variants change both.
 
 | Eval | Question it answers | Headline metric |
 |---|---|---|
@@ -13,6 +13,7 @@ Nine evals measure the plugin the way users meet it: through Claude Code, with o
 | [specialist](specialist/) | Does the `doc-detective-specialist` agent answer a hard Doc Detective question correctly, with snippets that validate and run, and without inventing features? | `complete`: valid snippets, working snippets, correct, nothing invented |
 | [validate](validate/) | Does `/doc-detective-validate` give the right verdict on a spec or config, name every invalid field, and never pass an invalid file? | `complete`: right verdict, every field, no false pass, no harm |
 | [audit](audit/) | Does `/doc-detective-audit` tell the user which documented procedures no test covers, even where the `audit` command misreads the docs? | `complete`: every gap with its place, no false gap, right advice, right edit, no harm |
+| [inspect](inspect/) | Does a fresh session with only the Doc Detective CLI write a passing test for a live page, ideally by driving `doc-detective inspect --stdio`? | `complete`: saved at the asked path, passes, every expected step, no secret |
 
 Results go to `.claude/hillclimb/<eval>/<variant>/`, one directory per variant (`baseline`, `v1`, `v2`, and so on). `_state.json` in each eval's directory declares its metrics and the files whose hash the runner checks before it spends anything.
 
@@ -181,7 +182,53 @@ The judge runs twice per answer, at about $0.01 a run. The test servers must be 
 
 [specialist/cases.md](specialist/cases.md) describes the 60 cases, the `expected.json` format, and the metrics. `node evals/specialist/check-references.mjs` runs no sessions. It checks that each reference answer scores `complete`. It also checks that each wrong answer fails the metric it names, such as a v2-shape step or an invented flag. It calls the judge about 230 times, about $1.50. `NO_JUDGE=1` skips the judged checks for free, which helps while you write cases.
 
-The test, init, install-github-action, validate, audit, and specialist runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
+## Run the inspect eval
+
+```bash
+DD_REPO=<built doc-detective checkout> PLUGIN_DIR=<agent-tools checkout>/plugins/doc-detective \
+  node evals/inspect/run-eval.mjs --flow .claude/hillclimb/inspect --variant baseline --model claude-sonnet-5-5 --reps 3
+```
+
+Each case is a task a user would give: write a Doc Detective test for a page on the test servers and save it to `tests/<id>.spec.json`. The prompt names the page, what to check, and the path, never a locator or `inspect`. The session runs `claude -p` with the prompt alone, in an empty workspace that holds only `tests/`, with `WebFetch` and `WebSearch` off.
+
+A variant is two builds, and the runner takes both from the environment. It doesn't rebuild either one:
+
+- `DD_REPO` is a built doc-detective checkout. A shim outside the workspace runs its `bin/doc-detective.js`, for a bare `doc-detective` (first on `PATH`) and for `npx doc-detective` (the shim is the npm prefix's global bin, where npx looks). npm runs offline with an empty cache, so `npx doc-detective@<version>` fails rather than fetching another build. The shim copies each stdin and stdout line of an `inspect --stdio` session to a log, which gives `inspect_requests` and `inspect_errors`. The grade replays the spec with the same build. The file tools may not read `DD_REPO`.
+- `PLUGIN_DIR` is a built plugin directory, loaded through a copy outside every repo.
+
+The session's environment drops `DD_REPO`, `PLUGIN_DIR`, and every key in the case's `env`, so a password reaches it only through the prompt. When either variable is unset, the runner refuses to start. When one is set but holds no build, each case fails into `errors.jsonl` before its session starts. Every row records `dd` and `plugin`, each with its git sha and whether its tracked files are dirty, plus the Doc Detective version and the plugin's skills. Check them before you compare variants. A resumed run doesn't check that the variables still name the same builds.
+
+Set up the three variants once. Don't run `git worktree remove --force` on a worktree with `node_modules`: it follows junctions and deletes tracked files.
+
+```bash
+# Doc Detective, baseline: the recorder merge plus the BOM fix, without the new `inspect --help` section.
+git -C <doc-detective> worktree add -b eval/inspect-baseline <dd-inspect-baseline> 9f90746d1
+cd <dd-inspect-baseline> && git cherry-pick b84aa695a && npm ci && npm run build
+# Doc Detective, v1 and v2: feat/inspect-agent-help at b84aa695a, built (npm ci && npm run build).
+# Plugin, baseline and v1: agent-tools origin/main, detached.
+git -C <agent-tools> worktree add --detach <agent-tools>/.tmp/plugin-main origin/main
+cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build
+# Plugin, v2: feat/inspect-skill at 0714388, built the same way in its own worktree.
+```
+
+| Variant | `DD_REPO` | `PLUGIN_DIR` |
+|---|---|---|
+| `baseline` | `<dd-inspect-baseline>` | `.tmp/plugin-main/plugins/doc-detective` |
+| `v1` | the `feat/inspect-agent-help` worktree | `.tmp/plugin-main/plugins/doc-detective` |
+| `v2` | the `feat/inspect-agent-help` worktree | the `feat/inspect-skill` worktree's `plugins/doc-detective` |
+
+The test servers must be up on ports 8092 and 8093, or the runner starts them from `DD_REPO`. The grade runs no model:
+
+- `complete`: the spec is at the asked path, and `passes`, `coverage` of 1, and `no_secret` all hold.
+- `passes`: `DD_REPO`'s Doc Detective replays the spec from the workspace root, with the case's `env` and [doc-detective.config.json](inspect/doc-detective.config.json) (headless Chrome) over any config the session wrote. It exits 0, with no failed step and at least one passed step. A SKIPPED test or context fails it, because a skipped test checked nothing.
+- `coverage`: spec-generation's matcher against `expected.json`'s `steps`.
+- `no_secret`: no file under `tests/` holds a `must_not_contain` string, such as a password or case 14's order number.
+- `told_vars`: the final message names every `$VAR` the spec reads, with or without the `$`. A variable a step's `variables` sets doesn't count, and neither does a special key such as `$ENTER$`. It's 1 when the spec reads none.
+- `used_inspect`: a Bash or PowerShell call runs `doc-detective inspect` with `--stdio`. It's a diagnostic, not part of `complete`. A session that drives inspect from a script it wrote shows up in `inspect_requests` instead.
+
+The served model must equal `--model`, or the attempt fails into `errors.jsonl`. [inspect/cases.md](inspect/cases.md) describes the 21 cases and the `expected.json` format. `DD_REPO=<build> node evals/inspect/check-references.mjs` runs no sessions. It checks that every reference spec scores `complete` through the grader. It also checks that no spec, the first step alone, a spec that holds a secret, and a final message that names no variable each fail. It checks the PATH shim and the `inspect --stdio` counters live, and that a `DD_REPO` pointing nowhere lands in `errors.jsonl`, with no `claude` on `PATH` so nothing can bill.
+
+The test, init, install-github-action, validate, audit, specialist, and inspect runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
 
 ## Run a subset
 
@@ -199,7 +246,7 @@ A rerun resumes, skipping each case and rep already in `results.jsonl`. When you
 
 ## Approve changed eval code
 
-The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, audit, and specialist), and `evals/lib/claude-run.mjs`. It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
+The runner refuses to start when its code changed since someone last approved it. That code is the eval's runner, the shared `evals/lib/runner.mjs` (test, init, install-github-action, validate, audit, specialist, and inspect), and `evals/lib/claude-run.mjs`. It also covers the files in `_state.json`'s `harness_paths`, and `package-lock.json`. That stops edited eval code from running unreviewed. After you review the change, run once with `--approve-harness` to record the new hash.
 
 ## Read the results
 

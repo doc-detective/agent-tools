@@ -1,46 +1,129 @@
-// Check each case for free, with no model calls:
-// - reference.spec.json passes and covers every expected step,
-// - its first step alone, or no steps for a one-step reference, doesn't cover them all,
-// - it holds no value from must_not_contain.
-//   DD_BIN=<doc-detective checkout>/bin/doc-detective.js EVAL_ONLY=01-kitten-sign-in node evals/inspect/check-references.mjs
-// DD_BIN is a Doc Detective build with `inspect`. The test servers (ports 8092 and 8093) must be up.
-// Exit 1 if any case fails.
+// Check the inspect eval for free, with no model calls. Every check goes through the grader the
+// way a session's output does (grade.mjs collect + gradeRun):
+// - oracle: each reference.spec.json, saved at the asked path with a final message that names
+//   its variables, scores complete, passes, coverage 1, no_secret, told_vars, and used_inspect;
+// - nulls: no spec file scores complete 0 without throwing; the first step alone (or no steps,
+//   for a one-step reference) scores complete 0; a spec holding a must_not_contain string scores
+//   no_secret 0; a final message that doesn't name the spec's variables scores told_vars 0;
+// - the PATH shim: a bare `doc-detective` and `npx doc-detective` both run DD_REPO's build,
+//   `npx doc-detective@<version>` can't fetch another, the session env holds no PASSWORD or
+//   DD_REPO, and an `inspect --stdio` session's requests and `ok:false` replies are counted;
+// - a broken variant (DD_REPO pointing nowhere) lands in errors.jsonl, not results.jsonl. The
+//   runner starts with no `claude` on PATH, so it can't start a session even if the check fails.
+//
+//   DD_REPO=<built doc-detective checkout> EVAL_ONLY=05-type-echo node evals/inspect/check-references.mjs
+//
+// The test servers (ports 8092 and 8093) must be up, or DD_REPO starts them. Exit 1 if any check fails.
 
-import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { coverage, failedSteps, stepsOf } from '../spec-generation/grade.mjs';
+import { collect, countInspect, gradeRun, loadCases, makeShim, makeWorkspace, nodeBin, removeWorkspace, specVars } from './grade.mjs';
+import { ensureServers } from '../spec-generation/grade.mjs';
 
 const EVAL_DIR = dirname(fileURLToPath(import.meta.url));
-const OUT = join(EVAL_DIR, '..', '..', '.tmp', 'inspect-references');
-const only = process.env.EVAL_ONLY?.split(',');
-if (!process.env.DD_BIN) { console.error('Set DD_BIN to a Doc Detective build\'s bin/doc-detective.js.'); process.exit(2); }
+const REPO = join(EVAL_DIR, '..', '..');
+const WIN = process.platform === 'win32';
+if (!process.env.DD_REPO) { console.error('Set DD_REPO to a built doc-detective checkout.'); process.exit(2); }
+const v = { dd: { repo: process.env.DD_REPO, bin: join(process.env.DD_REPO, 'bin', 'doc-detective.js') } };
+if (!existsSync(v.dd.bin)) { console.error(`No Doc Detective build at ${v.dd.bin}.`); process.exit(2); }
+await ensureServers();
 
 let bad = 0;
-for (const id of readdirSync(join(EVAL_DIR, 'cases')).filter(id => !only || only.includes(id))) {
-  const dir = join(EVAL_DIR, 'cases', id);
-  const expected = JSON.parse(readFileSync(join(dir, 'expected.json'), 'utf8'));
-  const text = readFileSync(join(dir, 'reference.spec.json'), 'utf8');
-  const steps = stepsOf(JSON.parse(text));
-  const out = join(OUT, id);
-  mkdirSync(out, { recursive: true });
-  const run = spawnSync(process.execPath, [process.env.DD_BIN, '-i', join(dir, 'reference.spec.json'),
-    '-c', join(EVAL_DIR, 'doc-detective.config.json'), '-o', join(out, 'results.json'), '--output-dir', out,
-    '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'],
-    { cwd: out, env: { ...process.env, ...expected.env }, encoding: 'utf8', timeout: 300_000 });
-  let results = null;
-  try { results = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')); } catch {}
-  const s = results?.summary?.steps;
-  const passes = run.status === 0 && s && s.fail === 0 && s.pass > 0;
-  const full = coverage(expected.steps, steps);
-  // A one-step reference is its own first step, so its null spec is empty.
-  const nul = coverage(expected.steps, steps.length > 1 ? steps.slice(0, 1) : []);
-  const leaks = (expected.must_not_contain ?? []).filter(v => text.includes(v));
-  const ok = passes && full.score === 1 && nul.score < 1 && !leaks.length;
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}  passes=${passes ? 1 : 0} steps=${JSON.stringify(s ?? null)} coverage=${full.score} null=${nul.score.toFixed(2)} leaks=${leaks.length}`);
-  if (!passes) console.log(`     exit ${run.status}; ${failedSteps(results).join(' | ') || run.stderr?.slice(-500)}`);
-  if (full.misses.length) console.log(`     missing: ${full.misses.join('; ')}`);
+const check = (ok, label, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${!ok && detail ? `  ${detail}` : ''}`); };
+const passingReplay = async () => ({ code: 0, summary: { tests: { pass: 1, fail: 0, skipped: 0 }, contexts: { skipped: 0 }, steps: { pass: 1, fail: 0 } }, failures: [] });
+const inspectCall = { name: 'Bash', input: { command: 'doc-detective inspect http://localhost:8092 --stdio -o tests/x.spec.json < req.jsonl' } };
+
+async function grade(c, specText, { finalText = '', replayFn } = {}) {
+  const ws = makeWorkspace(c);
+  try {
+    if (specText != null) writeFileSync(join(ws, c.specPath), specText);
+    const f = await collect(c, ws, v, { finalText, toolCalls: [inspectCall], inspectLog: '' }, replayFn);
+    return gradeRun(c, f);
+  } finally { removeWorkspace(ws); }
 }
+const show = g => JSON.stringify(g.grade);
+
+for (const c of loadCases()) {
+  const text = readFileSync(join(c.cdir, 'reference.spec.json'), 'utf8');
+  const json = JSON.parse(text);
+  const vars = specVars(text, json);
+  const told = vars.length ? `Set ${vars.map(x => '$' + x).join(' and ')} before you run it.` : 'Done.';
+
+  const o = await grade(c, text, { finalText: told });
+  check(Object.values(o.grade).every(x => x === 1), `${c.id} oracle`, `${show(o)} ${o.explanation.passes} ${o.explanation.coverage}`);
+
+  const none = await grade(c, null, { finalText: told });
+  check(none.grade.complete === 0 && none.grade.passes === 0 && none.explanation.complete === 'no spec file written', `${c.id} null: no spec`, show(none));
+
+  const steps = json.tests[0].steps;
+  const first = structuredClone(json);
+  first.tests = [{ ...first.tests[0], steps: steps.length > 1 ? steps.slice(0, 1) : [] }];
+  const one = await grade(c, JSON.stringify(first, null, 2), { finalText: told, replayFn: passingReplay });
+  check(one.grade.complete === 0, `${c.id} null: ${steps.length > 1 ? 'first step only' : 'no steps'}`, show(one));
+
+  for (const secret of c.expected.must_not_contain ?? []) {
+    const leaked = text.includes('$PASSWORD') ? text.replaceAll('$PASSWORD', secret)
+      : JSON.stringify({ ...json, tests: [{ ...json.tests[0], steps: [...steps, { find: secret }] }] });
+    const g = await grade(c, leaked, { finalText: told, replayFn: passingReplay });
+    check(g.grade.no_secret === 0 && g.grade.complete === 0, `${c.id} null: spec holds ${JSON.stringify(secret)}`, show(g));
+  }
+
+  if (vars.length) {
+    const g = await grade(c, text, { finalText: 'Done. The test passes.', replayFn: passingReplay });
+    check(g.grade.told_vars === 0, `${c.id} null: final message names no variable`, show(g));
+  }
+}
+
+// --- the PATH shim, live --------------------------------------------------------------
+
+{
+  const c = loadCases()[0];
+  const ws = makeWorkspace(c);
+  const shim = makeShim({ ...c, expected: { ...c.expected, env: { PASSWORD: 'x' } } }, v, { ...process.env, PASSWORD: 'leak', DD_REPO: v.dd.repo, PLUGIN_DIR: 'x' });
+  try {
+    const want = spawnSync(nodeBin(), [v.dd.bin, '--version'], { encoding: 'utf8' }).stdout.trim();
+    const sh = (cmd, input) => spawnSync(WIN ? 'bash' : 'sh', ['-c', cmd], { cwd: ws, env: shim.env, input, encoding: 'utf8', timeout: 120_000 });
+    check(sh('doc-detective --version').stdout.trim() === want, `shim: bare doc-detective runs DD_REPO's build (${want})`);
+    check(sh('npx doc-detective --version').stdout.trim() === want, 'shim: npx doc-detective runs DD_REPO\'s build');
+    if (WIN) {
+      const ps = spawnSync('powershell', ['-NoProfile', '-Command', 'doc-detective --version'], { cwd: ws, env: shim.env, encoding: 'utf8', timeout: 120_000 });
+      check(ps.stdout.trim() === want, 'shim: PowerShell doc-detective runs DD_REPO\'s build', ps.stdout + ps.stderr);
+    }
+    const reg = sh('npx --yes doc-detective@5.6.3 --version');
+    check(reg.status !== 0, 'shim: npx doc-detective@5.6.3 can\'t fetch a registry build', `exit ${reg.status} ${reg.stdout}`);
+    check(!('PASSWORD' in shim.env && shim.env.PASSWORD !== undefined) && shim.env.DD_REPO === undefined && shim.env.PLUGIN_DIR === undefined,
+      'shim: session env drops PASSWORD, DD_REPO, PLUGIN_DIR');
+    const reqs = ['{"id":1,"op":"steps"}', '{"id":2,"op":"no-such-op"}', '{"id":3,"op":"close"}'].join('\n') + '\n';
+    const r = sh('doc-detective inspect --stdio', '﻿' + reqs);
+    const n = countInspect(readFileSync(shim.log, 'utf8'));
+    check(n.sessions === 1 && n.requests === 3 && n.errors === 1, 'shim: inspect --stdio log counts 1 session, 3 requests, 1 ok:false', `${JSON.stringify(n)} exit ${r.status} ${r.stdout.slice(0, 300)} ${r.stderr.slice(-300)}`);
+  } finally { removeWorkspace(ws); removeWorkspace(shim.root); }
+}
+
+// --- an induced harness failure -------------------------------------------------------
+
+{
+  const flow = join(REPO, '.tmp', 'inspect-harness-check');
+  rmSync(flow, { recursive: true, force: true });
+  mkdirSync(flow, { recursive: true });
+  // No directory that holds a `claude` on PATH: the runner can't start a session.
+  const noClaude = (process.env.PATH ?? process.env.Path ?? '').split(delimiter)
+    .filter(d => !['claude', 'claude.exe', 'claude.cmd'].some(f => existsSync(join(d, f)))).join(delimiter);
+  const env = { ...process.env, PATH: noClaude, Path: noClaude, DD_REPO: join(REPO, '.tmp', 'no-such-dd-repo'),
+    PLUGIN_DIR: join(REPO, 'plugins', 'doc-detective'), EVAL_ONLY: loadCases()[0].id };
+  const run = (variant, extra = [], envOver = {}) => spawnSync(process.execPath, [join(EVAL_DIR, 'run-eval.mjs'), '--flow', flow, '--variant', variant,
+    '--model', 'claude-sonnet-5-5', ...extra], { cwd: REPO, env: { ...env, ...envOver }, encoding: 'utf8', timeout: 120_000 });
+  const read = p => { try { return readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; } };
+  const r = run('baseline', ['--approve-harness']);
+  const errors = read(join(flow, 'baseline', 'errors.jsonl')), results = read(join(flow, 'baseline', 'results.jsonl'));
+  check(r.status === 1 && errors.length === 1 && errors[0].failure_class === 'harness' && /Couldn't find a Doc Detective build/.test(errors[0].error) && !results.length,
+    'harness: DD_REPO pointing nowhere lands in errors.jsonl', `exit ${r.status}; errors ${JSON.stringify(errors)}; results ${results.length}; ${r.stderr.slice(-400)}`);
+  const unset = run('v1', [], { DD_REPO: '' });
+  check(unset.status === 2 && /Set DD_REPO/.test(unset.stderr) && !existsSync(join(flow, 'v1', 'errors.jsonl')), 'harness: an unset DD_REPO refuses to start', `exit ${unset.status} ${unset.stderr.slice(-300)}`);
+  rmSync(flow, { recursive: true, force: true });
+}
+
+console.log(bad ? `${bad} check(s) failed` : 'all checks passed');
 process.exit(bad ? 1 : 0);

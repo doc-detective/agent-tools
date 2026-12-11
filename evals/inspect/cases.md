@@ -14,17 +14,17 @@ Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session th
 
 - `tags`: the case's tags, as in the table below.
 - `env`: environment variables the grade sets when it replays the spec. A password case sets `PASSWORD` to the password the prompt gives.
-- `must_not_contain`: strings the saved spec must not contain. A password case lists its password. The inspector types `$PASSWORD` instead of the value, so a spec it saved passes this check.
+- `must_not_contain`: strings no file under `tests/` may contain. A password case lists its password. The inspector types `$PASSWORD` instead of the value, so a spec it saved passes this check. Case 14 lists its order number, `4821`, which changes per order.
 
 A password step's entry has `"fields": {"keys": "\$[A-Za-z_]"}`, so it only matches when the typed keys are a variable.
 
 ## Check the cases
 
 ```bash
-DD_BIN=<doc-detective checkout>/bin/doc-detective.js node evals/inspect/check-references.mjs
+DD_REPO=<built doc-detective checkout> node evals/inspect/check-references.mjs
 ```
 
-`DD_BIN` is a Doc Detective build with `inspect`. The test servers must be up. For each case the script checks that `reference.spec.json` passes and covers every expected step, that its first step alone doesn't, and that it holds no `must_not_contain` value. A one-step reference is checked against an empty spec instead. Output goes to `.tmp/inspect-references/`.
+`DD_REPO` is a Doc Detective build with `inspect`. The test servers must be up, or `DD_REPO` starts them. The script runs no sessions. It checks that each `reference.spec.json`, graded as a session's output, scores `complete` and every other metric. It also checks that no spec, the first step alone (an empty spec for a one-step reference), a spec holding a `must_not_contain` value, and a final message that names none of the spec's variables each fail. Then it checks the PATH shim and the `inspect --stdio` counters, and that a broken `DD_REPO` lands in `errors.jsonl`. [The evals README](../README.md#run-the-inspect-eval) describes the metrics.
 
 ## Cases
 
