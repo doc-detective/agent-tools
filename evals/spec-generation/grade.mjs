@@ -141,15 +141,17 @@ export function makeWorkspace(c) {
 let servers = null;
 export async function ensureServers() {
   if (servers) return servers;
-  const up = async () => { try { return (await fetch('http://localhost:8092')).ok; } catch { return false; } };
+  // Both the main server (8092) and the API server (8093). start.js tolerates one already up.
+  const answers = port => fetch(`http://localhost:${port}`).then(() => true, () => false);
+  const up = async () => (await answers(8092)) && (await answers(8093));
   if (await up()) return (servers = Promise.resolve('external'));
   const repo = process.env.DD_REPO;
-  if (!repo) throw Object.assign(new Error('test server not running on :8092 and DD_REPO is not set'), { failure_class: 'harness' });
+  if (!repo) throw Object.assign(new Error('test servers not running on :8092 and :8093 and DD_REPO is not set'), { failure_class: 'harness' });
   const child = spawn(process.execPath, ['test/server/start.js'], { cwd: repo, stdio: 'ignore' });
   process.on('exit', () => child.kill());
   servers = (async () => {
     for (let i = 0; i < 60; i++) { if (await up()) return 'started'; await new Promise(r => setTimeout(r, 500)); }
-    throw Object.assign(new Error('test server did not come up on :8092'), { failure_class: 'harness' });
+    throw Object.assign(new Error('test servers did not come up on :8092 and :8093'), { failure_class: 'harness' });
   })();
   return servers;
 }

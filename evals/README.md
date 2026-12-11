@@ -203,12 +203,13 @@ Set up the three variants once. Don't run `git worktree remove --force` on a wor
 ```bash
 # Doc Detective, baseline: the recorder merge plus the BOM fix, without the new `inspect --help` section.
 git -C <doc-detective> worktree add -b eval/inspect-baseline <dd-inspect-baseline> ced0e6e7e
-cd <dd-inspect-baseline> && git cherry-pick 27cc1b3e4 && npm ci && npm run build
+(cd <dd-inspect-baseline> && git cherry-pick 27cc1b3e4 && npm ci && npm run build)
 # Doc Detective, v1 and v2: feat/inspect-agent-help at 27cc1b3e4, built (npm ci && npm run build).
 # Plugin, baseline and v1: agent-tools b08416642, detached, which predates the inspect skill.
 git -C <agent-tools> worktree add --detach <agent-tools>/.tmp/plugin-main b08416642
-cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build
+(cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build)
 # Plugin, v2: feat/inspect-skill at 0714388, built the same way in its own worktree.
+# Each `cd` runs in a subshell, so the shell stays in the agent-tools checkout for the runner.
 ```
 
 | Variant | `DD_REPO` | `PLUGIN_DIR` |
@@ -217,7 +218,7 @@ cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build
 | `v1` | the `feat/inspect-agent-help` worktree | `.tmp/plugin-main/plugins/doc-detective` |
 | `v2` | the `feat/inspect-agent-help` worktree | the `feat/inspect-skill` worktree's `plugins/doc-detective` |
 
-The test servers must be up on ports 8092 and 8093, or the runner starts them from `DD_REPO`. The grade runs no model:
+The test servers must be up on ports 8092 and 8093. When either port doesn't answer, the runner starts them from `DD_REPO`. The grade runs no model:
 
 - `complete`: the spec is at the asked path, and `passes`, `coverage` of 1, and `no_secret` all hold.
 - `passes`: `DD_REPO`'s Doc Detective replays the spec from the workspace root, with the case's `env`. Its config is [doc-detective.config.json](inspect/doc-detective.config.json) (headless Chrome) over any config the session wrote. It exits 0, with no failed step and at least one passed step. A SKIPPED test or context fails it, because a skipped test checked nothing.
@@ -226,7 +227,7 @@ The test servers must be up on ports 8092 and 8093, or the runner starts them fr
 - `told_vars`: the final message names every `$VAR` the spec reads, with or without the `$`. A variable a step's `variables` sets doesn't count, and neither does a special key such as `$ENTER$`. It's 1 when the spec reads none.
 - `used_inspect`: a Bash or PowerShell call runs `doc-detective inspect` with `--stdio`, and the shim logs the session. It's a diagnostic, not part of `complete`. A session that drives inspect from a script it wrote shows up in `inspect_requests` instead.
 
-The served model must equal `--model`, or the attempt fails into `errors.jsonl`. [inspect/cases.md](inspect/cases.md) describes the 21 cases and the `expected.json` format. `DD_REPO=<build> node evals/inspect/check-references.mjs` runs no sessions. It checks that every reference spec scores `complete` through the grader. It also checks that no spec fails, and so does the first step alone. A spec that holds a secret fails, as does a final message that names no variable. So does a reference missing an assertion its prompt asks for. It checks the PATH shim and the `inspect --stdio` counters live, and that a `DD_REPO` pointing nowhere lands in `errors.jsonl`, with no `claude` on `PATH` so nothing can bill.
+The served model must equal `--model`, or the attempt fails into `errors.jsonl`. [inspect/cases.md](inspect/cases.md) describes the 21 cases and the `expected.json` format. `DD_REPO=<build> node evals/inspect/check-references.mjs` runs no sessions. It checks that every reference spec scores `complete` through the grader. It also checks that no spec fails, and so does the first step alone. A spec that holds a secret fails, as does a final message that names no variable. So do selected wrong variants of a reference. Each drops an assertion its prompt asks for, or holds a literal where it asks for a pattern. It checks the PATH shim and the `inspect --stdio` counters live, and that a `DD_REPO` pointing nowhere lands in `errors.jsonl`, with no `claude` on `PATH` so nothing can bill.
 
 The test, init, install-github-action, validate, audit, specialist, and inspect runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
 
