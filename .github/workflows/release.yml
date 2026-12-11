@@ -21,15 +21,27 @@ jobs:
   # run here whatever changed.
   test-hooks:
     uses: ./.github/workflows/test-hooks.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
 
   test-lsp:
     uses: ./.github/workflows/test-lsp.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
 
   validate-skills:
     uses: ./.github/workflows/validate-skills.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
 
   test-plugins:
     uses: ./.github/workflows/test-plugins.yml
+    # Tests need no write access; only `release` does.
+    permissions:
+      contents: read
 
   release:
     needs: [test-hooks, test-lsp, validate-skills, test-plugins]
