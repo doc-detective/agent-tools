@@ -733,7 +733,7 @@ With output matching (`stdio` matches against **stdout OR stderr** — there is 
 - `stdio`: Expected content in the command's **stdout or stderr** (partial match). Plain string, or a `/regex/` delimited by forward slashes.
 - `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. With `surface`, omit it to run in the shell's current folder. Setting it with `surface` also moves the shell there for later steps. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
 - `timeout`: Max time in milliseconds the command is allowed to run before the step fails (default: `60000`)
-- `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
+- `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. In a `cmd` shell, the command runs as a batch file, so write `%%` for a literal `%` and `%%i` for a `for` variable. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
 
 These fields capture the command's output to a file and compare it against the saved copy on later runs (a snapshot test):
 - `path`: File path to save the command's output, relative to `directory`. Use an extension that matches the output, such as `.txt` for plain text or `.json` for JSON.
@@ -837,11 +837,14 @@ Each `runShell` and `runCode` step normally runs in a new process, so a `cd` or 
 
 The shell needs no `waitUntil`. When the documented commands could also run as one command, a single step that chains them with `&&` works too and needs no shell. Write the steps with these rules in mind:
 
-- The shell process's command must be `bash`, `sh`, `zsh`, `dash`, `ksh`, `powershell`, or `pwsh`. Don't set `tty` in its `background` object. Otherwise, or when no process has that name, the step fails.
+- The shell process's command must be `bash`, `sh`, `zsh`, `dash`, `ksh`, `powershell`, `pwsh`, or `cmd`. Don't set `tty` in its `background` object. Otherwise, or when no process has that name, the step fails.
 - Write each command in the syntax of the shell you started. Don't set `shell` on a step that has `surface`.
-- With `surface`, Doc Detective doesn't replace `$NAME` in `command`, `args`, or `code`. The shell expands `$NAME` from its own variables.
+- With `surface`, Doc Detective doesn't replace `$NAME` in `command`, `args`, or `code`. The shell expands its own variables, such as `$NAME` in an sh-family shell or `%NAME%` in `cmd`.
 - With `surface`, `workingDirectory` changes the shell's folder, and later steps keep running in that folder.
-- In an sh-family shell, the command's stdin is empty, so a prompt such as `read` gets end of file.
+- In a `cmd` shell, each command runs as a batch file, not as typed at a prompt. Write `%%` for a literal `%` and `%%i` for a `for` variable, even where the documented command uses `%` and `%i`. Keep variable references such as `%NAME%` as they are.
+- In a `cmd` shell, `echo off` and `setlocal` last only for the step that runs them. A variable set after `setlocal` is gone in the next step, while a plain `set` stays. `exitCodes` checks the `ERRORLEVEL` the command leaves. A command `cmd` can't parse ends the step with exit code `255` instead of waiting for its `timeout`. Causes include a bad `if`, an unclosed `(`, or a line too long after expansion. The shell keeps running, so later steps can still use it.
+- `cmd` runs only on Windows. Start it like any other shell, for example `{ "runShell": { "command": "cmd", "background": { "name": "term" } } }`, and gate the test to Windows with a `runOn` context, as for `shell: "cmd"`.
+- In an sh-family or `cmd` shell, the command's stdin is empty, so a prompt such as `read` or `set /p` gets end of file.
 - A command that ends the shell, such as `exit`, ends the surface. A command that runs past its `timeout` fails the step and stops the shell. Later steps that name the shell then fail until a step starts it again.
 - Output from a job left running with `&` appears in the output of whichever step runs when the job prints.
 
@@ -882,7 +885,7 @@ For long-running processes, `runCode` accepts the same `background` and `timeout
 }
 ```
 
-`runCode` also accepts `surface`, with the same shells and rules as `runShell` (see [Run commands in one shell](#run-commands-in-one-shell)). `bash` code in an sh-family shell and `powershell` code in a PowerShell shell run inside the shell, so what they change stays for later steps. When the config's `codeLanguages` sets a `run` or `compile` command for `bash` or `powershell`, that code runs through those commands instead. An entry that sets only `file` keeps the code inside the shell. The override's commands run in the shell, so whether a `cd` or `export` in the code stays depends on them. For example, a `run` command that starts `bash` runs the code in a new process, so its changes don't stay. Code in another language runs as a program that the shell starts, in the shell's folder and with the variables the shell exports. For the program to read a variable, set it with `export` in an sh-family shell or as `$env:NAME` in PowerShell. `surface` can't be combined with `background`.
+`runCode` also accepts `surface`, with the same shells and rules as `runShell` (see [Run commands in one shell](#run-commands-in-one-shell)). `bash` code in an sh-family shell and `powershell` code in a PowerShell shell run inside the shell, so what they change stays for later steps. When the config's `codeLanguages` sets a `run` or `compile` command for `bash` or `powershell`, that code runs through those commands instead. An entry that sets only `file` keeps the code inside the shell. The override's commands run in the shell, so whether a `cd` or `export` in the code stays depends on them. For example, a `run` command that starts `bash` runs the code in a new process, so its changes don't stay. Code in another language runs as a program that the shell starts, in the shell's folder and with the variables the shell exports. A `cmd` shell runs no language inside itself, so code in every language, `bash` and `powershell` included, runs as a program the shell starts. For the program to read a variable, set it with `export` in an sh-family shell, as `$env:NAME` in PowerShell, or with `set` in `cmd`. `surface` can't be combined with `background`.
 
 ```json
 {
