@@ -16,7 +16,20 @@ permissions:
   pull-requests: write
 
 jobs:
+  # Nothing is released until every test workflow passes on the merged tree.
+  # Their path filters only apply to pull requests and pushes, so all three
+  # run here whatever changed.
+  test-hooks:
+    uses: ./.github/workflows/test-hooks.yml
+
+  test-lsp:
+    uses: ./.github/workflows/test-lsp.yml
+
+  validate-skills:
+    uses: ./.github/workflows/validate-skills.yml
+
   release:
+    needs: [test-hooks, test-lsp, validate-skills]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
