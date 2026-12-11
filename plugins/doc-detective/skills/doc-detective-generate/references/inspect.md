@@ -1,6 +1,6 @@
 # Build app steps with `inspect --stdio`
 
-Use this reference when a procedure drives a desktop app or a web page that you can open on this computer. Use it when the doc doesn't give you a locator you trust. An app's accessibility tree isn't visible from its doc. A `click` built from the doc's wording can match the wrong element, or none. `doc-detective inspect --stdio` opens the app or page, shows you its element tree, rates the locators for each element, and runs each step you send. It keeps only the steps that pass, and it saves them as a spec. The steps you write from it have passed once on the real app. `inspect` is for writing the spec, not for CI. CI runs the saved spec with `doc-detective run`.
+Use this reference when a procedure drives a desktop app, an Android app, or a web page that you can open on this computer. Use it when the doc doesn't give you a locator you trust. An app's accessibility tree isn't visible from its doc. A `click` built from the doc's wording can match the wrong element, or none. `doc-detective inspect --stdio` opens the app or page, shows you its element tree, rates the locators for each element, and runs each step you send. It keeps only the steps that pass, and it saves them as a spec. The steps you write from it have passed once on the real app. `inspect` is for writing the spec, not for CI. CI runs the saved spec with `doc-detective run`.
 
 Sections: [Before you start](#before-you-start), [Start a session](#start-a-session), [Requests and responses](#requests-and-responses), [Find an element and add a step](#find-an-element-and-add-a-step), [Save and finish](#save-and-finish).
 
@@ -8,16 +8,18 @@ Sections: [Before you start](#before-you-start), [Start a session](#start-a-sess
 
 - **Each step runs for real.** A `do` request clicks, types, and changes the app's state, the same as a test run. Before you start, tell the user which app or page you'll drive. Ask first when a step would act outside the app, such as submitting a form to a live service. A step can't be undone in the session. To start over, close the session and start a new one.
 - **It needs a Doc Detective version that has `inspect`.** `npx doc-detective@5 --help` lists the commands. When `inspect` isn't listed, build the steps from [actions.md](actions.md) instead.
-- **It starts Chrome and desktop apps on this computer only.** That means Windows apps on Windows, and macOS apps on macOS. It doesn't start Android or iOS apps, or a `process` surface such as a dev server. For those, write the `startSurface` step from [actions.md](actions.md). macOS also needs the Accessibility permission that actions.md describes.
+- **It starts Chrome, desktop apps on this computer, and Android apps on an emulator.** Desktop apps means Windows apps on Windows, and macOS apps on macOS. It doesn't start iOS apps, or a `process` surface such as a dev server. For those, write the `startSurface` step from [actions.md](actions.md). macOS also needs the Accessibility permission that actions.md describes. One session drives desktop apps or Android apps, not both.
 
 ## Start a session
 
 ```bash
 npx doc-detective@5 inspect --app "C:\Windows\System32\charmap.exe" --stdio --output charmap.spec.json
 npx doc-detective@5 inspect https://example.com --stdio --output example.spec.json
+npx doc-detective@5 inspect --app com.android.settings --platform android --device Pixel_8 --stdio --output settings.spec.json
 ```
 
-- `--app` takes what `startSurface`'s `app` takes: a path, an AUMID, or a bundle ID. Give a URL, `--app`, or both. With both, the spec gets both surfaces. With `--stdio`, you can give neither and send `start` yourself.
+- `--app` takes what `startSurface`'s `app` takes: a path, an AUMID, a bundle ID, or an Android package. Give a URL, `--app`, or both. With both, the spec gets both surfaces. With `--stdio`, you can give neither and send `start` yourself.
+- For an Android app, add `--platform android`. `--device` picks an emulator by name. When no emulator is running, Doc Detective boots one, and `close` shuts down only the emulators it booted. `--platform` and `--device` need `--app`: without it, the command exits `2`.
 - `--output` defaults to `inspection.spec.json`. The command exits `2` and writes to stderr when the file already exists, so pick a path that doesn't exist yet.
 - With `--stdio`, Chrome runs headless. App windows still show.
 
@@ -75,5 +77,5 @@ The saved spec holds the `startSurface` step, or a `goTo` for a URL, and every s
 The saved spec isn't finished yet. Before you output it, as [SKILL.md](../SKILL.md) describes:
 
 - Give the test a `testId` that names its procedure, and split the steps into one test per procedure.
-- Gate an app test to its platform with `runOn`, such as `["windows"]`, so it skips elsewhere by design.
+- Gate an app test to its platform with `runOn`, such as `[{ "platforms": "windows" }]` or `[{ "platforms": "android" }]`, so it skips elsewhere by design. The saved spec doesn't set `runOn` for you.
 - Validate it.

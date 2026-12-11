@@ -82,7 +82,7 @@ Match elements by their visible text, as a reader does: write `{ "click": "Submi
 
 Full action catalog, with every field: [references/actions.md](references/actions.md). Other skills and the specialist agent use it too.
 
-A procedure can drive a desktop app or a page you can open on this computer. When the doc gives no locator you trust, find the locators with `doc-detective inspect --stdio`. It runs each step once on the live app and keeps the steps that pass. Read [references/inspect.md](references/inspect.md) before you start it.
+A procedure can drive a desktop app, an Android emulator app, or a page you can open on this computer. When the doc gives no locator you trust, find the locators with `doc-detective inspect --stdio`. It runs each step once on the live app and keeps the steps that pass. Read [references/inspect.md](references/inspect.md) before you start it.
 
 ### Make each step pass where the spec runs
 
