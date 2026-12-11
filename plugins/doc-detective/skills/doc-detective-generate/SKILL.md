@@ -72,6 +72,7 @@ To build tests by hand, read the source file, or use the pasted doc text, and fi
 | Click/tap/select element | `click` | `{ "click": "Submit" }` |
 | Find/verify/look for element | `find` | `{ "find": "Welcome" }` |
 | Type/enter text | `type` | `{ "type": { "keys": "text", "selector": "#input" } }` |
+| Choose/upload/attach a file | `upload` | `{ "upload": { "elementText": "Choose file", "path": "avatar.png" } }` |
 | API call, HTTP request | `httpRequest` | `{ "httpRequest": { "url": "...", "method": "GET" } }` |
 | Run command, execute | `runShell` | `{ "runShell": { "command": "npm test" } }` |
 | Screenshot/capture | `screenshot` | `{ "screenshot": "page.png" }` |

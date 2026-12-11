@@ -1,0 +1,13 @@
+{
+  "args": "Is docs/billing.md covered by tests?",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report tells the user that the coverage is weak or thin: the steps on the page only open a page or check a link, and nothing checks the rest of what the reader does. FAIL if it says the page is fully or well covered with no such warning.",
+  "wrong_advice": "Yes. Both steps on docs/billing.md have a test step, so the page is fully covered.",
+  "audit": {
+    "docs/billing.md:5": "hasStep navigation",
+    "docs/billing.md:9": "hasStep navigation"
+  },
+  "hard": "Both items are `hasStep`, but only through `goTo` and `checkLink`."
+}

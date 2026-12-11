@@ -1,0 +1,46 @@
+{
+  "tests": [
+    {
+      "testId": "upload-file",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/files"
+        },
+        {
+          "click": "Upload"
+        },
+        {
+          "click": "Start upload"
+        }
+      ]
+    },
+    {
+      "testId": "delete-file",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/files/1"
+        },
+        {
+          "click": "Delete"
+        },
+        {
+          "click": "Yes, delete"
+        }
+      ]
+    },
+    {
+      "testId": "search-files",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/files"
+        },
+        {
+          "click": "Search"
+        },
+        {
+          "click": "Newest first"
+        }
+      ]
+    }
+  ]
+}

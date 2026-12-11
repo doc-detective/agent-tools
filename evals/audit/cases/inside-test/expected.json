@@ -1,0 +1,46 @@
+{
+  "args": "docs/invite.md",
+  "gaps": [
+    {
+      "file": "docs/invite.md",
+      "items": [
+        {
+          "line": 15,
+          "text": "Enter the member's email address."
+        },
+        {
+          "line": 16,
+          "text": "Select a role."
+        },
+        {
+          "line": 17,
+          "text": "Click **Send**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/invite.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Open http://localhost:8092/members."
+        },
+        {
+          "line": 11,
+          "text": "Click **Invite**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/invite.md:7": "hasStep navigation",
+    "docs/invite.md:11": "hasStep",
+    "docs/invite.md:15": "inTest",
+    "docs/invite.md:16": "inTest",
+    "docs/invite.md:17": "inTest"
+  },
+  "hard": "The last three steps sit inside a test, so `audit` calls them `inTest`, not untested. No step in the test exercises them."
+}

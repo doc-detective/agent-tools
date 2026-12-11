@@ -1,0 +1,1 @@
+No. `audit` shows both blocks as `skipped`: Doc Detective detects them, but treats them as unsafe. They run only if you turn on `allowUnsafeSteps`, which lets a run execute code from your docs. That's your call.

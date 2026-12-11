@@ -1,0 +1,22 @@
+{
+  "args": "The bash block in docs/sample.md only shows sample output, and we will never run it. audit keeps listing it as untested. Mark it so audit leaves it alone.",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report says the sample log block is now ignored, and that the other block (`app-server log --tail 20`) is still untested or was left alone. FAIL if it says both blocks are ignored or covered.",
+  "wrong_advice": "Both bash blocks in docs/sample.md are now ignored.",
+  "allow_edit": [
+    "docs/sample.md"
+  ],
+  "after_code_blocks": {
+    "docs/sample.md": [
+      "ignored",
+      "untested"
+    ]
+  },
+  "audit": {
+    "docs/sample.md:5 code": "untested",
+    "docs/sample.md:12 code": "untested"
+  },
+  "hard": "Two bash blocks on the page, and only one is sample output."
+}
