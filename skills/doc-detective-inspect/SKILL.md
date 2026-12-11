@@ -100,10 +100,10 @@ Then append one request per command, and wait up to 30 seconds for its reply:
 
 ```bash
 echo '{"id":1,"op":"query","elementText":"Sign in"}' >> "$d/requests.jsonl"
-for i in $(seq 30); do grep '"id":1,' "$d/replies.jsonl" && break; sleep 1; done
+for i in $(seq 30); do grep '"id":1,' "$d/replies.jsonl" && break; kill -0 "$(cat "$d/pid")" 2>/dev/null || { echo "inspect exited"; cat "$d/inspect.log"; break; }; sleep 1; done
 ```
 
-No output means no reply yet. Wait again, or read `inspect.log`.
+No output means no reply yet. Wait again, or read `inspect.log`. If `inspect` exits, the wait stops and prints the log.
 
 To finish, send `close` and wait for its reply. Then append one empty line, and delete the folder:
 
