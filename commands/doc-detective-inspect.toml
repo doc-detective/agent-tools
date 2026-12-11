@@ -94,7 +94,7 @@ $h = node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
 node <skill>/scripts/inspect-session.mjs close $h
 ```
 
-To run a local build of Doc Detective instead of `npx doc-detective`, set `DOC_DETECTIVE_BIN` to its command or its `.js` entry point.
+To run a local build of Doc Detective instead of `npx doc-detective`, set `DOC_DETECTIVE_BIN` to its command or its `.js` entry point. On Windows, prefer the `.js` entry point to a `.cmd` wrapper. A `.cmd` runs through `cmd.exe`, which can expand a `%` in the URL.
 
 ## Confirm the test
 
