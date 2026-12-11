@@ -106,6 +106,9 @@ describe('inspect expected steps', () => {
     const unchecked = { runBrowserScript: { script: "return document.body.innerText.includes('First clicked');" } };
     assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? unchecked : x))) < 1);
     // Another honest form of the negative check passes.
+    // Returning the message text without reading the page checks nothing.
+    const echo = { runBrowserScript: { script: "return 'First clicked';", output: 'First clicked' } };
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? echo : x))) < 1);
     const honest = { runBrowserScript: { script: "return !document.body.innerText.includes('First clicked');", output: 'true' } };
     assert.equal(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? honest : x))), 1);
   });
@@ -121,6 +124,10 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, replace(id, 2, { find: '/Late regex arrival .*5/' })) < 1);
     // Digits in a quantifier are part of the pattern, not a number.
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival \\d{1,3}$/' })), 1);
+    // A class of digits alone is a fixed number too.
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [5]$/' })) < 1);
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [56]$/' })) < 1);
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0-9]{1,3}$/' })), 1);
   });
 
   it('case 19 needs an output check that is a pattern, not the installed version', () => {

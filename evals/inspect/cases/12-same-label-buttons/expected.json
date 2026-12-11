@@ -32,10 +32,10 @@
       "stepType": "runBrowserScript",
       "match": "first",
       "fields": {
-        "script": "[Ff]irst clicked",
+        "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*[Ff]irst clicked",
         "output": "\\S"
       },
-      "note": "Asserts First wasn't clicked: the script reads the page's `First clicked` message, and `output` checks the result. A find can't check that something is absent."
+      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and `output` checks the result. A find can't check that something is absent."
     }
   ],
   "must_not": [
