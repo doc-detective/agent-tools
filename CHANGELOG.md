@@ -1,3 +1,9 @@
+## [3.5.1](https://github.com/doc-detective/agent-tools/compare/v3.5.0...v3.5.1) (2026-12-11)
+
+### Bug Fixes
+
+* **deps:** validate specs against doc-detective-common 5.13.1 ([#158](https://github.com/doc-detective/agent-tools/issues/158)) ([61d1e22](https://github.com/doc-detective/agent-tools/commit/61d1e22f79984a6e08f1aa42feaae4b906667c53))
+
 ## [3.5.0](https://github.com/doc-detective/agent-tools/compare/v3.4.2...v3.5.0) (2026-12-04)
 
 ### Features
