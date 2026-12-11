@@ -1,0 +1,1 @@
+http://localhost:8092/waitUntil-test-network.html loads its content from the API after the page opens. Write a test that checks the content finished loading from the API. Save it to `tests/17-api-loaded-content.spec.json`.

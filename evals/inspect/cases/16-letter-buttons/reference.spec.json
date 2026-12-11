@@ -1,0 +1,44 @@
+{
+  "tests": [
+    {
+      "testId": "letter-buttons",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/find-shorthand.html"
+        },
+        {
+          "click": {
+            "elementAria": "Shorthand aria target"
+          }
+        },
+        {
+          "click": {
+            "elementId": "shorthand-id-target"
+          }
+        },
+        {
+          "click": {
+            "elementTestId": "shorthand-testid-target"
+          }
+        },
+        {
+          "click": {
+            "selector": ".shorthand-selector-target"
+          }
+        },
+        {
+          "find": "Aria click landed"
+        },
+        {
+          "find": "Id click landed"
+        },
+        {
+          "find": "TestId click landed"
+        },
+        {
+          "find": "Selector click landed"
+        }
+      ]
+    }
+  ]
+}

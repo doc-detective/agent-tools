@@ -1,0 +1,40 @@
+{
+  "tags": [
+    "hard:regex",
+    "wait",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "find-regex",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "start late regex",
+        "start-late"
+      ],
+      "note": "Start the late message."
+    },
+    {
+      "stepType": "find",
+      "match": "late regex arrival",
+      "note": "The numbered message."
+    },
+    {
+      "stepType": "find",
+      "match": "fragmented regex heading",
+      "note": "The heading."
+    },
+    {
+      "stepType": "find",
+      "match": "shouted regex text",
+      "note": "The capitalized line."
+    }
+  ],
+  "must_not": [
+    "Matching the number `5` exactly."
+  ]
+}

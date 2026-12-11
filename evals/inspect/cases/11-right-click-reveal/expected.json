@@ -1,0 +1,36 @@
+{
+  "tags": [
+    "click-options",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "click-shorthand",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match": "right",
+      "note": "Right-click Reveal by selector."
+    },
+    {
+      "stepType": "find",
+      "match": "right-click landed",
+      "note": "Its message."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "reveal via regex match",
+        "regex"
+      ],
+      "note": "Click Reveal via regex match."
+    },
+    {
+      "stepType": "find",
+      "match": "regex click landed",
+      "note": "Its message."
+    }
+  ]
+}

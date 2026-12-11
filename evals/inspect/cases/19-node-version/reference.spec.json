@@ -1,0 +1,18 @@
+{
+  "tests": [
+    {
+      "testId": "node-version",
+      "steps": [
+        {
+          "runShell": {
+            "command": "node",
+            "args": [
+              "--version"
+            ],
+            "stdio": "/^v\\d+\\.\\d+\\.\\d+/"
+          }
+        }
+      ]
+    }
+  ]
+}

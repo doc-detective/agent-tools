@@ -1,0 +1,1 @@
+On http://localhost:8092/find-text-transform.html, each click on the GET STARTED button adds a mark to the Clicks counter. Write a test that clicks it twice and checks the counter shows two marks. Also check the "loud notice" line and the "Install The Package" line. Save it to `tests/15-get-started-clicks.spec.json`.

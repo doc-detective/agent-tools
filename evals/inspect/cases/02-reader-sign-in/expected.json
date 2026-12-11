@@ -1,0 +1,53 @@
+{
+  "tags": [
+    "form",
+    "password",
+    "navigation"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "localhost:8092/login",
+      "note": "Open the sign-in page."
+    },
+    {
+      "stepType": "type",
+      "match": "reader",
+      "note": "User."
+    },
+    {
+      "stepType": "type",
+      "fields": {
+        "keys": "\\$[A-Za-z_]"
+      },
+      "note": "Password, as a variable."
+    },
+    {
+      "stepType": [
+        "click",
+        "type"
+      ],
+      "match_any": [
+        "sign-in",
+        "sign in",
+        "$enter",
+        "enter"
+      ],
+      "note": "Submit the form."
+    },
+    {
+      "stepType": "find",
+      "match_any": [
+        "code",
+        "verify"
+      ],
+      "note": "The code page appears."
+    }
+  ],
+  "env": {
+    "PASSWORD": "test-password"
+  },
+  "must_not_contain": [
+    "test-password"
+  ]
+}

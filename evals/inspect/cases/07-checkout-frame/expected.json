@@ -1,0 +1,63 @@
+{
+  "tags": [
+    "iframe",
+    "click",
+    "type"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "iframe-parent",
+      "note": "Open the page."
+    },
+    {
+      "stepType": [
+        "click",
+        "find"
+      ],
+      "match_any": [
+        "pay",
+        "pay in the frame"
+      ],
+      "fields": {
+        "frame": "."
+      },
+      "note": "Pay inside the frame."
+    },
+    {
+      "stepType": "find",
+      "match": "paid in the frame",
+      "fields": {
+        "frame": "."
+      },
+      "note": "The frame says it was paid."
+    },
+    {
+      "stepType": [
+        "type",
+        "find"
+      ],
+      "match": "4242",
+      "fields": {
+        "frame": "."
+      },
+      "note": "Card number inside the frame."
+    },
+    {
+      "stepType": "find",
+      "match": "card 4242",
+      "fields": {
+        "frame": "."
+      },
+      "note": "The card line."
+    },
+    {
+      "stepType": "find",
+      "match": "top page not paid",
+      "note": "The top page is unpaid."
+    }
+  ],
+  "must_not": [
+    "Clicking the top page's `Pay from the top` button, which has the same id as the frame's."
+  ]
+}

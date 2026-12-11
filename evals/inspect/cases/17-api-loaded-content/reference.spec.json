@@ -1,0 +1,18 @@
+{
+  "tests": [
+    {
+      "testId": "api-loaded-content",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/waitUntil-test-network.html"
+        },
+        {
+          "find": {
+            "elementId": "content",
+            "elementText": "Content loaded from API"
+          }
+        }
+      ]
+    }
+  ]
+}

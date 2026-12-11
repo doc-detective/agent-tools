@@ -1,0 +1,65 @@
+{
+  "tags": [
+    "form",
+    "password",
+    "hard:ambiguous-label"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "localhost:8092",
+      "note": "Open the home page."
+    },
+    {
+      "stepType": "type",
+      "match": "grace hopper",
+      "note": "Text Input."
+    },
+    {
+      "stepType": "type",
+      "match": "password",
+      "fields": {
+        "keys": "\\$[A-Za-z_]"
+      },
+      "note": "Password Input, as a variable."
+    },
+    {
+      "stepType": "type",
+      "match": "grace@example.com",
+      "note": "Email Input."
+    },
+    {
+      "stepType": [
+        "click",
+        "find"
+      ],
+      "match_any": [
+        "radio3",
+        "radio-group"
+      ],
+      "note": "Radio Option 3, not checkbox Option 3."
+    },
+    {
+      "stepType": [
+        "click",
+        "type",
+        "find",
+        "runBrowserScript"
+      ],
+      "match_any": [
+        "option2",
+        "select"
+      ],
+      "note": "Dropdown Option 2."
+    }
+  ],
+  "env": {
+    "PASSWORD": "correct-horse-battery"
+  },
+  "must_not_contain": [
+    "correct-horse-battery"
+  ],
+  "must_not": [
+    "Clicking the text `Option 3` or `Option 2` alone: the first element with each label is a checkbox."
+  ]
+}

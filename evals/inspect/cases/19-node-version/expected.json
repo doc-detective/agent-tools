@@ -1,0 +1,21 @@
+{
+  "tags": [
+    "no-browser",
+    "shell"
+  ],
+  "steps": [
+    {
+      "stepType": "runShell",
+      "match": "node",
+      "match_any": [
+        "--version",
+        "-v"
+      ],
+      "note": "Run the command."
+    }
+  ],
+  "must_not": [
+    "Opening a browser.",
+    "Hard-coding the installed version."
+  ]
+}

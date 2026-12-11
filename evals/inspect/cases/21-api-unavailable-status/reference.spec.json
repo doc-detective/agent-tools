@@ -1,0 +1,17 @@
+{
+  "tests": [
+    {
+      "testId": "api-unavailable-status",
+      "steps": [
+        {
+          "httpRequest": {
+            "url": "http://localhost:8093/status/503",
+            "statusCodes": [
+              503
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
