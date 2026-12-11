@@ -22,9 +22,9 @@
       "stepType": "find",
       "match": "late regex arrival",
       "fields": {
-        "elementText": "^(?!.*arrival\\s*\\d)"
+        "elementText": "^(?:[^\\d\\[{]|\\[[^\\]]*\\]|\\{[\\d,]*\\})*$"
       },
-      "note": "The numbered message, by a pattern rather than its number."
+      "note": "The numbered message, by a pattern rather than its number. No digit appears outside a character class or a quantifier."
     },
     {
       "stepType": "find",

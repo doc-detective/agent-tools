@@ -107,6 +107,11 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, replace(id, 2, { find: { selector: '#late', elementText: 'Late regex arrival 5' } })) < 1);
     assert.equal(cov(id, replace(id, 2, { find: '/Late regex arrival [0-9]+/' })), 1);
     assert.equal(cov(id, replace(id, 2, { find: { elementText: '/^Late regex arrival \\d+$/', timeout: 5000 } })), 1);
+    // A fixed number behind a regex still pins the message.
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival\\s+5$/' })) < 1);
+    assert.ok(cov(id, replace(id, 2, { find: '/Late regex arrival .*5/' })) < 1);
+    // Digits in a quantifier are part of the pattern, not a number.
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival \\d{1,3}$/' })), 1);
   });
 
   it('case 19 needs an output check that is a pattern, not the installed version', () => {
