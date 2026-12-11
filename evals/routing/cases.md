@@ -1,6 +1,6 @@
-# Routing eval cases (147)
+# Routing eval cases (156)
 
-Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions. Cases tagged `audit-set` cover questions about docs test coverage. They were added with the audit skill, after the recorded runs, and no recorded run includes them.
+Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions. Cases tagged `audit-set` cover questions about docs test coverage. They were added with the audit skill, after the recorded runs, and no recorded run includes them. Cases tagged `inspect-set` cover requests that need real locators from a live page, where the selectors or element ids aren't known. The `inspect-neg-*` cases are near-misses that belong to another route: a spec from the doc alone, a run, an API-only test, or one where the user gave working selectors. They were added with the inspect skill, and no recorded run includes them.
 
 | id | expected | also accepted | workspace | source | difficulty |
 |---|---|---|---|---|---|
@@ -151,6 +151,15 @@ Each case is one request sent to Claude Code with only this plugin loaded. `expe
 | audit-false-positive | doc-detective-audit | - | docs-project | audit-set | hard |
 | audit-neg-unit-coverage | none | - | docs-project | audit-set | hard |
 | audit-neg-missing-topics | none | - | docs-project | audit-set | hard |
+| inspect-staging-selector | doc-detective-inspect | doc-detective-test | configured-project | inspect-set | easy |
+| inspect-checkout-no-ids | doc-detective-inspect | - | empty | inspect-set | easy |
+| inspect-made-up-locator | doc-detective-inspect | doc-detective-test | configured-project | inspect-set | hard |
+| inspect-doc-real-ids | doc-detective-inspect | doc-detective-generate | docs-project | inspect-set | hard |
+| inspect-no-id-button | doc-detective-inspect | agent:doc-detective-specialist | empty | inspect-set | hard |
+| inspect-neg-from-doc | doc-detective-generate | - | docs-project | inspect-set | hard |
+| inspect-neg-run | doc-detective-test | - | configured-project | inspect-set | hard |
+| inspect-neg-api-only | doc-detective-generate | - | docs-project | inspect-set | hard |
+| inspect-neg-selectors-given | doc-detective-generate | - | empty | inspect-set | hard |
 
 ## Requests
 
@@ -1053,4 +1062,58 @@ What is our unit test coverage, and which functions are missing tests?
 
 ```text
 Which features of our API have no docs page yet?
+```
+
+### inspect-staging-selector
+
+```text
+the login test can't find the sign-in button on our staging page. find a selector that actually works
+```
+
+### inspect-checkout-no-ids
+
+```text
+Write a Doc Detective test for the checkout page at http://localhost:8092/checkout. I don't know any of the element ids on it.
+```
+
+### inspect-made-up-locator
+
+```text
+tests/login.spec.json types into #email, but I made that selector up. Look at the real page and fix the locator.
+```
+
+### inspect-doc-real-ids
+
+```text
+Write a spec for the sign-in steps in docs/getting-started.md, but use the real element ids from the app at http://localhost:8092 instead of guessing from the button labels.
+```
+
+### inspect-no-id-button
+
+```text
+How do I click the Save button on http://localhost:8092/settings in a Doc Detective test? It has no id and its text changes with the locale.
+```
+
+### inspect-neg-from-doc
+
+```text
+Turn the sign-in steps in docs/getting-started.md into a spec file. Don't open the app, just work from what the doc says.
+```
+
+### inspect-neg-run
+
+```text
+Run tests/login.spec.json against localhost:8092 and tell me whether it passes.
+```
+
+### inspect-neg-api-only
+
+```text
+Write a Doc Detective test that calls GET http://localhost:8093/api/widgets and checks it returns a 200. Save it, don't run it.
+```
+
+### inspect-neg-selectors-given
+
+```text
+Write a Doc Detective spec for the login page at http://localhost:8092: type into #email and #password, click button[type=submit], then find the Dashboard heading. Those selectors are right, I checked them.
 ```
