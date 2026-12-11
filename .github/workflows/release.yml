@@ -28,8 +28,11 @@ jobs:
   validate-skills:
     uses: ./.github/workflows/validate-skills.yml
 
+  test-plugins:
+    uses: ./.github/workflows/test-plugins.yml
+
   release:
-    needs: [test-hooks, test-lsp, validate-skills]
+    needs: [test-hooks, test-lsp, validate-skills, test-plugins]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

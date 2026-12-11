@@ -1,0 +1,66 @@
+name: Test Plugins
+
+# The plugin adapter and packaging tests (Codex, Cursor, OpenCode, plugin
+# docs) and the eval graders' unit tests. None of them run a model. The
+# inference-backed suites (tests/hooks/integration.test.js and the skills'
+# test-skill.sh) stay manual.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "plugins/doc-detective/**"
+      - ".agents/**"
+      - ".cursor-plugin/**"
+      - ".claude-plugin/**"
+      - "build.js"
+      - "tests/hooks/**"
+      - "tests/evals/**"
+      - "evals/**"
+      - "README.md"
+      - "LICENSE"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "plugins/doc-detective/**"
+      - ".agents/**"
+      - ".cursor-plugin/**"
+      - ".claude-plugin/**"
+      - "build.js"
+      - "tests/hooks/**"
+      - "tests/evals/**"
+      - "evals/**"
+      - "README.md"
+      - "LICENSE"
+      - "package.json"
+      - "package-lock.json"
+  # release.yml runs this before every release, whatever changed.
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build artifacts
+        run: npm run build:no-scripts
+
+      - name: Run plugin tests
+        run: npm run test:plugins
+
+      - name: Run eval grader tests
+        run: npm run test:evals
