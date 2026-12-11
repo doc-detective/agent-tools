@@ -185,4 +185,5 @@ Explicit IDs in your specs always take precedence. The content hash excludes `lo
 - `/doc-detective-generate`: Generate test specs without running them.
 - `/doc-detective-validate`: Validate an existing test spec.
 - `/doc-detective-audit`: Find procedures that no test covers.
+- `/doc-detective-inspect`: Find real locators on the live page or app.
 - `/doc-detective-inline`: Inject passing test specs into source files.
