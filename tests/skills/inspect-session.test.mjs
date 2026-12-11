@@ -1,0 +1,107 @@
+// Tests for src/skills/doc-detective-inspect/scripts/inspect-session.mjs against a fake inspect.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const helper = path.join(here, "../../src/skills/doc-detective-inspect/scripts/inspect-session.mjs");
+const fake = path.join(here, "fake-inspect.mjs");
+
+function run(args, env = {}) {
+  const started = Date.now();
+  const r = spawnSync(process.execPath, [helper, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, DOC_DETECTIVE_BIN: fake, ...env },
+    timeout: 30000,
+  });
+  return { code: r.status, out: r.stdout.trim(), err: r.stderr, ms: Date.now() - started };
+}
+const dirOf = (handle) => path.join(os.tmpdir(), handle);
+const gone = async (handle) => {
+  for (let i = 0; i < 50 && fs.existsSync(dirOf(handle)); i++) await new Promise((r) => setTimeout(r, 100));
+  return !fs.existsSync(dirOf(handle));
+};
+
+describe("inspect-session.mjs", function () {
+  this.timeout(30000);
+
+  it("keeps one session across commands and cleans up on close", async () => {
+    const start = run(["start", "http://localhost/x", "-o", "x.spec.json"]);
+    assert.equal(start.code, 0, start.err);
+    const handle = start.out;
+    assert.match(handle, /^dd-inspect-session-/);
+    assert.ok(fs.existsSync(dirOf(handle)));
+
+    const first = run(["send", handle, '{"id":1,"op":"query","elementText":"Café ✓"}']);
+    assert.equal(first.code, 0, first.err);
+    const reply = JSON.parse(first.out);
+    assert.equal(reply.id, 1);
+    assert.equal(reply.result.echo.elementText, "Café ✓");
+
+    const second = run(["send", handle, '{"id":2,"op":"do"}']);
+    assert.equal(JSON.parse(second.out).id, 2, "the same process answers the next command");
+
+    const close = run(["close", handle]);
+    assert.equal(close.code, 0, close.err);
+    assert.ok(await gone(handle), "close deletes the session folder");
+    assert.equal(run(["send", handle, '{"op":"tree"}']).code, 1);
+  });
+
+  it("exits nonzero with inspect's stderr when inspect exits before ready", () => {
+    const r = run(["start", "http://localhost/x"], { FAKE_INSPECT: "exit" });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /fake failure/);
+    assert.match(r.err, /exited before it was ready/);
+    assert.ok(r.ms < 10000);
+  });
+
+  it("exits nonzero when inspect isn't ready by the deadline", () => {
+    const r = run(["start", "http://localhost/x", "--timeout-s", "1"], { FAKE_INSPECT: "hang" });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /wasn't ready within 1 s/);
+  });
+
+  it("send exits nonzero fast after inspect exits, and the folder goes", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const crash = run(["send", handle, '{"op":"crash"}']);
+    assert.equal(crash.code, 1);
+    assert.match(crash.err, /inspect exited/);
+    assert.match(crash.err, /fake crash/);
+    assert.ok(await gone(handle));
+    const after = run(["send", handle, '{"op":"tree"}']);
+    assert.equal(after.code, 1);
+    assert.ok(after.ms < 5000);
+  });
+
+  it("send exits nonzero at its deadline, and the session still works", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const slow = run(["send", handle, '{"op":"slow"}', "--timeout-s", "1"]);
+    assert.equal(slow.code, 1);
+    assert.match(slow.err, /within 1 s/);
+    // The late reply is dropped, so the next request gets its own reply.
+    assert.equal(JSON.parse(run(["send", handle, '{"id":7,"op":"tree"}']).out).id, 7);
+    assert.equal(run(["close", handle]).code, 0);
+    assert.ok(await gone(handle));
+  });
+
+  it("reads the request from stdin with `-`", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const r = spawnSync(process.execPath, [helper, "send", handle, "-"], {
+      input: '\uFEFF{"id":9,"op":"tree"}\r\n',
+      encoding: "utf8",
+      env: { ...process.env, DOC_DETECTIVE_BIN: fake },
+    });
+    assert.equal(JSON.parse(r.stdout).id, 9, r.stderr);
+    run(["close", handle]);
+    assert.ok(await gone(handle));
+  });
+
+  it("rejects a handle that isn't one `start` printed", () => {
+    const r = run(["send", "../../etc", "{}"]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /Couldn't read the handle/);
+  });
+});

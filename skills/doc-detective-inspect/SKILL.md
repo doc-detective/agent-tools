@@ -77,57 +77,32 @@ The saved spec starts with the `goTo` step and types `"$PASSWORD"`, not `s3cret`
 
 ## Drive it from a shell
 
-`inspect` is a long-lived process, but each shell command you run ends. Keep it alive in the background, and talk to it through files. The requests can hold a real password, so keep them in a private temp folder, and delete it when you're done. The saved spec goes where the user wants it, outside that folder.
-
-**Bash, zsh, or Git Bash on Windows.** Make the folder, and note the path it prints. `mktemp -d` makes it readable only by you.
+`inspect` is a long-lived process, but each shell command you run ends. The skill ships a helper, `scripts/inspect-session.mjs`, that keeps one `inspect` open across commands. It needs only Node.js. Below, `<skill>` is the path to this skill's folder. Run the helper from the folder where the spec belongs.
 
 ```bash
-d=$(mktemp -d); echo "$d"
+node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
+node <skill>/scripts/inspect-session.mjs send <handle> '{"id":1,"op":"query","elementText":"Sign in"}'
+node <skill>/scripts/inspect-session.mjs close <handle>
 ```
 
-Each command runs in a new shell, so start each one with `d=<that path>`. Start `inspect`, and wait up to 60 seconds for it to be ready:
+- `start` takes the same arguments as `inspect`, such as a URL or `--app`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `send` and `close`.
+- `send` sends one request and prints its one reply line. It waits up to 30 seconds.
+- `close` sends `close`, stops `inspect` and the browser, and deletes the session's temp folder.
+- Add `--timeout-s <seconds>` to any command to change its wait.
+- A command that fails exits nonzero and prints `inspect`'s log, which says why. That covers `inspect` exiting, a missed deadline, and an `-o` file that already exists.
 
-```bash
-: > "$d/requests.jsonl"; : > "$d/replies.jsonl"
-(tail -f "$d/requests.jsonl" | npx doc-detective inspect <url> --stdio -o test.spec.json > "$d/replies.jsonl" 2> "$d/inspect.log" & echo $! > "$d/pid")
-for i in $(seq 60); do grep -q '"event":"ready"' "$d/replies.jsonl" && break; kill -0 "$(cat "$d/pid")" 2>/dev/null || break; sleep 1; done
-grep -q '"event":"ready"' "$d/replies.jsonl" || { cat "$d/inspect.log"; kill "$(cat "$d/pid")" 2>/dev/null; echo >> "$d/requests.jsonl"; rm -rf "$d"; }
-```
+Requests go to `inspect` over a local socket, so a password in a request never reaches the disk. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason.
 
-The wait stops early if `inspect` exits. If it isn't ready, the last line prints `inspect.log`, which says why, then stops the process and deletes the folder.
-
-Then append one request per command, and wait up to 30 seconds for its reply:
-
-```bash
-echo '{"id":1,"op":"query","elementText":"Sign in"}' >> "$d/requests.jsonl"
-for i in $(seq 30); do grep '"id":1,' "$d/replies.jsonl" && break; kill -0 "$(cat "$d/pid")" 2>/dev/null || { echo "inspect exited"; cat "$d/inspect.log"; break; }; sleep 1; done
-```
-
-No output means no reply yet. Wait again, or read `inspect.log`. If `inspect` exits, the wait stops and prints the log.
-
-To finish, send `close` and wait for its reply. Then append one empty line, and delete the folder:
-
-```bash
-echo >> "$d/requests.jsonl"; rm -rf "$d"
-```
-
-`tail -f` doesn't notice that `inspect` exited. It exits only when it next writes to the closed pipe, and the empty line makes it write. Delete the folder on failure too.
-
-**PowerShell.** It has no `tail -f` pipe that outlives the command. Write all the requests to a file in a temp folder, end them with `close`, and send them in one run. Read the replies, then fix the requests and run again. Delete the saved spec first, since `-o` won't overwrite it.
+**PowerShell.** Windows PowerShell 5.1 strips the double quotes from a JSON argument. Pipe the request in, and pass `-` in its place. Set UTF-8 first so text outside ASCII reaches `inspect` intact.
 
 ```powershell
-$d = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null
-Set-Content "$d\requests.jsonl" -Encoding utf8 -Value @'
-{"id":1,"op":"query","elementText":"Sign in"}
-{"id":2,"op":"close"}
-'@
-try {
-  Get-Content "$d\requests.jsonl" | npx doc-detective inspect <url> --stdio -o test.spec.json | Set-Content "$d\replies.jsonl" -Encoding utf8
-  Get-Content "$d\replies.jsonl"
-} finally { Remove-Item -Recurse -Force $d }
+$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$h = node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
+'{"id":1,"op":"query","elementText":"Sign in"}' | node <skill>/scripts/inspect-session.mjs send $h -
+node <skill>/scripts/inspect-session.mjs close $h
 ```
 
-`finally` deletes the folder even when the run fails. Write the replies with `Set-Content -Encoding utf8`, not `>`, which writes UTF-16 in Windows PowerShell.
+To run a local build of Doc Detective instead of `npx doc-detective`, set `DOC_DETECTIVE_BIN` to its command or its `.js` entry point.
 
 ## Confirm the test
 
