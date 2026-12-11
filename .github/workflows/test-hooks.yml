@@ -17,6 +17,8 @@ on:
       - "tests/hooks/**"
       - "src/skills/doc-detective-test/scripts/**"
       - "package-lock.json"
+  # release.yml runs this before every release, whatever changed.
+  workflow_call:
 
 jobs:
   test:

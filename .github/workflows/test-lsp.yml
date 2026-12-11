@@ -21,6 +21,8 @@ on:
       - "plugins/doc-detective/.claude-plugin/plugin.json"
       - "plugins/doc-detective/lsp/**"
       - "tests/hooks/lsp-plugin.test.js"
+  # release.yml runs this before every release, whatever changed.
+  workflow_call:
 
 jobs:
   test:
