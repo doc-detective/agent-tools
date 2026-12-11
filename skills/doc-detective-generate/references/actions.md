@@ -60,7 +60,7 @@ With options:
 
 ## Browser windows and tabs
 
-Most browser steps accept a `surface` that targets a specific window or tab instead of the active one. These steps take it: `goTo`, `click`, `find`, `dragAndDrop`, `runBrowserScript`, `record`, `screenshot`, `type`, and `closeSurface`. The targeted tab is focused before the step runs and stays focused afterward. Omit `surface` to keep the default behavior, where the step acts on the active tab. A tab given without a window is searched for across every tab in the browser in creation order. That includes tabs the page opened itself through `target="_blank"` or `window.open`.
+Most browser steps accept a `surface` that targets a specific window or tab instead of the active one. These steps take it: `goTo`, `click`, `find`, `dragAndDrop`, `runBrowserScript`, `record`, `screenshot`, `type`, `upload`, and `closeSurface`. The targeted tab is focused before the step runs and stays focused afterward. Omit `surface` to keep the default behavior, where the step acts on the active tab. A tab given without a window is searched for across every tab in the browser in creation order. That includes tabs the page opened itself through `target="_blank"` or `window.open`.
 
 A browser `surface` is an object with a required `browser` plus an optional `window` and/or `tab` selector:
 
@@ -222,6 +222,7 @@ Click or tap an element.
 - `duration`: hold time in ms for a long-press or press-and-hold (integer ≥ 1; omit for a normal click)
 - `button`: `"left"` (default) | `"right"` | `"middle"`
 - `surface`: target a specific app surface, browser window, or tab instead of the active one
+- `frame`: the iframe that holds the element (see [Elements inside an iframe](#elements-inside-an-iframe))
 
 A long-press uses the primary button, so combining `duration` with a non-`left` `button` fails the step. Touch surfaces (Android and iOS) have no right or middle button, and macOS app surfaces support `right` but not `middle`.
 
@@ -312,6 +313,7 @@ Check if an element exists. Can optionally interact with it.
 - `click`: Click after finding. Set `true`, or an object with `duration` (long-press hold in ms) and/or `button` (`"left"` | `"right"` | `"middle"`)
 - `moveTo`: Move cursor to element before interacting (boolean)
 - `type`: Type text after finding (object with `keys`)
+- `frame`: The iframe that holds the element (see [Elements inside an iframe](#elements-inside-an-iframe))
 
 **Text matching:** When you find an element by text — the `{ "find": "Welcome" }` shorthand or the `elementText` field — the match is against the element's *whole* visible text with whitespace normalized: leading and trailing whitespace is trimmed, and internal runs of spaces, tabs, and newlines collapse to a single space.
 
@@ -321,6 +323,37 @@ Check if an element exists. Can optionally interact with it.
 - **No `matchText`.** `elementText` replaces `matchText`, which fails validation.
 
 On mobile app surfaces, `find` scrolls the surface down to bring an off-screen element into view. It scrolls downward only, up to five times within the step's `timeout`. `click` and element-targeted `type` inherit this because they find the element first. Desktop app surfaces don't scroll, since their accessibility trees expose off-screen elements directly.
+
+### Elements inside an iframe
+
+Payment forms, embedded editors, and consoles often put their controls in an iframe. A step searches only the top page unless you set `frame`, so a step that targets an element inside an iframe fails without it. `frame` is a CSS or XPath selector for the `<iframe>` element:
+
+```json
+{ "find": { "elementText": "Pay", "frame": "#checkout" } }
+```
+
+For an iframe inside another iframe, list the selectors from the outer iframe to the inner one:
+
+```json
+{ "click": { "selector": "button.ok", "frame": ["#outer", "iframe[name=inner]"] } }
+```
+
+- The object forms of `find`, `click`, `type`, and `upload` accept `frame`. The string shorthand, such as `{ "click": "Pay" }`, always searches the top page.
+- `frame` applies to one step. The next step starts at the top page, so repeat `frame` on every step that targets the iframe.
+- The iframe can come from another site.
+- The step's `timeout` covers finding the iframe and the element together.
+- When a selector matches several iframes, the step uses the first one.
+- A step with `frame` also needs a field that finds the element, such as `selector` or `elementText`. `elementImage` doesn't work with `frame`.
+- `frame` works only on browser surfaces, desktop and mobile. `upload` still skips in a mobile browser.
+- Screenshot crops, annotations, `dragAndDrop`, and `waitUntil.find` don't accept `frame`.
+
+**Failures:**
+- ``Couldn't find frame `#checkout`.``: check the selector. For a nested iframe, list the outer one too. A missing frame reports `found: false`, like a missing element.
+- ``Couldn't find frame `iframe[name=inner]` inside `#outer`.``: the outer iframe matched, the inner one didn't.
+- ``Couldn't use `#checkout` as a frame: it isn't an iframe.``: target the `<iframe>` itself, not the element around it.
+- ``Couldn't use `frame` with `elementImage`. Remove one of them.``
+- ``Couldn't use `frame`: set `selector`, `elementText`, or another finding field.``: `type` with `frame` needs a field that finds the element.
+- ``Couldn't use `frame`: it works only in a browser.``: the step targets an app or process surface.
 
 ### dragAndDrop
 
@@ -503,6 +536,49 @@ Set `surface` to a browser window or tab to type into a field there (see [Browse
   }
 }
 ```
+
+**Type into a field inside an iframe**:
+
+Set `frame` and a field that finds the element (see [Elements inside an iframe](#elements-inside-an-iframe)):
+
+```json
+{ "type": { "keys": "4242", "selector": "#card", "frame": "#checkout" } }
+```
+
+### upload
+
+Set the files of a file input (`<input type="file">`) without opening the operating system's file dialog. Use it for a step such as "Choose your avatar image" or "Attach the receipts". `click` and `type` can't fill a file input. `type` on one fails with ``Couldn't type into a file input. Use `upload` to set its file.``
+
+```json
+{ "upload": { "selector": "#avatar", "path": "avatar.png" } }
+```
+
+```json
+{ "upload": { "elementText": "Choose files", "path": ["receipt-1.pdf", "receipt-2.pdf"] } }
+```
+
+**Options:**
+- `path`: Required. A file path, or an array of paths for an input with the `multiple` attribute. Relative paths resolve against the spec file's folder, like other `path` fields, unless the config sets `relativePathBase` to `cwd`. For an inline test, that's the doc file's folder. Each file must exist when the spec runs, so commit the fixture files with the spec.
+- `selector`, `elementText`, `elementId`, `elementTestId`, `elementClass`, `elementAttribute`, `elementAria`: At least one is required. They find the file input or its `<label>`, and the element must match every field you set. There's no string shorthand and no `elementImage`.
+- `timeout`: Milliseconds to wait for the element (default `5000`; `0` checks once).
+- `surface`: A browser window or tab (see [Browser windows and tabs](#browser-windows-and-tabs)). `upload` fails on an app or process surface.
+- `frame`: The iframe that holds the input (see [Elements inside an iframe](#elements-inside-an-iframe)).
+
+The files replace any that the input already holds. Outputs are `found` and `files`, the absolute paths in order.
+
+**Find the input:**
+- Most pages hide the input and style its label as a button. Target the label with `elementText`, or the hidden input with `selector`, `elementId`, or `elementTestId`. Both work.
+- A button that opens the dialog from a script isn't a label. Target the input itself, which is often hidden near the button.
+- A drop zone works only when a file input sits behind it. With no file input, `upload` can't fill it, and `dragAndDrop` can't drag files from the desktop either.
+
+In a mobile browser (an `android` or `ios` context), the step is SKIPPED, because the file isn't on the device.
+
+**Failures:**
+- ``Couldn't upload `<path>`: the file doesn't exist.``: fix `path`, relative to the spec file.
+- ``Couldn't upload: the element isn't a file input. Set `selector` to the `<input type="file">`.``: the step found a button, not the input or its label.
+- ``Couldn't upload 2 files: the file input accepts one. Set `path` to one file.``: the input has no `multiple` attribute.
+- ``Couldn't upload `<path>`: it's a folder.``: `path` must name a file, not a folder.
+- ``Couldn't upload `<path>`: the file can't be read.``: check the file's permissions and the folders above it.
 
 ---
 
@@ -774,7 +850,7 @@ The shell needs no `waitUntil`. When the documented commands could also run as o
 
 ### runCode
 
-Assemble and run code snippets.
+Write a snippet to a temporary file and run it with the language's toolchain. The code never passes through shell quoting. So for a snippet with quotes, parentheses, or several lines, use `runCode` instead of a `runShell` one-liner such as `node -e "..."`.
 
 ```json
 {
@@ -784,6 +860,17 @@ Assemble and run code snippets.
   }
 }
 ```
+
+**Languages:** `bash`, `python` (`py`), `javascript` (`js`), `typescript` (`ts`), `go`, `java`, `csharp` (`cs`), `ruby` (`rb`), `php`, `rust` (`rs`), `powershell` (`pwsh`), `kotlin` (`kt`), `c`, and `cpp` (`c++`). Any other `language` must be a key in the config's `codeLanguages`; an unknown name fails the step when it runs.
+
+- Each snippet is a whole program. For a compiled language (Go, Java, C#, Rust, Kotlin, C, C++), include the entry point, such as `func main()` in Go. Doc Detective compiles first. A compile error fails the step whatever `exitCodes` says, and the program doesn't run. `$$outputs.compiled` is `true` when compiling succeeded and `false` when it failed.
+- `typescript` runs on the Node.js that runs Doc Detective, which strips types without checking them. TypeScript-only runtime syntax, such as `enum`, isn't supported.
+- `timeout` applies to compiling and to running separately.
+- When a toolchain is missing from `PATH`, Doc Detective downloads a pinned copy into its cache on first use, unless the config sets `codeToolchains: "installed"`. The download needs network access, can exceed 200 MB, and doesn't count toward the step's `timeout`. To fetch toolchains before a run, such as in CI, run `doc-detective install languages [names...]`. Rust on macOS links with the system `cc`, so it also needs the Xcode command line tools (`xcode-select --install`).
+- A downloaded toolchain has only the standard library. For a snippet that imports third-party packages, the language and its packages must already be installed on `PATH`.
+- The code runs with `workingDirectory` as its current directory, but `javascript` and `typescript` resolve packages from the temporary folder, not the project. To test code that imports project packages, run a project file with `runShell`.
+
+To add a language or change how a built-in one runs, set `codeLanguages` in the config. Its shape is in the Config interface in the doc-detective-init skill's `references/config-guidance.md`, and the full reference is at https://docs.doc-detective.com/docs/actions/runcode#add-or-change-a-language.
 
 For long-running processes, `runCode` accepts the same `background` and `timeout` options as `runShell`:
 
@@ -812,7 +899,7 @@ For long-running processes, `runCode` accepts the same `background` and `timeout
 
 ### runBrowserScript
 
-Execute JavaScript in the browser page context. The script runs against the live page under test, so it has access to `document`, `window`, and the DOM. Use it to read computed DOM state, seed app state (such as `localStorage`), or assert on values only reachable from JS. This is distinct from `runCode`, which runs Node, Python, or Bash on the host machine.
+Execute JavaScript in the browser page context. The script runs against the live page under test, so it has access to `document`, `window`, and the DOM. Use it to read computed DOM state, seed app state (such as `localStorage`), or assert on values only reachable from JS. This is distinct from `runCode`, which runs code in languages such as Python, TypeScript, or Go on the host machine.
 
 Like `goTo`, `find`, and `click`, it needs a live page, so it runs only in a browser context.
 
@@ -1127,6 +1214,90 @@ Load cookies:
 ```json
 { "loadCookie": "session-cookies.json" }
 ```
+
+---
+
+## Reuse Steps
+
+### includeSteps
+
+Put the steps of a test from another spec file in this step's place, as if they were written there. Use it when several tests repeat the same steps, such as signing in or closing a banner. The shared steps then live in one file, and a fix there reaches every test that includes them.
+
+`includeSteps` isn't documentation includes. Doc Detective resolves those on its own when a page includes a snippet. `includeSteps` reuses steps from a spec file.
+
+The string form is the path of a spec file that holds one test:
+
+```json
+{ "includeSteps": "shared/dismiss-banner.spec.json" }
+```
+
+The object form names the test and passes values:
+
+```json
+{
+  "includeSteps": {
+    "path": "shared/auth.spec.json",
+    "testId": "sign-in",
+    "with": { "user": "admin", "password": "$ADMIN_PASSWORD" }
+  }
+}
+```
+
+The shared file writes `$$with.<key>` where each value goes:
+
+```json
+{
+  "tests": [
+    {
+      "testId": "sign-in",
+      "steps": [
+        { "goTo": "https://app.example.com/login" },
+        { "type": { "keys": "$$with.user", "selector": "#user" } },
+        { "type": { "keys": "$$with.password", "selector": "#password" } },
+        { "click": "Sign in" }
+      ]
+    },
+    {
+      "testId": "sign-out",
+      "steps": [{ "click": "Sign out" }]
+    }
+  ]
+}
+```
+
+**Options:**
+- `path`: Required. A spec file ending in `.json`, `.yaml`, or `.yml`, never a URL. A relative path resolves against the file that names it, not the folder Doc Detective runs from, unless the config sets `relativePathBase` to `cwd`. In an inline statement, it resolves against the documentation page.
+- `testId`: The test whose steps to include. Required when the file has more than one test.
+- `with`: Values for `$$with.<key>` in the included steps. Keys use only letters, digits, and underscores. Each value is a string, number, or boolean. A value can hold an environment variable such as `$ADMIN_PASSWORD`, which resolves when the step runs, so the secret stays out of the spec.
+
+The step can also set `if`, which is checked before each included step along with that step's own `if`, and `unsafe: true`, which marks every included step unsafe. It can set `description` too. It can't set `stepId`, `variables`, `assertions`, `onPass`, `onFail`, `onWarning`, or `onSkip`, because it has no result of its own. Set those on the included steps instead.
+
+**Behavior:**
+- Only the included test's `steps` come along. Its `runOn`, `if`, `before`, `after`, and routing don't. The including test's fields apply.
+- Paths in the included steps, such as a `screenshot` file, resolve against the included file.
+- A `$$with` reference that is the whole value keeps the value's type, so `"wait": "$$with.ms"` with `"ms": 500` waits 500 ms. A reference inside longer text is inserted as text.
+- Included steps can use `includeSteps` too. A chain that returns to a test already in it is invalid.
+- Values reach only the steps this include adds. To pass one into a nested include, forward it: `"with": { "user": "$$with.user" }`.
+- Every `$$with` reference needs a value, and every `with` key must be used. Otherwise the spec is invalid and doesn't run.
+- If an included `stepId` is already in the test, every step in the copy with that ID gets the same suffix, such as `submit-2`. In that copy, `$$steps.submit` references and `goToStep` in `onPass`, `onFail`, `onWarning`, and `onSkip` follow the new ID. A `goToStep` key anywhere else, such as in a request body, is left unchanged.
+- If the included test repeats a `stepId`, the copy behaves the way the included test does when run by itself. `$$steps.<stepId>` reads the most recently run step with that ID, and `goToStep` goes to the first step with that ID.
+- If a nested include renames a step, the copy that contains that nested include follows the new ID. Its `goToStep` targets follow in every step, so a step before the nested include can still jump forward to the renamed step. Its `$$steps` references follow only in the steps after the nested include. A reference keeps the old ID in these cases:
+  - The copy already has a step with the old ID, including an ID from the copy's own renames. For example, the copy's `a` becomes `a-2`, and a nested include then adds its own `a-2`, which becomes `a-2-2`. References to `a-2` in the copy resolve to the copy's own `a-2` step.
+  - An earlier nested include produced the old ID. For example, one nested include's `a` becomes `a-2`, and a later one's `a-2` becomes `a-2-2`. References to `a-2` resolve to the earlier include's step.
+
+  Unique `stepId` values in shared files avoid these renames. Steps in the top-level test never follow a rename.
+- Included steps report as ordinary steps. A step included from another file has a `location.file` naming that file. A step included from the same file has no `location.file`, the same as the file's own steps. The `includeSteps` step itself doesn't appear in results.
+- A test whose steps use `$$with` runs only where another test includes it. If its file is in the run's input and nothing in the run includes it, the spec is invalid. A test counts as including it only when every `includeSteps` step in every test of the including spec file succeeds. Fixing the failing include also clears this error. In an input file, a field with a fixed format, such as `wait`'s number, can't hold a `$$with` reference. Keep shared files that use `$$with` out of the run's input.
+
+In a documentation page, put the step in an inline statement:
+
+```markdown
+<!-- step {"includeSteps": {"path": "shared/greeting.spec.json", "with": {"name": "docs"}}} -->
+```
+
+This statement omits `testId` because `greeting.spec.json` holds one test. For a file with more than one test, set `testId`.
+
+Include errors, such as a missing file, a missing `testId`, or a test that includes itself, make the spec invalid, and `validate` reports them. Each message names the included file by its absolute path.
 
 ---
 

@@ -64,12 +64,14 @@ To build tests by hand, read the source file, or use the pasted doc text, and fi
 | Click/tap/select element | `click` | `{ "click": "Submit" }` |
 | Find/verify/look for element | `find` | `{ "find": "Welcome" }` |
 | Type/enter text | `type` | `{ "type": { "keys": "text", "selector": "#input" } }` |
+| Choose/upload/attach a file | `upload` | `{ "upload": { "elementText": "Choose file", "path": "avatar.png" } }` |
 | API call, HTTP request | `httpRequest` | `{ "httpRequest": { "url": "...", "method": "GET" } }` |
 | Run command, execute | `runShell` | `{ "runShell": { "command": "npm test" } }` |
 | Screenshot/capture | `screenshot` | `{ "screenshot": "page.png" }` |
 | Wait/pause/delay | `wait` | `{ "wait": 2000 }` |
 | Check link/verify URL | `checkLink` | `{ "checkLink": "https://example.com" }` |
 | Load environment vars | `loadVariables` | `{ "loadVariables": ".env" }` |
+| Repeat steps that an existing shared spec already holds, such as signing in. Confirm the file and its `testId` exist: a wrong one makes the whole spec invalid | `includeSteps` | `{ "includeSteps": { "path": "shared/auth.spec.json", "testId": "sign-in" } }` |
 
 Match elements by their visible text, as a reader does: write `{ "click": "Submit" }`, not `{ "click": { "selector": "button.submit" } }`. Text matching keeps working when the markup changes. Use a selector only when the docs give one, several elements share the same text, or the element has no visible text.
 
