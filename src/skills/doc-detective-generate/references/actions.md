@@ -1249,6 +1249,8 @@ In a documentation page, put the step in an inline statement:
 <!-- step {"includeSteps": {"path": "shared/greeting.spec.json", "with": {"name": "docs"}}} -->
 ```
 
+This statement omits `testId` because `greeting.spec.json` holds one test. For a file with more than one test, set `testId`.
+
 Include errors, such as a missing file, a missing `testId`, or a test that includes itself, make the spec invalid, and `validate` reports them. Each message names the included file by its absolute path.
 
 ---
