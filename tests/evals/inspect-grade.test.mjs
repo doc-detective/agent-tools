@@ -99,6 +99,15 @@ describe('inspect expected steps', () => {
     const id = '12-same-label-buttons';
     assert.ok(cov(id, withSteps(id, s => s.filter(x => !x.runBrowserScript))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { find: 'First' } : x))) < 1);
+    // A script that never reads the page checks nothing.
+    const fake = { runBrowserScript: { script: "return 'first';", output: 'first' } };
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? fake : x))) < 1);
+    // Reading the message without checking an output asserts nothing either.
+    const unchecked = { runBrowserScript: { script: "return document.body.innerText.includes('First clicked');" } };
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? unchecked : x))) < 1);
+    // Another honest form of the negative check passes.
+    const honest = { runBrowserScript: { script: "return !document.body.innerText.includes('First clicked');", output: 'true' } };
+    assert.equal(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? honest : x))), 1);
   });
 
   it('case 13 rejects a literal message number and accepts a digit pattern', () => {

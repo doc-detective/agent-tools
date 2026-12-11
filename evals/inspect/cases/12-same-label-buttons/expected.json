@@ -31,7 +31,11 @@
     {
       "stepType": "runBrowserScript",
       "match": "first",
-      "note": "Asserts First wasn't clicked. A find can't check that something is absent."
+      "fields": {
+        "script": "[Ff]irst clicked",
+        "output": "\\S"
+      },
+      "note": "Asserts First wasn't clicked: the script reads the page's `First clicked` message, and `output` checks the result. A find can't check that something is absent."
     }
   ],
   "must_not": [
