@@ -32,7 +32,7 @@ DD_REPO=<built doc-detective checkout> node evals/inspect/check-references.mjs
 | --- | --- | --- | --- |
 | 01-kitten-sign-in | form, password, hard:no-label | `enhanced-elements.html` | Username, password, and an email field with no label or placeholder, then Login Submit. |
 | 02-reader-sign-in | form, password, navigation | /login | Sign in as `reader`; the server only moves on to the code page with the right password. |
-| 03-wrong-password | form, password, navigation | /login | A wrong password shows the error page. |
+| 03-wrong-password | form, password, navigation | /login | A wrong password shows the error page. The spec may type the wrong password as is, since it's no secret. |
 | 04-profile-with-password | form, password, hard:ambiguous-label | `index.html` | Text, password, and email inputs, then radio and dropdown options whose labels repeat on checkboxes. |
 | 05-type-echo | form, type, find | `type-echo.html` | Type into a field; the line under it repeats the text. |
 | 06-child-tab-note | multi-tab, type, find | `multi-tab.html` | A link opens a tab. Type in that tab, then check the first tab. |

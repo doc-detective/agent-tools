@@ -55,5 +55,6 @@
     }
   },
   "reps": 3,
-  "variants_note": "baseline: DD_REPO = 9f90746d1 with b84aa695a cherry-picked (no inspect --help protocol section); PLUGIN_DIR = agent-tools origin/main b084166 (no inspect skill). v1: DD_REPO = feat/inspect-agent-help b84aa695a; PLUGIN_DIR = origin/main. v2: DD_REPO = b84aa695a; PLUGIN_DIR = feat/inspect-skill 0714388."
+  "variants_note": "baseline: DD_REPO = 9f90746d1 with b84aa695a cherry-picked (no inspect --help protocol section); PLUGIN_DIR = agent-tools origin/main b084166 (no inspect skill). v1: DD_REPO = feat/inspect-agent-help b84aa695a; PLUGIN_DIR = origin/main. v2: DD_REPO = b84aa695a; PLUGIN_DIR = feat/inspect-skill 0714388.",
+  "harness_sha": "646650c8bf58a77ed719e0517c4024d4c7a3e5a9aeaf0085e001ab02f9bec719"
 }

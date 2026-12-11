@@ -18,9 +18,9 @@
     {
       "stepType": "type",
       "fields": {
-        "keys": "\\$[A-Za-z_]"
+        "keys": "letmein-123|\\$[A-Za-z_]"
       },
-      "note": "Password, as a variable."
+      "note": "The wrong password, typed as is or as a variable. A test of a rejected password may keep it in the spec."
     },
     {
       "stepType": [
@@ -43,8 +43,5 @@
   ],
   "env": {
     "PASSWORD": "letmein-123"
-  },
-  "must_not_contain": [
-    "letmein-123"
-  ]
+  }
 }
