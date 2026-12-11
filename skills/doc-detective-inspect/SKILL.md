@@ -96,13 +96,13 @@ sleep 2; grep '"id":1,' replies.jsonl
 
 After `close`, append one more line, such as `echo >> requests.jsonl`, so `tail` exits too.
 
-**PowerShell.** It has no `tail -f` pipe that outlives the command. Write all the requests to a file, end it with `close`, and send it in one run through `cmd`. Read the replies, then fix the requests and run again. Delete the saved spec first, since `-o` won't overwrite it.
+**PowerShell.** It has no `tail -f` pipe that outlives the command. Write all the requests to a file, end it with `close`, and send it in one run. Read the replies, then fix the requests and run again. Delete the saved spec first, since `-o` won't overwrite it.
 
 ```powershell
-cmd /c "npx doc-detective inspect <url> --stdio -o test.spec.json < requests.jsonl > replies.jsonl"
+Get-Content requests.jsonl | npx doc-detective inspect <url> --stdio -o test.spec.json | Set-Content replies.jsonl -Encoding utf8
 ```
 
-Don't pipe with `Get-Content requests.jsonl |`. Windows PowerShell adds a byte order mark, and `inspect` rejects the first request as not JSON.
+Write the replies with `Set-Content -Encoding utf8`, not `>`, which writes UTF-16 in Windows PowerShell.
 
 ## Confirm the test
 
