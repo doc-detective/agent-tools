@@ -77,9 +77,13 @@ function serve(dir, timeoutS, inspectArgs) {
   const pending = []; // FIFO of reply handlers; inspect replies in order
   const token = crypto.randomBytes(32).toString("hex");
 
-  const { cmd, args } = inspectCommand(inspectArgs);
+  let { cmd, args } = inspectCommand(inspectArgs);
   const win = process.platform === "win32";
-  const shell = win && !/\.exe$/i.test(cmd); // npx is npx.cmd on Windows, which needs cmd.exe
+  // npx is npx.cmd on Windows, and a .cmd needs cmd.exe, which expands `%` in a URL. Run npm's
+  // npx-cli.js with node instead, so no shell sees the arguments.
+  const npxCli = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  if (win && /^npx(\.cmd)?$/i.test(cmd) && fs.existsSync(npxCli)) [cmd, args] = [process.execPath, [npxCli, ...args]];
+  const shell = win && !/\.exe$/i.test(cmd);
   const quote = (a) => `"${a.replace(/"/g, '""')}"`;
   const child = spawn(shell ? [cmd, ...args].map(quote).join(" ") : cmd, shell ? [] : args, {
     stdio: ["pipe", "pipe", "pipe"],
@@ -108,7 +112,7 @@ function serve(dir, timeoutS, inspectArgs) {
 
   child.on("error", (e) => { log += `\n${e.message}`; });
   child.on("exit", () => {
-    if (!ready) {
+    if (!ready && !ended) {
       clearTimeout(startTimer);
       status({ ok: false, message: "Couldn't start inspect: it exited before it was ready.", log });
     }
@@ -157,7 +161,7 @@ function serve(dir, timeoutS, inspectArgs) {
         answer(result);
         if (msg.close) {
           child.stdin.end();
-          setTimeout(() => end(0), 5000).unref?.();
+          setTimeout(() => end(0), 5000).unref();
         }
       });
       child.stdin.write(String(msg.request).replace(/[\r\n]+/g, " ") + "\n");
