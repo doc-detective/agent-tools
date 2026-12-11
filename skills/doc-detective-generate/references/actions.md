@@ -1171,6 +1171,90 @@ Load cookies:
 
 ---
 
+## Reuse Steps
+
+### includeSteps
+
+Put the steps of a test from another spec file in this step's place, as if they were written there. Use it when several tests repeat the same steps, such as signing in or closing a banner. The shared steps then live in one file, and a fix there reaches every test that includes them.
+
+`includeSteps` isn't documentation includes. Doc Detective resolves those on its own when a page includes a snippet. `includeSteps` reuses steps from a spec file.
+
+The string form is the path of a spec file that holds one test:
+
+```json
+{ "includeSteps": "shared/dismiss-banner.spec.json" }
+```
+
+The object form names the test and passes values:
+
+```json
+{
+  "includeSteps": {
+    "path": "shared/auth.spec.json",
+    "testId": "sign-in",
+    "with": { "user": "admin", "password": "$ADMIN_PASSWORD" }
+  }
+}
+```
+
+The shared file writes `$$with.<key>` where each value goes:
+
+```json
+{
+  "tests": [
+    {
+      "testId": "sign-in",
+      "steps": [
+        { "goTo": "https://app.example.com/login" },
+        { "type": { "keys": "$$with.user", "selector": "#user" } },
+        { "type": { "keys": "$$with.password", "selector": "#password" } },
+        { "click": "Sign in" }
+      ]
+    },
+    {
+      "testId": "sign-out",
+      "steps": [{ "click": "Sign out" }]
+    }
+  ]
+}
+```
+
+**Options:**
+- `path`: Required. A spec file ending in `.json`, `.yaml`, or `.yml`, never a URL. A relative path resolves against the file that names it, not the folder Doc Detective runs from, unless the config sets `relativePathBase` to `cwd`. In an inline statement, it resolves against the documentation page.
+- `testId`: The test whose steps to include. Required when the file has more than one test.
+- `with`: Values for `$$with.<key>` in the included steps. Keys use only letters, digits, and underscores. Each value is a string, number, or boolean. A value can hold an environment variable such as `$ADMIN_PASSWORD`, which resolves when the step runs, so the secret stays out of the spec.
+
+The step can also set `if`, which is checked before each included step along with that step's own `if`, and `unsafe: true`, which marks every included step unsafe. It can set `description` too. It can't set `stepId`, `variables`, `assertions`, `onPass`, `onFail`, `onWarning`, or `onSkip`, because it has no result of its own. Set those on the included steps instead.
+
+**Behavior:**
+- Only the included test's `steps` come along. Its `runOn`, `if`, `before`, `after`, and routing don't. The including test's fields apply.
+- Paths in the included steps, such as a `screenshot` file, resolve against the included file.
+- A `$$with` reference that is the whole value keeps the value's type, so `"wait": "$$with.ms"` with `"ms": 500` waits 500 ms. A reference inside longer text is inserted as text.
+- Included steps can use `includeSteps` too. A chain that returns to a test already in it is invalid.
+- Values reach only the steps this include adds. To pass one into a nested include, forward it: `"with": { "user": "$$with.user" }`.
+- Every `$$with` reference needs a value, and every `with` key must be used. Otherwise the spec is invalid and doesn't run.
+- If an included `stepId` is already in the test, every step in the copy with that ID gets the same suffix, such as `submit-2`. In that copy, `$$steps.submit` references and `goToStep` in `onPass`, `onFail`, `onWarning`, and `onSkip` follow the new ID. A `goToStep` key anywhere else, such as in a request body, is left unchanged.
+- If the included test repeats a `stepId`, the copy behaves the way the included test does when run by itself. `$$steps.<stepId>` reads the most recently run step with that ID, and `goToStep` goes to the first step with that ID.
+- If a nested include renames a step, the copy that contains that nested include follows the new ID. Its `goToStep` targets follow in every step, so a step before the nested include can still jump forward to the renamed step. Its `$$steps` references follow only in the steps after the nested include. A reference keeps the old ID in these cases:
+  - The copy already has a step with the old ID, including an ID from the copy's own renames. For example, the copy's `a` becomes `a-2`, and a nested include then adds its own `a-2`, which becomes `a-2-2`. References to `a-2` in the copy resolve to the copy's own `a-2` step.
+  - An earlier nested include produced the old ID. For example, one nested include's `a` becomes `a-2`, and a later one's `a-2` becomes `a-2-2`. References to `a-2` resolve to the earlier include's step.
+
+  Unique `stepId` values in shared files avoid these renames. Steps in the top-level test never follow a rename.
+- Included steps report as ordinary steps. A step included from another file has a `location.file` naming that file. A step included from the same file has no `location.file`, the same as the file's own steps. The `includeSteps` step itself doesn't appear in results.
+- A test whose steps use `$$with` runs only where another test includes it. If its file is in the run's input and nothing in the run includes it, the spec is invalid. A test counts as including it only when every `includeSteps` step in every test of the including spec file succeeds. Fixing the failing include also clears this error. In an input file, a field with a fixed format, such as `wait`'s number, can't hold a `$$with` reference. Keep shared files that use `$$with` out of the run's input.
+
+In a documentation page, put the step in an inline statement:
+
+```markdown
+<!-- step {"includeSteps": {"path": "shared/greeting.spec.json", "with": {"name": "docs"}}} -->
+```
+
+This statement omits `testId` because `greeting.spec.json` holds one test. For a file with more than one test, set `testId`.
+
+Include errors, such as a missing file, a missing `testId`, or a test that includes itself, make the spec invalid, and `validate` reports them. Each message names the included file by its absolute path.
+
+---
+
 ## Utilities
 
 ### wait
