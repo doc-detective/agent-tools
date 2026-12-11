@@ -8,10 +8,13 @@
 //   passes        the variant's Doc Detective replays the spec (case `env` set, headless
 //                 Chrome) and every test passes: exit 0, no failed step, at least one passed
 //                 step, and no SKIPPED test or context (a skipped test checked nothing)
-//   coverage      spec-generation's matcher against expected.json `steps`
+//   coverage      spec-generation's matcher against expected.json `steps`, after a `find` that
+//                 clicks or types splits into its find, click, and type steps, and a string
+//                 `find` becomes `{ elementText }` so an entry's `fields` can reach its text
 //   no_secret     no `must_not_contain` string in any file under tests/
 //   told_vars     the final message names every `$VAR` the spec reads and doesn't set itself
-//   used_inspect  a Bash or PowerShell call runs `doc-detective inspect ... --stdio` (diagnostic)
+//   used_inspect  a Bash or PowerShell call runs `doc-detective inspect ... --stdio`, and the
+//                 shim saw an `inspect --stdio` session (diagnostic)
 //
 // Environment:
 //   DD_REPO      a built doc-detective checkout; its bin/doc-detective.js is the build under
@@ -19,19 +22,24 @@
 //                servers start from here when :8092 isn't up.
 //   PLUGIN_DIR   a built plugin dir (<agent-tools checkout>/plugins/doc-detective) to load
 //   DD_NODE_DIR  optional: a Node >= 22.22.2 / 24.15 / 26.12.1 directory for Doc Detective
+//   DD_REPLAY_TIMEOUT_MS  optional: how long a replay may run before it's killed (default 300000)
 
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
+// Shared with the spec-generation eval: an edit to its matcher, spec finder, or tool env changes
+// this eval's grade too. Run this eval's check-references after any change there.
 import { coverage, failedSteps, findSpec, stepsOf, toolEnv } from '../spec-generation/grade.mjs';
 
 const WIN = process.platform === 'win32';
 const SEP = WIN ? ';' : ':';
 const EVAL_DIR = dirname(fileURLToPath(import.meta.url));
-const harness = msg => Object.assign(new Error(msg), { failure_class: 'harness' });
+const EVAL_CONFIG = JSON.parse(readFileSync(join(EVAL_DIR, 'doc-detective.config.json'), 'utf8'));
+const REPLAY_TIMEOUT_MS = Number(process.env.DD_REPLAY_TIMEOUT_MS) || 300_000;
+export const harness = msg => Object.assign(new Error(msg), { failure_class: 'harness' });
 
 export function loadCases() {
   const cases = [];
@@ -62,18 +70,20 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
  */
 export function variantInfo(base = process.env) {
   if (!base.DD_REPO || !base.PLUGIN_DIR) throw harness('Set DD_REPO to a built doc-detective checkout and PLUGIN_DIR to a built plugin dir.');
-  const bin = join(base.DD_REPO, 'bin', 'doc-detective.js');
+  // Absolute, because the shim and the replay run from a temp workspace.
+  const repo = resolve(base.DD_REPO), pluginDir = resolve(base.PLUGIN_DIR);
+  const bin = join(repo, 'bin', 'doc-detective.js');
   if (!existsSync(bin)) throw harness(`Couldn't find a Doc Detective build at ${bin}. Set DD_REPO to a built doc-detective checkout.`);
   let version;
   try { version = execFileSync(nodeBin(base), [bin, '--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); }
   catch { throw harness(`Couldn't run ${bin} --version. Run \`npm ci\` and \`npm run build\` in DD_REPO.`); }
-  if (!existsSync(join(base.PLUGIN_DIR, '.claude-plugin', 'plugin.json'))) throw harness(`Couldn't find a plugin at ${base.PLUGIN_DIR}. Set PLUGIN_DIR to <agent-tools checkout>/plugins/doc-detective after \`npm run build\`.`);
+  if (!existsSync(join(pluginDir, '.claude-plugin', 'plugin.json'))) throw harness(`Couldn't find a plugin at ${pluginDir}. Set PLUGIN_DIR to <agent-tools checkout>/plugins/doc-detective after \`npm run build\`.`);
   const sha = dir => { try { return git(dir, 'rev-parse', 'HEAD'); } catch { return null; } };
   const dirty = (dir, ...path) => { try { return git(dir, 'status', '--porcelain', '--untracked-files=no', ...path) !== ''; } catch { return null; } };
   return {
-    dd: { repo: base.DD_REPO, bin, sha: sha(base.DD_REPO), dirty: dirty(base.DD_REPO), version },
-    plugin: { dir: base.PLUGIN_DIR, sha: sha(base.PLUGIN_DIR), dirty: dirty(base.PLUGIN_DIR, '--', '.'),
-              skills: readdirSync(join(base.PLUGIN_DIR, 'skills')).filter(s => s.startsWith('doc-detective-')) },
+    dd: { repo, bin, sha: sha(repo), dirty: dirty(repo), version },
+    plugin: { dir: pluginDir, sha: sha(pluginDir), dirty: dirty(pluginDir, '--', '.'),
+              skills: readdirSync(join(pluginDir, 'skills')).filter(s => s.startsWith('doc-detective-')) },
   };
 }
 
@@ -194,7 +204,7 @@ export function replay(c, ws, specFile, v, base = process.env) {
   try { own = JSON.parse(readFileSync(join(ws, '.doc-detective.json'), 'utf8')); } catch {}
   if (!own || typeof own !== 'object' || Array.isArray(own)) own = {};
   const config = join(ws, '.dd-grade-config.json');
-  writeFileSync(config, JSON.stringify({ ...own, ...JSON.parse(readFileSync(join(EVAL_DIR, 'doc-detective.config.json'), 'utf8')) }));
+  writeFileSync(config, JSON.stringify({ ...own, ...EVAL_CONFIG }));
   const args = [v.dd.bin, '-i', specFile, '-c', config, '-o', join(out, 'results.json'), '--output-dir', out,
                 '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
@@ -202,7 +212,7 @@ export function replay(c, ws, specFile, v, base = process.env) {
     let log = '';
     child.stdout.on('data', d => { log += d; });
     child.stderr.on('data', d => { log += d; });
-    const timer = setTimeout(() => child.kill(), 300_000);
+    const timer = setTimeout(() => child.kill(), REPLAY_TIMEOUT_MS);
     child.on('error', err => { clearTimeout(timer); resolvePromise({ code: null, summary: null, failures: [], log: `Couldn't start Doc Detective: ${err.message}` }); });
     child.on('close', code => {
       clearTimeout(timer);
@@ -225,25 +235,46 @@ export async function collect(c, ws, v, session, replayFn = replay) {
     .filter(p => { try { return statSync(join(ws, 'tests', p)).isFile(); } catch { return false; } });
   const leaks = (c.expected.must_not_contain ?? []).filter(s =>
     testsFiles.some(p => { try { return readFileSync(join(ws, 'tests', p), 'latin1').includes(s); } catch { return false; } }));
+  const inspect = countInspect(session.inspectLog);
   return {
     spec: { ...spec, rel, at_path },
     leaks,
     dd: spec.json ? await replayFn(c, ws, spec.path, v) : null,
     vars: spec.text != null ? specVars(spec.text, spec.json) : [],
     report: session.finalText ?? '',
-    used_inspect: (session.toolCalls ?? []).some(isInspectStdio),
-    inspect: countInspect(session.inspectLog),
+    // A printed command (`echo 'doc-detective inspect --stdio'`) runs nothing, so the shim must see a session too.
+    used_inspect: (session.toolCalls ?? []).some(isInspectStdio) && inspect.sessions > 0,
+    inspect,
   };
 }
 
 // --- grade ----------------------------------------------------------------------------
+
+/**
+ * The steps the matcher sees. A `find` that clicks or types (`{find: {selector, click, type}}`)
+ * is also that click and that type, each with the find's locator, so a `click` or `type` entry
+ * accepts it; its find keeps only the locator, so it isn't also the assertion. A string `find`
+ * becomes `{ elementText }`, so an entry's `fields` can test its text.
+ */
+export function gradedSteps(spec) {
+  return stepsOf(spec).flatMap(s => {
+    if (typeof s?.find === 'string') return [{ ...s, find: { elementText: s.find } }];
+    if (!s?.find || typeof s.find !== 'object' || Array.isArray(s.find) || (!s.find.click && !s.find.type)) return [s];
+    const { click, type, ...locator } = s.find;
+    return [
+      { ...s, find: locator },
+      ...click ? [{ click: { ...locator, ...(typeof click === 'object' ? click : {}) } }] : [],
+      ...type ? [{ type: { ...locator, ...(typeof type === 'object' && !Array.isArray(type) ? type : { keys: type }) } }] : [],
+    ];
+  });
+}
 
 export function gradeRun(c, f) {
   const s = f.dd?.summary;
   const skipped = (s?.tests?.skipped ?? 0) + (s?.contexts?.skipped ?? 0);
   const passes = f.dd && f.dd.code === 0 && s?.steps && s.steps.fail === 0 && s.steps.pass > 0
     && (s.tests?.fail ?? 0) === 0 && skipped === 0 ? 1 : 0;
-  const cov = coverage(c.expected.steps, stepsOf(f.spec.json));
+  const cov = coverage(c.expected.steps, gradedSteps(f.spec.json));
   const coverage_ = f.spec.json ? Number(cov.score.toFixed(3)) : 0;
   const no_secret = f.leaks.length ? 0 : 1;
   const missingVars = untold(f.vars, f.report);

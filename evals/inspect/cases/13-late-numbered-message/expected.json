@@ -21,7 +21,10 @@
     {
       "stepType": "find",
       "match": "late regex arrival",
-      "note": "The numbered message."
+      "fields": {
+        "elementText": "^(?!.*arrival\\s*\\d)"
+      },
+      "note": "The numbered message, by a pattern rather than its number."
     },
     {
       "stepType": "find",

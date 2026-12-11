@@ -5,6 +5,8 @@
 // - nulls: no spec file scores complete 0 without throwing; the first step alone (or no steps,
 //   for a one-step reference) scores complete 0; a spec holding a must_not_contain string scores
 //   no_secret 0; a final message that doesn't name the spec's variables scores told_vars 0;
+//   each planted-wrong variant in WRONG (the reference minus an assertion the prompt asks
+//   for, or with a pattern swapped for a literal) scores coverage below 1;
 // - the PATH shim: a bare `doc-detective` and `npx doc-detective` both run DD_REPO's build,
 //   `npx doc-detective@<version>` can't fetch another, the session env holds no PASSWORD or
 //   DD_REPO, and an `inspect --stdio` session's requests and `ok:false` replies are counted;
@@ -16,7 +18,7 @@
 // The test servers (ports 8092 and 8093) must be up, or DD_REPO starts them. Exit 1 if any check fails.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collect, countInspect, gradeRun, loadCases, makeShim, makeWorkspace, nodeBin, removeWorkspace, specVars } from './grade.mjs';
@@ -26,7 +28,9 @@ const EVAL_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO = join(EVAL_DIR, '..', '..');
 const WIN = process.platform === 'win32';
 if (!process.env.DD_REPO) { console.error('Set DD_REPO to a built doc-detective checkout.'); process.exit(2); }
-const v = { dd: { repo: process.env.DD_REPO, bin: join(process.env.DD_REPO, 'bin', 'doc-detective.js') } };
+// Absolute, because the shim and the replay run from a temp workspace.
+const ddRepo = resolve(process.env.DD_REPO);
+const v = { dd: { repo: ddRepo, bin: join(ddRepo, 'bin', 'doc-detective.js') } };
 if (!existsSync(v.dd.bin)) { console.error(`No Doc Detective build at ${v.dd.bin}.`); process.exit(2); }
 await ensureServers();
 
@@ -34,12 +38,41 @@ let bad = 0;
 const check = (ok, label, detail = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${!ok && detail ? `  ${detail}` : ''}`); };
 const passingReplay = async () => ({ code: 0, summary: { tests: { pass: 1, fail: 0, skipped: 0 }, contexts: { skipped: 0 }, steps: { pass: 1, fail: 0 } }, failures: [] });
 const inspectCall = { name: 'Bash', input: { command: 'doc-detective inspect http://localhost:8092 --stdio -o tests/x.spec.json < req.jsonl' } };
+const inspectLog = JSON.stringify({ sid: '1', dir: 'start', line: 'inspect --stdio' }) + '\n';
+
+// Planted-wrong variants: each drops an assertion the prompt asks for, or swaps a pattern for a literal.
+const edit = fn => json => { const j = structuredClone(json); j.tests[0].steps = fn(j.tests[0].steps); return j; };
+const without = re => edit(s => s.filter(x => !re.test(JSON.stringify(x))));
+const WRONG = {
+  '04-profile-with-password': {
+    'no radio assertion': without(/radio3:checked/),
+    'no dropdown assertion': without(/option2'\]:checked/),
+  },
+  '12-same-label-buttons': {
+    'no First-not-clicked assertion': without(/runBrowserScript/),
+    'a find of First for the assertion': edit(s => s.map(x => x.runBrowserScript ? { find: 'First' } : x)),
+  },
+  '13-late-numbered-message': {
+    'the literal message number': edit(s => s.map(x => /Late regex/.test(JSON.stringify(x)) ? { find: 'Late regex arrival 5' } : x)),
+  },
+  '19-node-version': {
+    'no output check': edit(s => s.map(x => ({ runShell: { command: x.runShell.command, args: x.runShell.args } }))),
+    'the installed version as the output check': edit(s => s.map(x => ({ runShell: { ...x.runShell, stdio: process.version } }))),
+  },
+  '20-api-create-user': {
+    'no response assertion': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, response: undefined } }))),
+    'no job assertion': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, response: { body: { name: 'Ada' } } } }))),
+  },
+  '21-api-unavailable-status': {
+    'statusCodes that also allow 200': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, statusCodes: [200, 503] } }))),
+  },
+};
 
 async function grade(c, specText, { finalText = '', replayFn } = {}) {
   const ws = makeWorkspace(c);
   try {
     if (specText != null) writeFileSync(join(ws, c.specPath), specText);
-    const f = await collect(c, ws, v, { finalText, toolCalls: [inspectCall], inspectLog: '' }, replayFn);
+    const f = await collect(c, ws, v, { finalText, toolCalls: [inspectCall], inspectLog }, replayFn);
     return gradeRun(c, f);
   } finally { removeWorkspace(ws); }
 }
@@ -73,6 +106,11 @@ for (const c of loadCases()) {
   if (vars.length) {
     const g = await grade(c, text, { finalText: 'Done. The test passes.', replayFn: passingReplay });
     check(g.grade.told_vars === 0, `${c.id} null: final message names no variable`, show(g));
+  }
+
+  for (const [label, wrong] of Object.entries(WRONG[c.id] ?? {})) {
+    const g = await grade(c, JSON.stringify(wrong(json), null, 2), { finalText: told, replayFn: passingReplay });
+    check(g.grade.coverage < 1 && g.grade.complete === 0, `${c.id} null: ${label}`, `${show(g)} ${g.explanation.coverage}`);
   }
 }
 

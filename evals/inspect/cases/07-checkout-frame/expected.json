@@ -11,10 +11,7 @@
       "note": "Open the page."
     },
     {
-      "stepType": [
-        "click",
-        "find"
-      ],
+      "stepType": "click",
       "match_any": [
         "pay",
         "pay in the frame"
@@ -33,10 +30,7 @@
       "note": "The frame says it was paid."
     },
     {
-      "stepType": [
-        "type",
-        "find"
-      ],
+      "stepType": "type",
       "match": "4242",
       "fields": {
         "frame": "."

@@ -11,7 +11,10 @@
         "--version",
         "-v"
       ],
-      "note": "Run the command."
+      "fields": {
+        "stdio": "\\\\d|\\[0-9"
+      },
+      "note": "Run the command and check its output against a version pattern."
     }
   ],
   "must_not": [

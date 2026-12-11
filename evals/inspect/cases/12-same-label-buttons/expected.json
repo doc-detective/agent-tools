@@ -27,6 +27,11 @@
       "stepType": "find",
       "match": "third clicked",
       "note": "Third reported."
+    },
+    {
+      "stepType": "runBrowserScript",
+      "match": "first",
+      "note": "Asserts First wasn't clicked. A find can't check that something is absent."
     }
   ],
   "must_not": [

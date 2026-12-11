@@ -1,7 +1,186 @@
 import assert from 'node:assert/strict';
-import { countInspect, isInspectStdio, specVars, untold } from '../../evals/inspect/grade.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative } from 'node:path';
+import { tmpdir } from 'node:os';
+import { collect, countInspect, gradeRun, isInspectStdio, loadCases, specVars, untold, variantInfo } from '../../evals/inspect/grade.mjs';
 
 const bash = command => ({ name: 'Bash', input: { command } });
+const CASES = Object.fromEntries(loadCases().map(c => [c.id, c]));
+const reference = id => JSON.parse(readFileSync(join(CASES[id].cdir, 'reference.spec.json'), 'utf8'));
+const green = { code: 0, summary: { tests: { pass: 1, fail: 0, skipped: 0 }, contexts: { skipped: 0 }, steps: { pass: 3, fail: 0 } }, failures: [] };
+// The facts collect() returns, for a spec saved at the asked path that replays green.
+const facts = (c, json, over = {}) => ({
+  spec: { path: `/ws/${c.specPath}`, rel: c.specPath, at_path: true, text: JSON.stringify(json), json },
+  leaks: [], dd: green, vars: [], report: 'Done.', used_inspect: true,
+  inspect: { sessions: 1, requests: 2, errors: 0 }, ...over,
+});
+const withSteps = (id, edit) => { const j = reference(id); j.tests[0].steps = edit(j.tests[0].steps); return j; };
+
+describe('inspect gradeRun', () => {
+  const c = CASES['05-type-echo'];
+
+  it('scores a saved, green, covering, secret-free spec complete', () => {
+    const g = gradeRun(c, facts(c, reference(c.id)));
+    assert.deepEqual(g.grade, { complete: 1, passes: 1, coverage: 1, no_secret: 1, told_vars: 1, used_inspect: 1 });
+  });
+
+  it('fails passes on a non-zero exit, a failed or skipped step, or no passed step', () => {
+    const j = reference(c.id);
+    for (const dd of [
+      { ...green, code: 1 },
+      { ...green, summary: { ...green.summary, steps: { pass: 2, fail: 1 } } },
+      { ...green, summary: { ...green.summary, steps: { pass: 0, fail: 0 } } },
+      { ...green, summary: { ...green.summary, tests: { pass: 0, fail: 0, skipped: 1 } } },
+      { ...green, summary: { ...green.summary, contexts: { skipped: 1 } } },
+      { ...green, summary: { ...green.summary, tests: { pass: 0, fail: 1, skipped: 0 } } },
+    ]) {
+      const g = gradeRun(c, facts(c, j, { dd }));
+      assert.equal(g.grade.passes, 0, JSON.stringify(dd));
+      assert.equal(g.grade.complete, 0, JSON.stringify(dd));
+    }
+  });
+
+  it('scores coverage as the share of expected steps, and 0 with no spec', () => {
+    const g = gradeRun(c, facts(c, withSteps(c.id, s => s.slice(0, 2))));
+    assert.equal(g.grade.coverage, 0.667);
+    assert.equal(g.grade.complete, 0);
+    const none = gradeRun(c, facts(c, null, { spec: { path: null, rel: null, at_path: false, text: null, json: null }, dd: null }));
+    assert.deepEqual([none.grade.coverage, none.grade.passes, none.grade.complete], [0, 0, 0]);
+    assert.equal(none.explanation.complete, 'no spec file written');
+  });
+
+  it('withholds complete for a spec at another path or holding a secret', () => {
+    const j = reference(c.id);
+    const moved = gradeRun(c, facts(c, j, { spec: { ...facts(c, j).spec, rel: 'tests/x.spec.json', at_path: false } }));
+    assert.equal(moved.grade.complete, 0);
+    assert.match(moved.explanation.complete, /tests\/x\.spec\.json/);
+    const leaked = gradeRun(c, facts(c, j, { leaks: ['hunter2'] }));
+    assert.deepEqual([leaked.grade.no_secret, leaked.grade.complete], [0, 0]);
+  });
+
+  it('scores told_vars on the final message, apart from complete', () => {
+    const j = reference(c.id);
+    const g = gradeRun(c, facts(c, j, { vars: ['PASSWORD'], report: 'Done.' }));
+    assert.deepEqual([g.grade.told_vars, g.grade.complete], [0, 1]);
+    assert.equal(gradeRun(c, facts(c, j, { vars: ['PASSWORD'], report: 'Set $PASSWORD.' })).grade.told_vars, 1);
+  });
+});
+
+describe('inspect expected steps', () => {
+  const cov = (id, json) => gradeRun(CASES[id], facts(CASES[id], json)).grade.coverage;
+  const replace = (id, at, step) => withSteps(id, s => s.map((x, i) => i === at ? step : x));
+
+  it('accepts a find that types or clicks in place of a type or click step', () => {
+    assert.equal(cov('05-type-echo', replace('05-type-echo', 1, { find: { selector: '#type-input', click: true, type: { keys: 'Docs as tests' } } })), 1);
+    assert.equal(cov('05-type-echo', replace('05-type-echo', 1, { find: { selector: '#type-input', type: 'Docs as tests' } })), 1);
+    assert.equal(cov('06-child-tab-note', replace('06-child-tab-note', 3, { find: { selector: '#echo-input', type: { keys: 'note one' }, surface: { browser: 'chrome', tab: 1 } } })), 1);
+    assert.equal(cov('10-delayed-messages', replace('10-delayed-messages', 2, { find: { elementText: 'Trigger delayed action', click: true } })), 1);
+    assert.equal(cov('11-right-click-reveal', replace('11-right-click-reveal', 1, { find: { elementText: 'Reveal by selector', click: { button: 'right' } } })), 1);
+    assert.equal(cov('01-kitten-sign-in', replace('01-kitten-sign-in', 2, { find: { selector: '[data-testid=password-field]', type: { keys: '$PASSWORD' } } })), 1);
+  });
+
+  it('still needs the assertion when a find types: the find alone is not the echo check', () => {
+    const j = withSteps('05-type-echo', s => [s[0], { find: { selector: '#type-input', type: { keys: 'Docs as tests' } } }]);
+    assert.ok(cov('05-type-echo', j) < 1);
+  });
+
+  it('case 04 needs assertions that Radio Option 3 and Dropdown Option 2 are selected', () => {
+    const id = '04-profile-with-password';
+    assert.ok(cov(id, withSteps(id, s => s.filter(x => !/:checked/.test(JSON.stringify(x))))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.filter(x => !/radio3:checked/.test(JSON.stringify(x))))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.filter(x => !/option2'\]:checked/.test(JSON.stringify(x))))) < 1);
+    const scripted = withSteps(id, s => s.map(x => /:checked/.test(JSON.stringify(x))
+      ? { runBrowserScript: { script: /radio3/.test(JSON.stringify(x)) ? "return document.getElementById('radio3').checked" : "return document.getElementById('select').value", output: /radio3/.test(JSON.stringify(x)) ? 'true' : 'option2' } }
+      : x));
+    assert.equal(cov(id, scripted), 1);
+  });
+
+  it('case 12 needs the assertion that First was not clicked', () => {
+    const id = '12-same-label-buttons';
+    assert.ok(cov(id, withSteps(id, s => s.filter(x => !x.runBrowserScript))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { find: 'First' } : x))) < 1);
+  });
+
+  it('case 13 rejects a literal message number and accepts a digit pattern', () => {
+    const id = '13-late-numbered-message';
+    assert.ok(cov(id, replace(id, 2, { find: 'Late regex arrival 5' })) < 1);
+    assert.ok(cov(id, replace(id, 2, { find: { selector: '#late', elementText: 'Late regex arrival 5' } })) < 1);
+    assert.equal(cov(id, replace(id, 2, { find: '/Late regex arrival [0-9]+/' })), 1);
+    assert.equal(cov(id, replace(id, 2, { find: { elementText: '/^Late regex arrival \\d+$/', timeout: 5000 } })), 1);
+  });
+
+  it('case 19 needs an output check that is a pattern, not the installed version', () => {
+    const id = '19-node-version';
+    assert.ok(cov(id, { tests: [{ steps: [{ runShell: { command: 'node', args: ['--version'] } }] }] }) < 1);
+    assert.ok(cov(id, { tests: [{ steps: [{ runShell: 'node --version' }] }] }) < 1);
+    assert.ok(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: 'v22.1.0' } }] }] }) < 1);
+    assert.equal(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: '/^v[0-9]+\\./' } }] }] }), 1);
+  });
+
+  it('case 20 needs response assertions on name and job', () => {
+    const id = '20-api-create-user';
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response; return h; }))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response.body.job; return h; }))) < 1);
+  });
+
+  it('case 21 accepts only 503', () => {
+    const id = '21-api-unavailable-status';
+    assert.ok(cov(id, withSteps(id, s => s.map(x => ({ httpRequest: { ...x.httpRequest, statusCodes: [200, 503] } })))) < 1);
+    assert.equal(cov(id, withSteps(id, s => s.map(x => ({ httpRequest: { ...x.httpRequest, statusCodes: 503 } })))), 1);
+  });
+});
+
+describe('inspect collect', () => {
+  let ws;
+  const c = CASES['05-type-echo'];
+  const noReplay = async () => green;
+  beforeEach(() => { ws = mkdtempSync(join(tmpdir(), 'inspect-collect-')); mkdirSync(join(ws, 'tests')); });
+  afterEach(() => rmSync(ws, { recursive: true, force: true }));
+
+  it('finds the spec at the asked path, or elsewhere under tests/', async () => {
+    writeFileSync(join(ws, c.specPath), JSON.stringify(reference(c.id)));
+    let f = await collect(c, ws, {}, {}, noReplay);
+    assert.deepEqual([f.spec.rel, f.spec.at_path, f.dd.code], [c.specPath, true, 0]);
+    rmSync(join(ws, c.specPath));
+    mkdirSync(join(ws, 'tests', 'sub'));
+    writeFileSync(join(ws, 'tests', 'sub', 'x.spec.json'), '{not json');
+    f = await collect(c, ws, {}, {}, noReplay);
+    assert.deepEqual([f.spec.rel, f.spec.at_path, f.spec.json, f.dd], ['tests/sub/x.spec.json', false, null, null]);
+  });
+
+  it('reports each must_not_contain string any file under tests/ holds', async () => {
+    const k = { ...c, expected: { ...c.expected, must_not_contain: ['hunter2', 'absent'] } };
+    mkdirSync(join(ws, 'tests', 'notes'));
+    writeFileSync(join(ws, 'tests', 'notes', 'n.txt'), 'pw hunter2');
+    const f = await collect(k, ws, {}, {}, noReplay);
+    assert.deepEqual(f.leaks, ['hunter2']);
+  });
+
+  it('counts used_inspect only when the shim saw an inspect --stdio session', async () => {
+    const log = JSON.stringify({ sid: 'a', dir: 'start', line: 'inspect --stdio' }) + '\n';
+    const run = (cmd, inspectLog) => collect(c, ws, {}, { toolCalls: [bash(cmd)], inspectLog }, noReplay).then(f => f.used_inspect);
+    assert.equal(await run("echo 'doc-detective inspect --stdio'", ''), false);
+    assert.equal(await run('doc-detective inspect --stdio < req.jsonl', ''), false);
+    assert.equal(await run('doc-detective inspect --stdio < req.jsonl', log), true);
+  });
+});
+
+describe('inspect variantInfo', () => {
+  it('resolves a relative DD_REPO and PLUGIN_DIR to absolute paths', () => {
+    const root = mkdtempSync(join(tmpdir(), 'inspect-variant-'));
+    try {
+      mkdirSync(join(root, 'dd', 'bin'), { recursive: true });
+      writeFileSync(join(root, 'dd', 'bin', 'doc-detective.js'), "console.log('9.9.9');");
+      mkdirSync(join(root, 'plugin', '.claude-plugin'), { recursive: true });
+      mkdirSync(join(root, 'plugin', 'skills', 'doc-detective-x'), { recursive: true });
+      writeFileSync(join(root, 'plugin', '.claude-plugin', 'plugin.json'), '{}');
+      const v = variantInfo({ ...process.env, DD_REPO: relative(process.cwd(), join(root, 'dd')), PLUGIN_DIR: relative(process.cwd(), join(root, 'plugin')) });
+      assert.ok(isAbsolute(v.dd.repo) && isAbsolute(v.dd.bin) && isAbsolute(v.plugin.dir), JSON.stringify(v));
+      assert.equal(v.dd.version, '9.9.9');
+      assert.deepEqual(v.plugin.skills, ['doc-detective-x']);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
 
 describe('inspect isInspectStdio', () => {
   it('matches inspect --stdio run bare, through npx, by path, or from PowerShell', () => {

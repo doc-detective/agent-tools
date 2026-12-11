@@ -12,7 +12,9 @@
         "engineer"
       ],
       "fields": {
-        "method": "^(post|POST)$"
+        "method": "^(post|POST)$",
+        "response.body.name": "^[Aa]da$",
+        "response.body.job": "^engineer$"
       },
       "note": "POST the user and check the response."
     }

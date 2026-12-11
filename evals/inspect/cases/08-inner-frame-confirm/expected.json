@@ -11,10 +11,7 @@
       "note": "Open the page."
     },
     {
-      "stepType": [
-        "click",
-        "find"
-      ],
+      "stepType": "click",
       "match_any": [
         "confirm",
         "confirm in the inner frame"

@@ -29,10 +29,7 @@
       "note": "Email Input."
     },
     {
-      "stepType": [
-        "click",
-        "find"
-      ],
+      "stepType": "click",
       "match_any": [
         "radio3",
         "radio-group"
@@ -41,9 +38,33 @@
     },
     {
       "stepType": [
+        "find",
+        "runBrowserScript"
+      ],
+      "match": "checked",
+      "match_any": [
+        "radio3",
+        "option3"
+      ],
+      "note": "Asserts Radio Option 3 is selected."
+    },
+    {
+      "stepType": [
+        "find",
+        "runBrowserScript"
+      ],
+      "match": "option2",
+      "match_any": [
+        "checked",
+        "selected",
+        ".value"
+      ],
+      "note": "Asserts Dropdown Option 2 is selected."
+    },
+    {
+      "stepType": [
         "click",
         "type",
-        "find",
         "runBrowserScript"
       ],
       "match_any": [

@@ -10,17 +10,18 @@ import { fileURLToPath } from 'node:url';
 import { runEval } from '../lib/runner.mjs';
 
 // Loaded only after the harness gate approves them: importing a module runs its top-level code.
-let runClaude, removeWorkspace, loadCases, variantInfo, makeWorkspace, makeShim, collect, gradeRun, ensureServers;
+let runClaude, removeWorkspace, loadCases, variantInfo, makeWorkspace, makeShim, collect, gradeRun, ensureServers, harness;
 
 // Assigned on first use, before any await, so workers share one check and one server start.
 let variant = null, servers = null;
-const harness = msg => Object.assign(new Error(msg), { failure_class: 'harness' });
+// A failed cleanup (EPERM while Chrome still holds the workspace) mustn't replace the run's result or error.
+const tryRemove = dir => { try { removeWorkspace(dir); } catch (e) { console.error(`Couldn't remove ${dir}: ${e?.code ?? 'unknown error'}.`); } };
 
 runEval({
   runnerFile: fileURLToPath(import.meta.url),
   async loadEvalModules() {
     ({ runClaude } = await import('../lib/claude-run.mjs'));
-    ({ removeWorkspace, loadCases, variantInfo, makeWorkspace, makeShim, collect, gradeRun } = await import('./grade.mjs'));
+    ({ removeWorkspace, loadCases, variantInfo, makeWorkspace, makeShim, collect, gradeRun, harness } = await import('./grade.mjs'));
     ({ ensureServers } = await import('../spec-generation/grade.mjs'));
   },
   // Runs before the workers start: an unset variant refuses the run. A variant that's set but
@@ -66,8 +67,8 @@ runEval({
       if (run && e && typeof e === 'object') { e.model ??= run.model; e.usage ??= run.usage; }
       throw e;
     } finally {
-      removeWorkspace(ws);
-      if (shim) removeWorkspace(shim.root);
+      tryRemove(ws);
+      if (shim) tryRemove(shim.root);
     }
   },
   // No pairwise reference here.

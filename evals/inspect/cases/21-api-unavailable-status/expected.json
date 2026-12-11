@@ -8,7 +8,7 @@
       "stepType": "httpRequest",
       "match": "status/503",
       "fields": {
-        "statusCodes": "503"
+        "statusCodes": "^\\[?503\\]?$"
       },
       "note": "Expect 503."
     }
