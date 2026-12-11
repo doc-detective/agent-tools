@@ -105,7 +105,9 @@ const BIN = ${JSON.stringify(bin)}, LOG = ${JSON.stringify(log)};
 const args = process.argv.slice(2);
 const tee = args.includes('inspect') && args.includes('--stdio');
 const child = spawn(process.execPath, [BIN, ...args], { stdio: tee ? ['pipe', 'pipe', 'inherit'] : 'inherit' });
-child.on('exit', (code, sig) => process.exit(code ?? (sig ? 1 : 0)));
+// No process.exit(): it would drop stdout still queued for a slow reader. 'close' waits for the
+// child's stdout to end; then stop reading a stdin that may stay open, and let stdout drain.
+child.on('close', (code, sig) => { process.exitCode = code ?? (sig ? 1 : 0); if (tee) process.stdin.destroy(); });
 if (tee) {
   const sid = process.pid + '-' + Date.now();
   const log = (dir, line) => { try { appendFileSync(LOG, JSON.stringify({ sid, dir, line }) + '\\n'); } catch {} };
@@ -274,7 +276,13 @@ export function gradeRun(c, f) {
   const skipped = (s?.tests?.skipped ?? 0) + (s?.contexts?.skipped ?? 0);
   const passes = f.dd && f.dd.code === 0 && s?.steps && s.steps.fail === 0 && s.steps.pass > 0
     && (s.tests?.fail ?? 0) === 0 && skipped === 0 ? 1 : 0;
-  const cov = coverage(c.expected.steps, gradedSteps(f.spec.json));
+  // An entry's `any_of` lists alternatives, each merged over the rest of the entry; the best combination counts.
+  const choices = c.expected.steps.reduce((acc, e) => {
+    const { any_of, ...rest } = e;
+    return acc.flatMap(pre => (any_of ?? [{}]).map(alt => [...pre, { ...rest, ...alt }]));
+  }, [[]]);
+  const steps = gradedSteps(f.spec.json);
+  const cov = choices.map(ex => coverage(ex, steps)).reduce((a, b) => b.score > a.score ? b : a);
   const coverage_ = f.spec.json ? Number(cov.score.toFixed(3)) : 0;
   const no_secret = f.leaks.length ? 0 : 1;
   const missingVars = untold(f.vars, f.report);

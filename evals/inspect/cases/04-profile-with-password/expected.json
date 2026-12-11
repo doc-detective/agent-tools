@@ -46,20 +46,46 @@
         "radio3",
         "option3"
       ],
-      "note": "Asserts Radio Option 3 is selected."
+      "any_of": [
+        {
+          "stepType": "find"
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "output": "true|radio3|[Oo]ption ?3"
+          }
+        }
+      ],
+      "note": "Asserts Radio Option 3 is selected. A script must output the checked state or the option."
     },
     {
       "stepType": [
         "find",
         "runBrowserScript"
       ],
-      "match": "option2",
       "match_any": [
         "checked",
         "selected",
         ".value"
       ],
-      "note": "Asserts Dropdown Option 2 is selected."
+      "any_of": [
+        {
+          "stepType": "find",
+          "match": "option2"
+        },
+        {
+          "stepType": "find",
+          "match": "option 2"
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "output": "option2|[Oo]ption 2"
+          }
+        }
+      ],
+      "note": "Asserts Dropdown Option 2 is selected, by its value or its text. A script must output it."
     },
     {
       "stepType": [

@@ -10,7 +10,7 @@ Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session th
 
 ## `expected.json` format
 
-`steps` and `must_not` use [spec-generation's format](../spec-generation/cases.md#expectedjson-format), so its matcher grades them. Three keys are new:
+`steps` and `must_not` use [spec-generation's format](../spec-generation/cases.md#expectedjson-format), so its matcher grades them. A step entry can also hold `any_of`, a list of alternatives. The grade merges each alternative over the rest of the entry and counts the combination that scores best. Case 04 uses it to accept a dropdown check by the option's value or its text. It also makes a script's `output` hold the asserted value. Three top-level keys are new:
 
 - `tags`: the case's tags, as in the table below.
 - `env`: environment variables the grade sets when it replays the spec. A password case sets `PASSWORD` to the password the prompt gives.

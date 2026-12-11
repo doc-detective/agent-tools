@@ -13,6 +13,8 @@
       ],
       "fields": {
         "method": "^(post|POST)$",
+        "request.body.name": "^[Aa]da$",
+        "request.body.job": "^engineer$",
         "response.body.name": "^[Aa]da$",
         "response.body.job": "^engineer$"
       },

@@ -62,6 +62,7 @@ const WRONG = {
   '20-api-create-user': {
     'no response assertion': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, response: undefined } }))),
     'no job assertion': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, response: { body: { name: 'Ada' } } } }))),
+    'no request body': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, request: undefined } }))),
   },
   '21-api-unavailable-status': {
     'statusCodes that also allow 200': edit(s => s.map(x => ({ httpRequest: { ...x.httpRequest, statusCodes: [200, 503] } }))),

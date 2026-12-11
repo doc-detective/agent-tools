@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
-import { collect, countInspect, gradeRun, isInspectStdio, loadCases, specVars, untold, variantInfo } from '../../evals/inspect/grade.mjs';
+import { spawn } from 'node:child_process';
+import { collect, countInspect, gradeRun, isInspectStdio, loadCases, makeShim, specVars, untold, variantInfo } from '../../evals/inspect/grade.mjs';
 
 const bash = command => ({ name: 'Bash', input: { command } });
 const CASES = Object.fromEntries(loadCases().map(c => [c.id, c]));
@@ -93,6 +94,15 @@ describe('inspect expected steps', () => {
       ? { runBrowserScript: { script: /radio3/.test(JSON.stringify(x)) ? "return document.getElementById('radio3').checked" : "return document.getElementById('select').value", output: /radio3/.test(JSON.stringify(x)) ? 'true' : 'option2' } }
       : x));
     assert.equal(cov(id, scripted), 1);
+    // The dropdown assertion may check the selected option's text rather than its value.
+    const swap = (re, step) => withSteps(id, s => s.map(x => re.test(JSON.stringify(x)) ? step : x));
+    const dropdown = /option2'\]:checked/;
+    assert.equal(cov(id, swap(dropdown, { find: { selector: '#select option:checked', elementText: 'Option 2' } })), 1);
+    assert.equal(cov(id, swap(dropdown, { runBrowserScript: { script: "return document.getElementById('select').selectedOptions[0].text", output: 'Option 2' } })), 1);
+    // A script must output the asserted value, not just any value.
+    const typeOf = prop => ({ runBrowserScript: { script: `return typeof document.getElementById('select').${prop}`, output: 'string' } });
+    assert.ok(cov(id, swap(dropdown, typeOf('value'))) < 1);
+    assert.ok(cov(id, swap(/radio3:checked/, { runBrowserScript: { script: "return typeof document.getElementById('radio3').checked", output: 'boolean' } })) < 1);
   });
 
   it('case 12 needs the assertion that First was not clicked', () => {
@@ -128,6 +138,9 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [5]$/' })) < 1);
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [56]$/' })) < 1);
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0-9]{1,3}$/' })), 1);
+    // A class that lists every digit is \d spelled out; one that misses a digit isn't.
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0123456789]+$/' })), 1);
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [012345678]+$/' })) < 1);
   });
 
   it('case 19 needs an output check that is a pattern, not the installed version', () => {
@@ -136,10 +149,19 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, { tests: [{ steps: [{ runShell: 'node --version' }] }] }) < 1);
     assert.ok(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: 'v22.1.0' } }] }] }) < 1);
     assert.equal(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: '/^v[0-9]+\\./' } }] }] }), 1);
+    const stdio = re => cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: re } }] }] });
+    assert.equal(stdio('/^v[0123456789]+\\./'), 1);
+    assert.equal(stdio('/^v[1-9][0-9]*\\./'), 1);
+    assert.equal(stdio('/^v[1-9]/'), 1);
+    assert.ok(stdio('/^v[22]\\./') < 1);
+    assert.ok(stdio('/^v22\\.1\\.0$/') < 1);
   });
 
-  it('case 20 needs response assertions on name and job', () => {
+  it('case 20 needs the request body and response assertions on name and job', () => {
     const id = '20-api-create-user';
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.request; return h; }))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.request.body.name; return h; }))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.request.body.job = 'manager'; return h; }))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response; return h; }))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response.body.job; return h; }))) < 1);
   });
@@ -183,6 +205,31 @@ describe('inspect collect', () => {
     assert.equal(await run("echo 'doc-detective inspect --stdio'", ''), false);
     assert.equal(await run('doc-detective inspect --stdio < req.jsonl', ''), false);
     assert.equal(await run('doc-detective inspect --stdio < req.jsonl', log), true);
+  });
+});
+
+describe('inspect makeShim', () => {
+  it('forwards all of an inspect --stdio reply to a slow reader, then exits with the child status', async function () {
+    this.timeout(20000);
+    const dir = mkdtempSync(join(tmpdir(), 'inspect-shim-'));
+    try {
+      const SIZE = 256 * 1024;
+      const fake = join(dir, 'fake-dd.mjs');
+      writeFileSync(fake, `process.stdout.write('x'.repeat(${SIZE}), () => process.exit(3));\n`);
+      const shim = makeShim({ expected: {} }, { dd: { bin: fake } });
+      let child;
+      try {
+        // stdin stays open, as a session's pipe may: the shim must still exit once the child does.
+        child = spawn(process.execPath, [join(shim.root, 'shim.mjs'), 'inspect', '--stdio'], { stdio: ['pipe', 'pipe', 'inherit'] });
+        child.stdout.pause();
+        await new Promise(r => setTimeout(r, 1000));
+        let got = 0;
+        const ended = new Promise(r => child.stdout.on('end', r));
+        child.stdout.on('data', d => { got += d.length; }).resume();
+        const [code] = await Promise.all([new Promise(r => child.on('exit', r)), ended]);
+        assert.deepEqual([code, got], [3, SIZE]);
+      } finally { child?.kill(); rmSync(shim.root, { recursive: true, force: true }); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
 

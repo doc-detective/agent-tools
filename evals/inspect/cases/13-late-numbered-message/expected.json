@@ -22,9 +22,9 @@
       "stepType": "find",
       "match": "late regex arrival",
       "fields": {
-        "elementText": "^(?:[^\\d\\[{]|\\[(?:[^\\]\\d]|\\d-\\d)[^\\]]*\\]|\\{[\\d,]*\\})*$"
+        "elementText": "^(?:[^\\d\\[{]|\\[(?=[^\\]]*0)(?=[^\\]]*1)(?=[^\\]]*2)(?=[^\\]]*3)(?=[^\\]]*4)(?=[^\\]]*5)(?=[^\\]]*6)(?=[^\\]]*7)(?=[^\\]]*8)(?=[^\\]]*9)[^\\]]*\\]|\\[(?:[^\\]\\d]|\\d-\\d)[^\\]]*\\]|\\{[\\d,]*\\})*$"
       },
-      "note": "The numbered message, by a pattern rather than its number. No digit appears outside a quantifier or a character class, and a class starts with a range or a non-digit, so `[5]` is still a fixed number."
+      "note": "The numbered message, by a pattern rather than its number. No digit appears outside a quantifier or a character class, and a class starts with a range or a non-digit or lists all ten digits, so `[5]` is still a fixed number."
     },
     {
       "stepType": "find",
