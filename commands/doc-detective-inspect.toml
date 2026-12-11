@@ -69,32 +69,57 @@ The saved spec starts with the `goTo` step and types `"$PASSWORD"`, not `s3cret`
 
 ## Drive it from a shell
 
-`inspect` is a long-lived process, but each shell command you run ends. Keep it alive in the background, and talk to it through two files.
+`inspect` is a long-lived process, but each shell command you run ends. Keep it alive in the background, and talk to it through files. The requests can hold a real password, so keep them in a private temp folder, and delete it when you're done. The saved spec goes where the user wants it, outside that folder.
 
-**Bash, zsh, or Git Bash on Windows.** Start it once:
-
-```bash
-: > requests.jsonl
-(tail -f requests.jsonl | npx doc-detective inspect <url> --stdio -o test.spec.json > replies.jsonl 2> inspect.log &)
-until grep -q '"event":"ready"' replies.jsonl; do sleep 1; done
-```
-
-Then append one request per command, and read its reply:
+**Bash, zsh, or Git Bash on Windows.** Make the folder, and note the path it prints. `mktemp -d` makes it readable only by you.
 
 ```bash
-echo '{"id":1,"op":"query","elementText":"Sign in"}' >> requests.jsonl
-sleep 2; grep '"id":1,' replies.jsonl
+d=$(mktemp -d); echo "$d"
 ```
 
-After `close`, append one more line, such as `echo >> requests.jsonl`, so `tail` exits too.
+Each command runs in a new shell, so start each one with `d=<that path>`. Start `inspect`, and wait up to 60 seconds for it to be ready:
 
-**PowerShell.** It has no `tail -f` pipe that outlives the command. Write all the requests to a file, end it with `close`, and send it in one run. Read the replies, then fix the requests and run again. Delete the saved spec first, since `-o` won't overwrite it.
+```bash
+: > "$d/requests.jsonl"; : > "$d/replies.jsonl"
+(tail -f "$d/requests.jsonl" | npx doc-detective inspect <url> --stdio -o test.spec.json > "$d/replies.jsonl" 2> "$d/inspect.log" & echo $! > "$d/pid")
+for i in $(seq 60); do grep -q '"event":"ready"' "$d/replies.jsonl" && break; kill -0 "$(cat "$d/pid")" 2>/dev/null || break; sleep 1; done
+grep -q '"event":"ready"' "$d/replies.jsonl" || { cat "$d/inspect.log"; kill "$(cat "$d/pid")" 2>/dev/null; echo >> "$d/requests.jsonl"; rm -rf "$d"; }
+```
+
+The wait stops early if `inspect` exits. If it isn't ready, the last line prints `inspect.log`, which says why, then stops the process and deletes the folder.
+
+Then append one request per command, and wait up to 30 seconds for its reply:
+
+```bash
+echo '{"id":1,"op":"query","elementText":"Sign in"}' >> "$d/requests.jsonl"
+for i in $(seq 30); do grep '"id":1,' "$d/replies.jsonl" && break; sleep 1; done
+```
+
+No output means no reply yet. Wait again, or read `inspect.log`.
+
+To finish, send `close` and wait for its reply. Then append one empty line, and delete the folder:
+
+```bash
+echo >> "$d/requests.jsonl"; rm -rf "$d"
+```
+
+`tail -f` doesn't notice that `inspect` exited. It exits only when it next writes to the closed pipe, and the empty line makes it write. Delete the folder on failure too.
+
+**PowerShell.** It has no `tail -f` pipe that outlives the command. Write all the requests to a file in a temp folder, end them with `close`, and send them in one run. Read the replies, then fix the requests and run again. Delete the saved spec first, since `-o` won't overwrite it.
 
 ```powershell
-Get-Content requests.jsonl | npx doc-detective inspect <url> --stdio -o test.spec.json | Set-Content replies.jsonl -Encoding utf8
+$d = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid()); New-Item -ItemType Directory $d | Out-Null
+Set-Content "$d\requests.jsonl" -Encoding utf8 -Value @'
+{"id":1,"op":"query","elementText":"Sign in"}
+{"id":2,"op":"close"}
+'@
+try {
+  Get-Content "$d\requests.jsonl" | npx doc-detective inspect <url> --stdio -o test.spec.json | Set-Content "$d\replies.jsonl" -Encoding utf8
+  Get-Content "$d\replies.jsonl"
+} finally { Remove-Item -Recurse -Force $d }
 ```
 
-Write the replies with `Set-Content -Encoding utf8`, not `>`, which writes UTF-16 in Windows PowerShell.
+`finally` deletes the folder even when the run fails. Write the replies with `Set-Content -Encoding utf8`, not `>`, which writes UTF-16 in Windows PowerShell.
 
 ## Confirm the test
 

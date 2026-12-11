@@ -854,7 +854,7 @@ function generatePluginDocs() {
   if (userSkills.length) {
     lines.push("## Commands", "");
     lines.push("Invoke these slash commands directly:", "");
-    for (const s of userSkills) lines.push(`- **\`/${s.name}\`** — ${s.summary}`);
+    for (const s of userSkills) lines.push(`- **\`/${s.name}\`**: ${s.summary}`);
     lines.push("");
   }
 
@@ -864,13 +864,13 @@ function generatePluginDocs() {
       "Invoked automatically when relevant, not run directly:",
       ""
     );
-    for (const s of internalSkills) lines.push(`- **${s.name}** — ${s.summary}`);
+    for (const s of internalSkills) lines.push(`- **${s.name}**: ${s.summary}`);
     lines.push("");
   }
 
   if (agents.length) {
     lines.push("## Agents", "");
-    for (const a of agents) lines.push(`- **${a.name}** — ${a.summary}`);
+    for (const a of agents) lines.push(`- **${a.name}**: ${a.summary}`);
     lines.push("");
   }
 

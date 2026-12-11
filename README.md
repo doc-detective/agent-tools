@@ -483,7 +483,7 @@ Reports which procedures in your docs no test covers, and which to test first. I
 /doc-detective-inspect https://example.com/login
 ```
 
-Drives `doc-detective inspect --stdio` to find the page's elements, rate locators for them, and try each step before it goes in the test. It saves the steps that pass as a spec, and keeps a typed password as a variable such as `$PASSWORD` that you set when you run the test. Run `npx doc-detective inspect --help` to check that your Doc Detective has the `inspect` command.
+Drives `doc-detective inspect --stdio` to find the page's elements, rate locators for them, and try each step before it goes in the test. It saves the steps that pass as a spec. A typed password becomes a variable, such as `$PASSWORD`, that you set when you run the test. Run `npx doc-detective inspect --help` to check that your Doc Detective has the `inspect` command.
 
 ### Install the Doc Detective GitHub Action
 

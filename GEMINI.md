@@ -8,14 +8,14 @@ Documentation contains testable assertions — promises to users about what happ
 
 ## Available Commands
 
-- `/doc-detective-init` — Bootstrap Doc Detective in a repository (detect docs, generate config, create tests, run and fix)
-- `/doc-detective-generate <file>` — Convert documentation procedures into test specifications without executing
-- `/doc-detective-test <file>` — Generate tests from docs, validate, execute, and report results
-- `/doc-detective-inline <spec> <source>` — Inject test specs into documentation as inline comments
-- `/doc-detective-validate <spec>` — Validate test specification structure
-- `/doc-detective-audit [docs]` — Find documented procedures that no test covers, without running anything
-- `/doc-detective-inspect <url>` — Find real locators on a live page or app, try steps on them, and save the steps that pass as a spec
-- `/doc-detective-install-github-action [options]` — Install a Doc Detective GitHub Actions workflow for CI
+- `/doc-detective-init`: Bootstrap Doc Detective in a repository (detect docs, generate config, create tests, run and fix)
+- `/doc-detective-generate <file>`: Convert documentation procedures into test specifications without executing
+- `/doc-detective-test <file>`: Generate tests from docs, validate, execute, and report results
+- `/doc-detective-inline <spec> <source>`: Inject test specs into documentation as inline comments
+- `/doc-detective-validate <spec>`: Validate test specification structure
+- `/doc-detective-audit [docs]`: Find documented procedures that no test covers, without running anything
+- `/doc-detective-inspect <url>`: Find real locators on a live page or app, try steps on them, and save the steps that pass as a spec
+- `/doc-detective-install-github-action [options]`: Install a Doc Detective GitHub Actions workflow for CI
 
 ## Available Scripts
 
