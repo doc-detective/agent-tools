@@ -94,7 +94,8 @@ No flag selects platform, browser, or headless mode; those are contexts.
 
 ### `install` and supported browsers
 
-- Subcommands: `all`, `browsers`, `runtime`, `bash`, `android`, `ios`, `status`, `agents`. `install all` covers runtime packages, browsers, and Git Bash on Windows, not `agents`, `android`, or `ios`.
+- Subcommands: `all`, `browsers`, `runtime`, `bash`, `android`, `ios`, `languages`, `status`, `agents`. `install all` covers runtime packages, browsers, and Git Bash on Windows, not `agents`, `android`, `ios`, or `languages`.
+- `install languages [names...]` downloads `runCode` toolchains into `<cacheDir>/tools` (every built-in language by default). Names are built-in languages, short names, or `codeLanguages` keys that set `tools`. An unknown name exits `2`; a failed download exits `1`.
 - `install browsers` names: `chrome`, `firefox`, `chromedriver`, `geckodriver` (all four by default). Safari isn't installable. Chrome/ChromeDriver have no `linux/arm64` build and report `skipped`.
 - `install android` never downloads without `--yes`; declining exits `2`. `install ios` is macOS-only.
 - `install` reads `cacheDir` from config and `.env`; an invalid config exits `2`. Default cache: an existing `~/.doc-detective`, else `$XDG_CACHE_HOME/doc-detective` (`%LOCALAPPDATA%\doc-detective` on Windows), else `~/.cache/doc-detective`.
@@ -558,6 +559,7 @@ Every built-in parses the file first, then detects:
 | `httpRequest` | A code block tagged `http`, or untagged, holding a request line, headers, blank line, body |
 | `runCode` | A code block tagged `bash`, `python`, `py`, `javascript`, `js`, marked `unsafe` |
 
+- Code blocks in other `runCode` languages, such as `go` or `ts`, aren't detected by default. To run them, add a `fileTypes` markup rule that maps the block's tag to a `runCode` step; see https://docs.doc-detective.com/docs/test-docs/input-formats/custom#run-code-blocks-in-more-languages. Those steps are unsafe too.
 - Bold is captured as rendered (`` **`Save`** `` finds `Save`). Markdown also reads `__bold__`, HTML `<a href>`/`<strong>`, and lowercase JSX tags in `.mdx`. HTML `&quot;` quotes don't match `type`. RST doesn't read roles (`` :guilabel:`Save` ``).
 - DITA adds `<uicontrol>` (click, find, type target), `<wintitle>` (find), `<link>`/`<xref>` (checkLink); `<codeblock>` language comes from `outputclass="language-x"`.
 - Custom `regex` markup matches raw text, code samples included; selectors match structure. A config `fileTypes` list replaces the default list.
