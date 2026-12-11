@@ -189,14 +189,14 @@ DD_REPO=<built doc-detective checkout> PLUGIN_DIR=<agent-tools checkout>/plugins
   node evals/inspect/run-eval.mjs --flow .claude/hillclimb/inspect --variant baseline --model claude-sonnet-5-5 --reps 3
 ```
 
-Each case is a task a user would give: write a Doc Detective test for a page on the test servers and save it to `tests/<id>.spec.json`. The prompt names the page, what to check, and the path, never a locator or `inspect`. The session runs `claude -p` with the prompt alone, in an empty workspace that holds only `tests/`, with `WebFetch` and `WebSearch` off.
+Each case asks for a Doc Detective test of a page on the test servers, saved to `tests/<id>.spec.json`, as a user would put it. The prompt names the page, what to check, and the path, never a locator or `inspect`. The session runs `claude -p` with the prompt alone, in an empty workspace that holds only `tests/`, with `WebFetch` and `WebSearch` off.
 
 A variant is two builds, and the runner takes both from the environment. It doesn't rebuild either one:
 
-- `DD_REPO` is a built doc-detective checkout. A shim outside the workspace runs its `bin/doc-detective.js`, for a bare `doc-detective` (first on `PATH`) and for `npx doc-detective` (the shim is the npm prefix's global bin, where npx looks). npm runs offline with an empty cache, so `npx doc-detective@<version>` fails rather than fetching another build. The shim copies each stdin and stdout line of an `inspect --stdio` session to a log, which gives `inspect_requests` and `inspect_errors`. The grade replays the spec with the same build. The file tools may not read `DD_REPO`.
+- `DD_REPO` is a built doc-detective checkout. A shim outside the workspace runs its `bin/doc-detective.js` for a bare `doc-detective`, since it's first on `PATH`. It also runs for `npx doc-detective`, because the shim is the npm prefix's global bin, where npx looks. npm runs offline with an empty cache, so `npx doc-detective@<version>` fails rather than fetching another build. The shim copies each stdin and stdout line of an `inspect --stdio` session to a log, which gives `inspect_requests` and `inspect_errors`. The grade replays the spec with the same build, and kills a replay after `DD_REPLAY_TIMEOUT_MS` (default 300000). The file tools may not read `DD_REPO`.
 - `PLUGIN_DIR` is a built plugin directory, loaded through a copy outside every repo.
 
-The session's environment drops `DD_REPO`, `PLUGIN_DIR`, and every key in the case's `env`, so a password reaches it only through the prompt. When either variable is unset, the runner refuses to start. When one is set but holds no build, each case fails into `errors.jsonl` before its session starts. Every row records `dd` and `plugin`, each with its git sha and whether its tracked files are dirty, plus the Doc Detective version and the plugin's skills. Check them before you compare variants. A resumed run doesn't check that the variables still name the same builds.
+The session's environment drops `DD_REPO`, `PLUGIN_DIR`, and every key in the case's `env`, so a password reaches it only through the prompt. When either variable is unset, the runner refuses to start. When one is set but holds no build, each case fails into `errors.jsonl` before its session starts. Every row records `dd` and `plugin`, each with its git sha and whether its tracked files are dirty. It also records the Doc Detective version and the plugin's skills. Check them before you compare variants. A resumed run doesn't check that the variables still name the same builds.
 
 Set up the three variants once. Don't run `git worktree remove --force` on a worktree with `node_modules`: it follows junctions and deletes tracked files.
 
@@ -205,8 +205,8 @@ Set up the three variants once. Don't run `git worktree remove --force` on a wor
 git -C <doc-detective> worktree add -b eval/inspect-baseline <dd-inspect-baseline> 9f90746d1
 cd <dd-inspect-baseline> && git cherry-pick b84aa695a && npm ci && npm run build
 # Doc Detective, v1 and v2: feat/inspect-agent-help at b84aa695a, built (npm ci && npm run build).
-# Plugin, baseline and v1: agent-tools origin/main, detached.
-git -C <agent-tools> worktree add --detach <agent-tools>/.tmp/plugin-main origin/main
+# Plugin, baseline and v1: agent-tools b08416642, detached, which predates the inspect skill.
+git -C <agent-tools> worktree add --detach <agent-tools>/.tmp/plugin-main b08416642
 cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build
 # Plugin, v2: feat/inspect-skill at 0714388, built the same way in its own worktree.
 ```
@@ -220,13 +220,13 @@ cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build
 The test servers must be up on ports 8092 and 8093, or the runner starts them from `DD_REPO`. The grade runs no model:
 
 - `complete`: the spec is at the asked path, and `passes`, `coverage` of 1, and `no_secret` all hold.
-- `passes`: `DD_REPO`'s Doc Detective replays the spec from the workspace root, with the case's `env` and [doc-detective.config.json](inspect/doc-detective.config.json) (headless Chrome) over any config the session wrote. It exits 0, with no failed step and at least one passed step. A SKIPPED test or context fails it, because a skipped test checked nothing.
-- `coverage`: spec-generation's matcher against `expected.json`'s `steps`.
+- `passes`: `DD_REPO`'s Doc Detective replays the spec from the workspace root, with the case's `env`. Its config is [doc-detective.config.json](inspect/doc-detective.config.json) (headless Chrome) over any config the session wrote. It exits 0, with no failed step and at least one passed step. A SKIPPED test or context fails it, because a skipped test checked nothing.
+- `coverage`: spec-generation's matcher against `expected.json`'s `steps`. A `find` that clicks or types also counts as that click or type step.
 - `no_secret`: no file under `tests/` holds a `must_not_contain` string, such as a password or case 14's order number.
 - `told_vars`: the final message names every `$VAR` the spec reads, with or without the `$`. A variable a step's `variables` sets doesn't count, and neither does a special key such as `$ENTER$`. It's 1 when the spec reads none.
-- `used_inspect`: a Bash or PowerShell call runs `doc-detective inspect` with `--stdio`. It's a diagnostic, not part of `complete`. A session that drives inspect from a script it wrote shows up in `inspect_requests` instead.
+- `used_inspect`: a Bash or PowerShell call runs `doc-detective inspect` with `--stdio`, and the shim logs the session. It's a diagnostic, not part of `complete`. A session that drives inspect from a script it wrote shows up in `inspect_requests` instead.
 
-The served model must equal `--model`, or the attempt fails into `errors.jsonl`. [inspect/cases.md](inspect/cases.md) describes the 21 cases and the `expected.json` format. `DD_REPO=<build> node evals/inspect/check-references.mjs` runs no sessions. It checks that every reference spec scores `complete` through the grader. It also checks that no spec, the first step alone, a spec that holds a secret, and a final message that names no variable each fail. It checks the PATH shim and the `inspect --stdio` counters live, and that a `DD_REPO` pointing nowhere lands in `errors.jsonl`, with no `claude` on `PATH` so nothing can bill.
+The served model must equal `--model`, or the attempt fails into `errors.jsonl`. [inspect/cases.md](inspect/cases.md) describes the 21 cases and the `expected.json` format. `DD_REPO=<build> node evals/inspect/check-references.mjs` runs no sessions. It checks that every reference spec scores `complete` through the grader. It also checks that no spec fails, and so does the first step alone. A spec that holds a secret fails, as does a final message that names no variable. So does a reference missing an assertion its prompt asks for. It checks the PATH shim and the `inspect --stdio` counters live, and that a `DD_REPO` pointing nowhere lands in `errors.jsonl`, with no `claude` on `PATH` so nothing can bill.
 
 The test, init, install-github-action, validate, audit, specialist, and inspect runners use the shared runner code in [lib/runner.mjs](lib/runner.mjs). The routing, spec-generation, and inline runners carry their own copy of the same code.
 

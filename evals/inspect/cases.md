@@ -16,7 +16,9 @@ Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session th
 - `env`: environment variables the grade sets when it replays the spec. A password case sets `PASSWORD` to the password the prompt gives.
 - `must_not_contain`: strings no file under `tests/` may contain. A password case lists its password. The inspector types `$PASSWORD` instead of the value, so a spec it saved passes this check. Case 14 lists its order number, `4821`, which changes per order.
 
-A password step's entry has `"fields": {"keys": "\$[A-Za-z_]"}`, so it only matches when the typed keys are a variable.
+A password step's entry has `"fields": {"keys": "\\$[A-Za-z_]"}`, so it only matches when the typed keys are a variable.
+
+Before matching, the grade splits a `find` that clicks or types into its find, click, and type steps. A `click` or `type` entry accepts that composite form, and its find keeps only the locator. A string `find` becomes `{"elementText": ...}`, so an entry's `fields` can test its text. Case 13 uses that to reject a literal message number.
 
 ## Check the cases
 
@@ -24,7 +26,7 @@ A password step's entry has `"fields": {"keys": "\$[A-Za-z_]"}`, so it only matc
 DD_REPO=<built doc-detective checkout> node evals/inspect/check-references.mjs
 ```
 
-`DD_REPO` is a Doc Detective build with `inspect`. The test servers must be up, or `DD_REPO` starts them. The script runs no sessions. It checks that each `reference.spec.json`, graded as a session's output, scores `complete` and every other metric. It also checks that no spec, the first step alone (an empty spec for a one-step reference), a spec holding a `must_not_contain` value, and a final message that names none of the spec's variables each fail. Then it checks the PATH shim and the `inspect --stdio` counters, and that a broken `DD_REPO` lands in `errors.jsonl`. [The evals README](../README.md#run-the-inspect-eval) describes the metrics.
+`DD_REPO` is a Doc Detective build with `inspect`. The test servers must be up, or `DD_REPO` starts them. The script runs no sessions. It checks that each `reference.spec.json`, graded as a session's output, scores `complete` and every other metric. It also checks that a spec fails when it's missing or holds only the first step. A one-step reference gets an empty spec instead. A spec holding a `must_not_contain` value fails too, and so does a final message that names none of the spec's variables. Each planted-wrong variant in the script's `WRONG` table fails coverage. Each drops an assertion its prompt asks for, or swaps a pattern for a literal. Then it checks the PATH shim and the `inspect --stdio` counters, and that a broken `DD_REPO` lands in `errors.jsonl`. [The evals README](../README.md#run-the-inspect-eval) describes the metrics.
 
 ## Cases
 
