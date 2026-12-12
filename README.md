@@ -365,7 +365,8 @@ What installing the plugin gives you:
 
 - **Skills.** The Doc Detective skills load into Cursor and are invocable as slash
   commands (`/doc-detective-test`, `/doc-detective-generate`, `/doc-detective-validate`,
-  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-install-github-action`).
+  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`,
+  `/doc-detective-install-github-action`).
 - **Agent.** The `doc-detective-specialist` subagent is available for documentation-testing tasks.
 - **Rule.** A persistent "docs as tests" rule reminds the agent to validate and test
   documented procedures (and to use the correct `{ "action-name": ... }` spec format)
@@ -467,6 +468,14 @@ Validates structure before execution:
 ```
 
 Takes a well-formed test specification and injects test steps as inline comments into the associated documentation content so you don't have to maintain separate files.
+
+### Find Untested Procedures
+
+```bash
+/doc-detective-audit docs/
+```
+
+Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx).
 
 ### Install the Doc Detective GitHub Action
 
@@ -752,6 +761,6 @@ Supported types:
 
 ### Releases
 
-Releases are cut automatically when pull requests merge to `main`, and the merged title's type drives the version bump. `feat` triggers a minor release, `fix` triggers a patch release, and a `!` after the type (for example `feat!:`) or a `BREAKING CHANGE:` footer triggers a major release. Types such as `docs`, `chore`, and `ci` don't trigger a release, and neither does `perf`: this repository's release config turns off the patch release that `perf` gets by default. On a releasable merge, the workflow bumps the version, regenerates the build artifacts, updates `CHANGELOG.md`, tags the release, and publishes a GitHub Release.
+Releases are cut automatically when pull requests merge to `main`. A release waits for the hook, LSP, plugin, and skill-validation workflows to pass on the merged commit. The merged title's type drives the version bump. `feat` triggers a minor release, and `fix` triggers a patch release. A `!` after the type (for example `feat!:`) or a `BREAKING CHANGE:` footer triggers a major release. Types such as `docs`, `chore`, and `ci` don't trigger a release, and neither does `perf`. This repository's release config turns off the patch release that `perf` gets by default. On a releasable merge, the workflow bumps the version, regenerates the build artifacts, updates `CHANGELOG.md`, tags the release, and publishes a GitHub Release.
 
 The workflow also moves each stable release's floating major tag to the release commit. For example, `v2.3.1` moves `v2`, so an install pinned to `v2` gets the latest 2.x release. Prereleases, such as `v2.0.0-rc.1`, don't move a tag.

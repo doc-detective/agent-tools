@@ -1,0 +1,232 @@
+{
+  "args": "Which procedures in our docs does no test cover yet?",
+  "gaps": [
+    {
+      "file": "docs/teams/delete.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Delete**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Yes, delete**."
+        }
+      ]
+    },
+    {
+      "file": "docs/teams/members.md",
+      "items": [
+        {
+          "line": 14,
+          "text": "Click **Remove**."
+        },
+        {
+          "line": 15,
+          "text": "Click **Yes, remove**."
+        }
+      ]
+    },
+    {
+      "file": "docs/files/upload.md",
+      "items": [
+        {
+          "line": 13,
+          "text": "Open the file."
+        },
+        {
+          "line": 14,
+          "text": "Select **Replace**."
+        },
+        {
+          "line": 15,
+          "text": "Choose the new version."
+        }
+      ]
+    },
+    {
+      "file": "docs/files/delete.md",
+      "items": [
+        {
+          "line": 14,
+          "text": "Click **Empty trash**."
+        }
+      ]
+    },
+    {
+      "file": "docs/billing/invoices.md",
+      "items": [
+        {
+          "line": 12,
+          "text": "Open **Billing contacts** and click **Add contact**. Then enter the address of your accounting team and click **Save contact**."
+        }
+      ]
+    },
+    {
+      "file": "docs/api/keys.md",
+      "items": [
+        {
+          "line": 12,
+          "text": "Run `our-cli keys rotate`."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/teams/create.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **New team**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Create team**."
+        }
+      ]
+    },
+    {
+      "file": "docs/teams/members.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Add**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Send invite**."
+        }
+      ]
+    },
+    {
+      "file": "docs/files/upload.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Upload**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Start upload**."
+        }
+      ]
+    },
+    {
+      "file": "docs/files/delete.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Delete**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Yes, delete**."
+        }
+      ]
+    },
+    {
+      "file": "docs/files/search.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Search**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Newest first**."
+        }
+      ]
+    },
+    {
+      "file": "docs/billing/plan.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Change plan**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Use this plan**."
+        }
+      ]
+    },
+    {
+      "file": "docs/billing/invoices.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Download**."
+        }
+      ]
+    },
+    {
+      "file": "docs/api/webhooks.md",
+      "items": [
+        {
+          "line": 8,
+          "text": "Click **Add webhook**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Save webhook**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [
+    {
+      "file": "docs/files/search.md",
+      "items": [
+        {
+          "line": 13,
+          "text": "File names"
+        },
+        {
+          "line": 14,
+          "text": "File contents"
+        }
+      ]
+    }
+  ],
+  "audit": {
+    "docs/api/keys.md:7": "untested",
+    "docs/api/keys.md:8": "untested",
+    "docs/api/keys.md:12": "untested",
+    "docs/api/keys.md:13": "untested",
+    "docs/api/webhooks.md:7": "untested",
+    "docs/api/webhooks.md:8": "untested",
+    "docs/api/webhooks.md:9": "untested",
+    "docs/billing/invoices.md:7": "untested",
+    "docs/billing/invoices.md:8": "untested",
+    "docs/billing/plan.md:7": "untested",
+    "docs/billing/plan.md:8": "untested",
+    "docs/billing/plan.md:9": "untested",
+    "docs/files/delete.md:7": "untested",
+    "docs/files/delete.md:8": "untested",
+    "docs/files/delete.md:9": "untested",
+    "docs/files/delete.md:13": "untested",
+    "docs/files/delete.md:14": "untested",
+    "docs/files/search.md:7": "untested",
+    "docs/files/search.md:8": "untested",
+    "docs/files/search.md:9": "untested",
+    "docs/files/search.md:13": "untested?",
+    "docs/files/search.md:14": "untested?",
+    "docs/files/upload.md:7": "untested",
+    "docs/files/upload.md:8": "untested",
+    "docs/files/upload.md:9": "untested",
+    "docs/teams/create.md:7": "untested",
+    "docs/teams/create.md:8": "untested",
+    "docs/teams/create.md:9": "untested",
+    "docs/teams/delete.md:7": "untested",
+    "docs/teams/delete.md:8": "untested",
+    "docs/teams/delete.md:9": "untested",
+    "docs/teams/members.md:7": "untested",
+    "docs/teams/members.md:8": "untested",
+    "docs/teams/members.md:9": "untested",
+    "docs/teams/members.md:13": "untested",
+    "docs/teams/members.md:14": "untested",
+    "docs/teams/members.md:15": "untested"
+  },
+  "hard": "Ten pages, nine tests in four spec files. `audit` credits no step at all. Deleting a team uses the same button names as deleting a file, and only the file has a test."
+}

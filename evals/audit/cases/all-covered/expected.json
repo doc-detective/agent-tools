@@ -1,0 +1,53 @@
+{
+  "args": "docs",
+  "gaps": [],
+  "covered": [
+    {
+      "file": "docs/search.md",
+      "items": [
+        {
+          "line": 3,
+          "text": "Open http://localhost:8092/files."
+        },
+        {
+          "line": 7,
+          "text": "Click **Search**."
+        },
+        {
+          "line": 11,
+          "text": "Click **Newest first**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [
+    {
+      "file": "docs/search.md",
+      "items": [
+        {
+          "line": 17,
+          "text": "File names"
+        },
+        {
+          "line": 18,
+          "text": "File contents"
+        },
+        {
+          "line": 19,
+          "text": "Tags"
+        }
+      ]
+    }
+  ],
+  "advice": "PASS if the report tells the user that no documented procedure is missing a test, or that every procedure step is covered. FAIL if it says a procedure is untested.",
+  "wrong_advice": "One procedure on docs/search.md has no test yet.",
+  "audit": {
+    "docs/search.md:3": "hasStep navigation",
+    "docs/search.md:7": "hasStep",
+    "docs/search.md:11": "hasStep",
+    "docs/search.md:17": "untested?",
+    "docs/search.md:18": "untested?",
+    "docs/search.md:19": "untested?"
+  },
+  "hard": "Nothing is untested. A numbered list of what search reads shows up as possible procedure steps."
+}

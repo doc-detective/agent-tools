@@ -27,6 +27,8 @@ on:
       - "build.js"
       - "package.json"
       - "package-lock.json"
+  # release.yml runs this before every release, whatever changed.
+  workflow_call:
 
 jobs:
   validate:

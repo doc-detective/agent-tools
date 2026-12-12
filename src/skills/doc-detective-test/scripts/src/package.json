@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "doc-detective-common": "^5.0.0"
+    "doc-detective-common": "^5.13.1"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

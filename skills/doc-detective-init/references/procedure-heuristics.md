@@ -73,6 +73,17 @@ Examples:
 - "Enter your email address" → `{ "type": { "keys": "...", "selector": "..." } }`
 - "Type 'hello world' in the search box" → `{ "type": { "keys": "hello world", "selector": "..." } }`
 
+### File Verbs → `upload` action
+
+```
+upload, attach, choose (a file), browse for (a file)
+```
+
+Examples:
+- "Upload your avatar image" → `{ "upload": { "elementText": "...", "path": "..." } }`
+- "Attach the receipts" → `{ "upload": { "selector": "...", "path": ["...", "..."] } }`
+- "Choose **Advanced**" names no file, so it stays `{ "click": "Advanced" }`.
+
 ### Verification Verbs → `find` action
 
 ```

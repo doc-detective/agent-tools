@@ -1,0 +1,32 @@
+{
+  "tests": [
+    {
+      "testId": "create-team",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/teams"
+        },
+        {
+          "click": "New team"
+        },
+        {
+          "click": "Create team"
+        }
+      ]
+    },
+    {
+      "testId": "add-member",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/teams/1/members"
+        },
+        {
+          "click": "Add"
+        },
+        {
+          "click": "Send invite"
+        }
+      ]
+    }
+  ]
+}

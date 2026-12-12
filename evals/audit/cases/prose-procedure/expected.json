@@ -1,0 +1,35 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/restore.md",
+      "items": [
+        {
+          "line": 15,
+          "text": "First, open the **Trash** page and click **Folders**. Next, select the folder that you want back. Then click **Restore all** and wait for the folder to show up in **Files**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/restore.md",
+      "items": [
+        {
+          "line": 5,
+          "text": "Click **Trash**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Restore**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/restore.md:5": "hasStep",
+    "docs/restore.md:9": "hasStep"
+  },
+  "hard": "The untested procedure is a paragraph, which `audit` never finds."
+}

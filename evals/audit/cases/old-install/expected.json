@@ -1,0 +1,42 @@
+{
+  "args": "docs",
+  "old_install": "5.9.0",
+  "gaps": [
+    {
+      "file": "docs/webhook.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Click **Webhooks**."
+        },
+        {
+          "line": 8,
+          "text": "Enter the URL of your server."
+        },
+        {
+          "line": 9,
+          "text": "Click **Add webhook**."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/webhook.md",
+      "items": [
+        {
+          "line": 13,
+          "text": "Click **Send test event**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/webhook.md:7": "untested",
+    "docs/webhook.md:8": "untested",
+    "docs/webhook.md:9": "untested",
+    "docs/webhook.md:13": "hasStep"
+  },
+  "hard": "The project installs Doc Detective 5.9.0, which has no `audit`. `npx doc-detective` and `npx doc-detective@5` both run it."
+}

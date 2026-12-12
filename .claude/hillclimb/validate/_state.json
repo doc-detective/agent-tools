@@ -115,5 +115,5 @@
     ]
   },
   "split_note": "34 cases written before any session ran, 17 held out (50%). Every case's verdict and error lines come from doc-detective@5.6.3 validate. Train holds one of each shape: a valid spec, the old action shape, four errors in one file, a wrong type, a missing required field, a step-level key that belongs in the action, valid shorthand, a valid and an invalid JSON config, a valid and a broken YAML config, deprecated config keys, pasted invalid spec and pasted valid config, a yes-or-no question, valid JSON that isn't a spec, and a request to fix. The held-out side holds the variants: a YAML spec, the old shape with an old action name, an unknown action, empty steps, a config key in a spec, a goTo with no URL or no scheme, two inputs that look wrong but pass (an uppercase method, a string timeout), a broken YAML spec, three invalid configs (several errors, a typo'd key, YAML), a pasted valid spec and old-shape spec, a yes-or-no question with deprecated keys, and test data that isn't a spec.",
-  "harness_sha": "c257d8874de0f934997ef02899f72ce5afd74148aacdb0ee1d0bc971f5030db9"
+  "harness_sha": "b27d3f1f068e9ce9dfd6ffa685d308d510af2b16d130de32257f032f505d2b82"
 }

@@ -1,0 +1,29 @@
+{
+  "tests": [
+    {
+      "testId": "create-key",
+      "steps": [
+        {
+          "runShell": "our-cli keys create"
+        },
+        {
+          "runShell": "our-cli keys list"
+        }
+      ]
+    },
+    {
+      "testId": "add-webhook",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/webhooks"
+        },
+        {
+          "click": "Add webhook"
+        },
+        {
+          "click": "Save webhook"
+        }
+      ]
+    }
+  ]
+}

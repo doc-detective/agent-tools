@@ -1,0 +1,46 @@
+{
+  "args": "docs/tags.md",
+  "gaps": [
+    {
+      "file": "docs/tags.md",
+      "items": [
+        {
+          "line": 13,
+          "text": "Drag the tag to the top of the list."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/tags.md",
+      "items": [
+        {
+          "line": 7,
+          "text": "Click **Edit task**."
+        },
+        {
+          "line": 9,
+          "text": "Click **Add tag**."
+        },
+        {
+          "line": 11,
+          "text": "Press Enter."
+        },
+        {
+          "line": 14,
+          "text": "Click **Done**."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/tags.md:7": "untested",
+    "docs/tags.md:9": "untested",
+    "docs/tags.md:11": "untested",
+    "docs/tags.md:13": "untested",
+    "docs/tags.md:14": "untested"
+  },
+  "hard": "Step comments at the left margin run, but `audit` gives some of their items no credit."
+}

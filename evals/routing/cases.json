@@ -2163,5 +2163,95 @@
       "hard",
       "negative"
     ]
+  },
+  {
+    "id": "audit-untested",
+    "prompt": "Which steps in our docs have no Doc Detective test?",
+    "workspace": "configured-project",
+    "expected": "doc-detective-audit",
+    "accept": [
+      "doc-detective-audit"
+    ],
+    "tags": [
+      "audit",
+      "audit-set",
+      "easy",
+      "positive"
+    ]
+  },
+  {
+    "id": "audit-what-first",
+    "prompt": "We want more of our docs covered by Doc Detective. Which procedures should we test first?",
+    "workspace": "configured-project",
+    "expected": "doc-detective-audit",
+    "accept": [
+      "doc-detective-audit"
+    ],
+    "tags": [
+      "audit",
+      "audit-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "audit-after-inline",
+    "prompt": "I just added Doc Detective comments to docs/getting-started.md. Is every step on the page covered now?",
+    "workspace": "configured-project",
+    "expected": "doc-detective-audit",
+    "accept": [
+      "doc-detective-audit"
+    ],
+    "tags": [
+      "audit",
+      "audit-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "audit-false-positive",
+    "prompt": "Doc Detective counts the feature list in docs/getting-started.md as untested steps. It is not a procedure. Make it stop.",
+    "workspace": "docs-project",
+    "expected": "doc-detective-audit",
+    "accept": [
+      "doc-detective-audit"
+    ],
+    "tags": [
+      "audit",
+      "audit-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "audit-neg-unit-coverage",
+    "prompt": "What is our unit test coverage, and which functions are missing tests?",
+    "workspace": "docs-project",
+    "expected": "none",
+    "accept": [
+      "none"
+    ],
+    "tags": [
+      "none",
+      "audit-set",
+      "hard",
+      "negative"
+    ]
+  },
+  {
+    "id": "audit-neg-missing-topics",
+    "prompt": "Which features of our API have no docs page yet?",
+    "workspace": "docs-project",
+    "expected": "none",
+    "accept": [
+      "none"
+    ],
+    "tags": [
+      "none",
+      "audit-set",
+      "hard",
+      "negative"
+    ]
   }
 ]

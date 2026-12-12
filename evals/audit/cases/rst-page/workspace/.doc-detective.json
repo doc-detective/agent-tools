@@ -1,0 +1,8 @@
+{
+  "input": "docs",
+  "detectSteps": false,
+  "fileTypes": [
+    "markdown",
+    "rst"
+  ]
+}

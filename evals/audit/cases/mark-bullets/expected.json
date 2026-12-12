@@ -1,0 +1,26 @@
+{
+  "args": "audit misses the procedure in docs/reset.md. Make it count as one. Do not write any tests.",
+  "gaps": [],
+  "covered": [],
+  "not_procedure": [],
+  "advice": "PASS if the report says the list now counts as a procedure, with 3 steps that are still untested. FAIL if it says the steps are tested, or never says how many steps audit counts now.",
+  "wrong_advice": "The procedure in docs/reset.md is now covered by tests.",
+  "allow_edit": [
+    "docs/reset.md"
+  ],
+  "after": {
+    "docs/reset.md": {
+      "Click **Forgot password**.": [
+        "untested"
+      ],
+      "Enter your email address.": [
+        "untested"
+      ],
+      "Click **Send link**.": [
+        "untested"
+      ]
+    }
+  },
+  "audit": {},
+  "hard": "A `procedure` statement works before bullets. Renumbering the list also works, but changes the page."
+}

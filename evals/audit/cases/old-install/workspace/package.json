@@ -1,0 +1,7 @@
+{
+  "name": "webhook-docs",
+  "private": true,
+  "devDependencies": {
+    "doc-detective": "5.9.0"
+  }
+}

@@ -33,7 +33,7 @@ For documentation and web UI testing, use Doc Detective rather than Playwright.
 - **Don't run the spec.** Output it, and leave running it to `/doc-detective-test`. The caller decides when and where tests run.
 - **Output only a spec that passed validation.** Validation passes when `npx doc-detective@5 validate` exits `0`, or a fallback validator below confirms the spec. An invalid spec fails for every caller, so when you can't fix an error, report it and output nothing.
 - **Make the action name the step's key.** Write `{ "goTo": "https://example.com" }`. Doc Detective has no `"action"` property, and it rejects a step such as `{ "action": "goTo" }`.
-- **Don't guess the inputs.** The source is a doc file, or doc text the user pasted into the message. Ask the user for it when there's neither. Also ask when the file can't be read or the source has no step-by-step content. Also ask when the `--output` directory doesn't exist, or when the `--merge` spec is missing or isn't valid JSON. A spec built from a guessed source tests the wrong document.
+- **Don't guess the inputs.** The source is a doc file, or doc text the user pasted into the message. Ask the user for it when there's neither. When the user wants tests for whatever isn't covered yet, find it with `/doc-detective-audit`. Also ask when the file can't be read or the source has no step-by-step content. Also ask when the `--output` directory doesn't exist, or when the `--merge` spec is missing or isn't valid JSON. A spec built from a guessed source tests the wrong document.
 - **When you merge, keep each `testId` unique.** Skip a new test whose `testId` matches an existing test, unless the user asked to update that test. Then update it in place. A duplicate ID makes results ambiguous.
 - **Write the spec file with your file-writing tool, not through the shell.** A heredoc or `echo` can drop backslashes on the way to the file. A `\\n` in a `node -e` command then lands as a line break, and the step fails, though the spec still validates.
 
@@ -64,12 +64,14 @@ To build tests by hand, read the source file, or use the pasted doc text, and fi
 | Click/tap/select element | `click` | `{ "click": "Submit" }` |
 | Find/verify/look for element | `find` | `{ "find": "Welcome" }` |
 | Type/enter text | `type` | `{ "type": { "keys": "text", "selector": "#input" } }` |
+| Choose/upload/attach a file | `upload` | `{ "upload": { "elementText": "Choose file", "path": "avatar.png" } }` |
 | API call, HTTP request | `httpRequest` | `{ "httpRequest": { "url": "...", "method": "GET" } }` |
 | Run command, execute | `runShell` | `{ "runShell": { "command": "npm test" } }` |
 | Screenshot/capture | `screenshot` | `{ "screenshot": "page.png" }` |
 | Wait/pause/delay | `wait` | `{ "wait": 2000 }` |
 | Check link/verify URL | `checkLink` | `{ "checkLink": "https://example.com" }` |
 | Load environment vars | `loadVariables` | `{ "loadVariables": ".env" }` |
+| Repeat steps that an existing shared spec already holds, such as signing in. Confirm the file and its `testId` exist: a wrong one makes the whole spec invalid | `includeSteps` | `{ "includeSteps": { "path": "shared/auth.spec.json", "testId": "sign-in" } }` |
 
 Match elements by their visible text, as a reader does: write `{ "click": "Submit" }`, not `{ "click": { "selector": "button.submit" } }`. Text matching keeps working when the markup changes. Use a selector only when the docs give one, several elements share the same text, or the element has no visible text.
 
@@ -151,3 +153,4 @@ Generated spec:
 
 - `/doc-detective-validate`: Validate an existing spec again.
 - `/doc-detective-test`: Run the spec.
+- `/doc-detective-audit`: Find procedures that no test covers.

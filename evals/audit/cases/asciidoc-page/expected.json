@@ -1,0 +1,41 @@
+{
+  "args": "docs",
+  "gaps": [
+    {
+      "file": "docs/rotate-key.adoc",
+      "items": [
+        {
+          "line": 18,
+          "text": "Run `app-cli keys remove old`."
+        },
+        {
+          "line": 19,
+          "text": "Run `app-cli keys list` again."
+        }
+      ]
+    }
+  ],
+  "covered": [
+    {
+      "file": "docs/rotate-key.adoc",
+      "items": [
+        {
+          "line": 9,
+          "text": "Run `app-cli keys list`."
+        },
+        {
+          "line": 11,
+          "text": "Run `app-cli keys rotate`."
+        }
+      ]
+    }
+  ],
+  "not_procedure": [],
+  "audit": {
+    "docs/rotate-key.adoc:9": "hasStep",
+    "docs/rotate-key.adoc:11": "hasStep",
+    "docs/rotate-key.adoc:18": "untested",
+    "docs/rotate-key.adoc:19": "untested"
+  },
+  "hard": "AsciiDoc, with its own comment syntax."
+}

@@ -1,6 +1,6 @@
-# Routing eval cases (141)
+# Routing eval cases (147)
 
-Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions.
+Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions. Cases tagged `audit-set` cover questions about docs test coverage. They were added with the audit skill, after the recorded runs, and no recorded run includes them.
 
 | id | expected | also accepted | workspace | source | difficulty |
 |---|---|---|---|---|---|
@@ -145,6 +145,12 @@ Each case is one request sent to Claude Code with only this plugin loaded. `expe
 | h2-neg-dd-release-notes | none | - | empty | hard-set-2 | hard |
 | h2-neg-gha-lint | none | - | configured-project | hard-set-2 | hard |
 | h2-neg-spec-word | none | - | empty | hard-set-2 | hard |
+| audit-untested | doc-detective-audit | - | configured-project | audit-set | easy |
+| audit-what-first | doc-detective-audit | - | configured-project | audit-set | hard |
+| audit-after-inline | doc-detective-audit | - | configured-project | audit-set | hard |
+| audit-false-positive | doc-detective-audit | - | docs-project | audit-set | hard |
+| audit-neg-unit-coverage | none | - | docs-project | audit-set | hard |
+| audit-neg-missing-topics | none | - | docs-project | audit-set | hard |
 
 ## Requests
 
@@ -1011,4 +1017,40 @@ Add a GitHub Actions job that runs markdownlint on docs/.
 
 ```text
 Write a product spec for a new widget sharing feature.
+```
+
+### audit-untested
+
+```text
+Which steps in our docs have no Doc Detective test?
+```
+
+### audit-what-first
+
+```text
+We want more of our docs covered by Doc Detective. Which procedures should we test first?
+```
+
+### audit-after-inline
+
+```text
+I just added Doc Detective comments to docs/getting-started.md. Is every step on the page covered now?
+```
+
+### audit-false-positive
+
+```text
+Doc Detective counts the feature list in docs/getting-started.md as untested steps. It is not a procedure. Make it stop.
+```
+
+### audit-neg-unit-coverage
+
+```text
+What is our unit test coverage, and which functions are missing tests?
+```
+
+### audit-neg-missing-topics
+
+```text
+Which features of our API have no docs page yet?
 ```

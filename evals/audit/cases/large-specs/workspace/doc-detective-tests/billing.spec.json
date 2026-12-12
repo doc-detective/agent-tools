@@ -1,0 +1,29 @@
+{
+  "tests": [
+    {
+      "testId": "change-plan",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/billing"
+        },
+        {
+          "click": "Change plan"
+        },
+        {
+          "click": "Use this plan"
+        }
+      ]
+    },
+    {
+      "testId": "download-invoice",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/billing/invoices"
+        },
+        {
+          "click": "Download"
+        }
+      ]
+    }
+  ]
+}
