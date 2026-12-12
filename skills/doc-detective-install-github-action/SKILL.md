@@ -32,6 +32,7 @@ Add a GitHub Actions workflow that runs the project's Doc Detective tests in CI.
 | `--create-pr-on-change` | false | Create a PR when files change during test execution (e.g., updated screenshots) |
 | `--create-issue-on-fail` | false | Create a GitHub issue when tests fail |
 | `--integrations <list>` | (none) | Comma-separated integrations to mention in issues (`doc-sentinel`, `promptless`, `dosu`, `claude`, `opencode`, `copilot`, `cursor`) |
+| `--shards <auto\|N>` | (none) | Split the run across runners and merge the shards into one result. `auto` picks one shard per 10 specs, up to 8. |
 | `--ci` | false | Non-interactive; use defaults, no prompts |
 
 ```bash
@@ -39,6 +40,7 @@ Add a GitHub Actions workflow that runs the project's Doc Detective tests in CI.
 /doc-detective-install-github-action --ci
 /doc-detective-install-github-action --trigger push --no-exit-on-fail
 /doc-detective-install-github-action --create-pr-on-change --create-issue-on-fail --integrations claude,copilot
+/doc-detective-install-github-action --shards auto
 ```
 
 ## Guardrails
@@ -56,6 +58,7 @@ The workflow must point at the project's real config and docs:
 - Look for an existing Doc Detective config (`.doc-detective.json`, `.doc-detective.yaml`, or `.doc-detective.yml`), and record its path.
 - Note any existing `doc-detective*.yml` files in `.github/workflows/`, so the new file doesn't conflict with them.
 - Find the docs directory. Use the config's `input` field when there is one. Otherwise, look for common directories such as `docs/`, `documentation/`, `content/`, or `wiki/`. When none exists, use `.`.
+- Gauge the suite's size. When it has dozens of spec files, or a local run takes more than about 10 minutes, offer `--shards auto` (without `--ci`, ask first).
 - Find what the tests need running. When the tests open a `localhost` URL, find how the project serves it, such as a `dev`, `start`, or `preview` script in `package.json`. The CI runner starts with nothing running.
 
 ## Build the workflow
@@ -95,6 +98,7 @@ Set the inputs and permissions from the project and the options:
 | `--create-issue-on-fail` | Set `create_issue_on_fail: true`, add `issues: write` permission |
 | `--integrations` provided | Set the `issue_mentions` input to the comma-separated list. Don't use the deprecated `integrations` input. |
 | `--trigger schedule` | Use cron syntax; suggest `cron: '0 6 * * 1'` (Monday 6 AM UTC) and prompt for customization unless `--ci` |
+| `--shards` | Shard the run, and always merge it. By default, replace the job with a call to the reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`, passing `input`, `config`, and `shards`, and move `permissions:` onto the calling job. When the tests need a local server, secrets as environment variables, or a `working_directory`, or the workflow needs an OS matrix, use the action's building blocks instead: a `shard` matrix job with `fail-fast: false` and shards `1` to N (for `auto`, one per 10 specs, up to 8), then a `merge_shards: true` job with `needs:` on it and `if: always()`. Put issue inputs on the merge job. See [references/action-reference.md](references/action-reference.md#sharding). Never write shard jobs without the merge. |
 | The tests need a local server | Before the action, add steps that install the project's dependencies with its own package manager. Then start the server in the background, and wait until a page the tests open answers a GET request, with a time limit. A server started in the foreground never returns, so the job hangs. See the example below. |
 
 Create `.github/workflows/` when it doesn't exist, and write the file there.
@@ -112,6 +116,7 @@ Give the path of the workflow file and a summary of the configured features. The
 - Always: Confirm that GitHub Actions is enabled for the repository.
 - When the workflow triggers only on `pull_request`: GitHub makes the cache a `pull_request` run saves visible only to that pull request. Each new pull request's first run then installs Doc Detective, its runtime, and browsers again. Suggest adding a `push` trigger on the default branch, which saves a cache that every pull request can restore.
 - Run files: By default, Doc Detective takes a screenshot after each browser, app, or device step and records each such context. They go in the run folder, `.doc-detective/runs/<runId>/`, under the config's `outputDir`. The action keeps the run folder and reports out of git through `.git/info/exclude`. To keep them after the job, add an `actions/upload-artifact` step with `include-hidden-files: true`. Its `path` is the run folder relative to the repo root. With the config in `working_directory` and no `outputDir` set, that's `<working_directory>/.doc-detective/runs/`, for example `docs/.doc-detective/runs/`. See [references/action-reference.md](references/action-reference.md#run-files-and-secrets).
+- With `--shards`: Make the merge job the required status check, not the shard jobs. It gives the one verdict and fails when a shard is missing. `beforeAll` and `afterAll` run on every shard. Needs Doc Detective 5.14.0 or later.
 - Secrets: Pass secrets to the job as environment variables, and reference them as `$NAME` in specs. Doc Detective shows their values as `***NAME***` in logs, results, and the issues the action creates.
 
 ## Done when
@@ -119,6 +124,7 @@ Give the path of the workflow file and a summary of the configured features. The
 - The workflow file exists at `.github/workflows/doc-detective.yml`, or at the name the user chose.
 - The `permissions:` block grants exactly what the enabled features require.
 - PR creation, issue creation, and integrations match the user's choices.
+- With `--shards`, the shards are merged: the workflow calls `sharded.yml`, or has a `merge_shards: true` job with `if: always()` that needs every shard job.
 - The user has the list of manual steps that apply, starting with committing and pushing the workflow.
 
 ## Examples
@@ -224,6 +230,27 @@ jobs:
           create_issue_on_fail: true
           issue_mentions: claude,copilot
 ```
+
+### Sharded across runners
+
+```yaml
+name: Doc Detective
+
+on:
+  pull_request:
+
+jobs:
+  doc-detective:
+    permissions:
+      contents: read
+      pull-requests: write   # results comment
+    uses: doc-detective/github-action/.github/workflows/sharded.yml@v2
+    with:
+      input: docs
+      shards: auto
+```
+
+The reusable workflow plans the shards, runs each on its own runner, and merges their results into one result. For the building-block form, see [references/action-reference.md](references/action-reference.md#sharding).
 
 ### Full-featured with custom config
 

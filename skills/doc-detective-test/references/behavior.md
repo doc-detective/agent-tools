@@ -9,7 +9,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 ### Commands and deprecated aliases
 
 - `npx doc-detective` with no command runs tests and takes flags only. `doc-detective run [inputs...]` runs the same way with paths as arguments, added to any `--input`; `-` reads a spec or document from stdin.
-- Other commands: `install`, `validate`, `debug`, `lsp`, `help`. `--version`, `--help`/`-h`, and `help <command>` (nested too: `help install browsers`) print info.
+- Other commands: `audit`, `install`, `validate`, `merge`, `debug`, `lsp`, `help`. `--version`, `--help`/`-h`, and `help <command>` (nested too: `help install browsers`) print info.
 - Unknown flags are errors. A subcommand accepts only its own flags plus the globals `--quiet`, `--debug`, `--log-level`, `--json`, `--no-color`, `--no-input`; anything else exits `2` with `unknown option`. `lsp` takes only `--stdio`.
 - Deprecated forms still work and warn on stderr at `warning` level (hidden by `-q`, `-l error`, `-l silent`):
 
@@ -29,7 +29,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 
 | Code | Meaning |
 |---|---|
-| `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. |
+| `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. Also a `--shard` that got no specs from a run that has some. |
 | `1` | At least one spec failed. |
 | `2` | Nothing valid was tested, or the CLI couldn't proceed: usage error, invalid flag value (`--browser-fallback nope`, `--concurrent-runners 0`, bare `--concurrent-runners`), invalid config, no specs, a filter that matched nothing, every spec skipped, an invalid spec, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. |
 | `130`, `143` | Interrupted by `SIGINT` / `SIGTERM`. |
@@ -71,6 +71,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 |---|---|---|
 | `--allow-unsafe` | off | Runs `unsafe` steps. Config `allowUnsafeSteps`. `--no-allow-unsafe` overrides config. |
 | `--concurrent-runners <n>` | `1` | Contexts run concurrently. `auto`/`true` = CPU cores, max 4. Cross-context variables are unsupported above `1`. |
+| `--shard <i>/<n>` | off | Runs one slice of the specs, to split a run across machines. Config `shard` (`"2/4"`); the flag wins. Always merge the shards afterwards. See [`--shard` and `merge`](#--shard-and-merge). |
 | `--browser-fallback` | `auto` | `auto`, `explicit`, `off`. See [`browserFallback`](#browserfallback). |
 | `--shell` | `bash` | Default `runShell` shell: `bash`, `cmd`, `powershell` (last two Windows only). On Windows, `bash` is Git Bash, installed if missing. |
 | `--verification` | `existing` | Write-back mode `existing`, `true`, `false`. See ["Last verified" write-back](#last-verified-write-back). |
@@ -84,6 +85,14 @@ No flag selects platform, browser, or headless mode; those are contexts.
 - Automatic screenshots and recordings are on by default. These flags set the **config** level to `false`, so a spec's or test's `autoScreenshot: true` / `autoRecord: true` still wins (test > spec > config).
 - `--auto-record` passed explicitly is strict: a recording the host can't make is SKIPPED, and one that fails to start fails.
 - While either is on, the `runFolder` reporter runs even if `--reporters` omits it.
+
+### `--shard` and `merge`
+
+- `--shard <i>/<n>` applies `--spec`/`--test` first, sorts the matching specs by `specId`, and deals them out in turn, so every shard computes the same split. A spec never splits across shards.
+- `beforeAll` and `afterAll` run on every shard that gets specs. A shard with no specs prints `Skipped: shard 4/4 got no specs, because the run has 3 specs for 4 shards.` and exits `0`; a run with no specs at all exits `2` on every shard.
+- Each shard writes its own results (`--output results/shard-<i>.json`). A shard's verdict covers its slice only, and every shard can pass while another never ran, so always follow the shards with `doc-detective merge <files or folder...> [--output <file>]`.
+- `merge` exits `0`/`1` from the merged tests, like a run, and `2` when a shard is missing or repeated, a spec ran twice, or the shards came from a different set of specs or config. Pass a folder (`merge results`), not `results/*.json`: Windows shells don't expand the glob. It also takes `--config`, `--output-dir`, `--reporters`, `--fail-on`, and `--no-exit-on-fail`.
+- In GitHub Actions, use the action's reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`, or its `shard` and `merge_shards` inputs (see `doc-detective-install-github-action`).
 
 ### `validate`
 
@@ -101,7 +110,7 @@ No flag selects platform, browser, or headless mode; those are contexts.
 - `install` reads `cacheDir` from config and `.env`; an invalid config exits `2`. Default cache: an existing `~/.doc-detective`, else `$XDG_CACHE_HOME/doc-detective` (`%LOCALAPPDATA%\doc-detective` on Windows), else `~/.cache/doc-detective`.
 - `doc-detective debug` prints findings with `fix:` commands and the effective config, and runs no tests.
 
-Sources: reference/cli.mdx, reference/cli/install.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/reporters-and-artifacts.mdx, docs/tests/overview.mdx, docs/troubleshooting/setup-issues.mdx, schemas/config_v3.schema.json, adrs/01146-cli-v5-contract.md, adrs/01166-one-separator-per-list-flag.md, adrs/01191-output-modes-compose-or-refuse.md
+Sources: reference/cli.mdx, reference/cli/install.mdx, docs/ci/github-action.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/reporters-and-artifacts.mdx, docs/tests/overview.mdx, docs/troubleshooting/setup-issues.mdx, schemas/config_v3.schema.json, adrs/01146-cli-v5-contract.md, adrs/01166-one-separator-per-list-flag.md, adrs/01191-output-modes-compose-or-refuse.md
 
 ## Config loading
 

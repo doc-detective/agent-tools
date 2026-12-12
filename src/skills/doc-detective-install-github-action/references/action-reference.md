@@ -13,6 +13,11 @@ Complete reference for `doc-detective/github-action@v2`. Use this to configure w
 | `config` | Path to Doc Detective config file, relative to `working_directory` | (auto-detected: `.doc-detective.json`, `.yaml`, or `.yml`) |
 | `input` | Input file or directory to test, relative to `working_directory` | (from config) |
 | `exit_on_fail` | Fail the job if any test fails. Set to `false` to report failures without failing the job. The job still fails when nothing valid was tested. | `true` |
+| `compare_to` | What to compare this run's results with, so failures are marked new or already failing and fixed tests are listed. `previous` restores the last results of this job (same `config`, `input`, `working_directory`, and OS) from the Actions cache; on `pull_request`, the base branch's. A path to a results JSON file or run folder, relative to `working_directory`, compares with that. `false` turns comparison off. Needs Doc Detective 5.9.0+. | `previous` |
+| `fail_on` | Which failures fail the run: `any`, or `new` (only failures that weren't already failing in the compared run; with nothing to compare, every failure counts). Can't be `new` with `compare_to: false`. Needs Doc Detective 5.9.0+. | `any` |
+| `shard` | Run one slice of the specs, as `<index>/<total>` (like `1/4`), and upload its results as an artifact for a `merge_shards` job. A shard job doesn't comment, open issues or PRs, or save comparison results; the merge job does. Always pair with a `merge_shards` job. Not with `merge_shards`. Needs Doc Detective 5.14.0+. See [Sharding](#sharding). | (none) |
+| `merge_shards` | Merge the results this workflow run's `shard` jobs uploaded instead of running tests, then report like a run: outputs, PR comment, issue on failure, comparison results. Fails when a shard is missing. Pairs with the shard jobs whose matrix (without `shard`) and `shard_group` match. Give it the shards' `config`, `input`, `working_directory`, and OS. Not with `shard`. Needs Doc Detective 5.14.0+. | `false` |
+| `shard_group` | Names a sharded suite, so two suites sharded in one workflow run keep their results apart. Set the same value on a suite's `shard` and `merge_shards` jobs. | (none) |
 | `create_pr_on_change` | Open or update a pull request if files change during execution (e.g., updated screenshots). The PR targets the base branch of the triggering PR (`GITHUB_BASE_REF`). Otherwise it targets the branch that triggered the run (`GITHUB_REF_NAME`). | `false` |
 | `pr_branch` | Branch for the PR. Each run resets it to the checked-out commit plus that run's changes and force-pushes it. The action then updates the branch's open PR, or opens one. Don't commit to it by hand. | `doc-detective-changes` |
 | `pr_paths` | Comma-separated paths to commit to the PR, relative to `working_directory`. Only changes under these paths open a PR. For example, `docs/images`. | (every changed file, including captured screenshots) |
@@ -37,6 +42,94 @@ Complete reference for `doc-detective/github-action@v2`. Use this to configure w
 | `results` | JSON string of Doc Detective test results |
 | `pull_request_url` | URL of the created or updated PR (if `create_pr_on_change` triggered) |
 | `issue_url` | URL of the created or updated issue (if `create_issue_on_fail` triggered) |
+| `comparison` | JSON comparison with the earlier run: the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared. |
+| `comment_url` | URL of the created or updated PR comment with the results. Set only on `pull_request` events when the token can write to pull requests. |
+
+## Sharding
+
+A large suite runs faster split into shards, one runner each, with the results merged into one verdict. Needs Doc Detective 5.14.0+ and the action at `@v2`. **Every sharded setup needs a merge step:** each shard job can pass while another shard never wrote results, and only the merge checks that every shard ran (it fails when one is missing, repeated, or from another checkout or config).
+
+### Default: the reusable workflow
+
+`sharded.yml` plans the shards, runs them, and merges the results:
+
+```yaml
+name: Doc Detective
+
+on:
+  pull_request:
+
+jobs:
+  doc-detective:
+    permissions:
+      contents: read
+      pull-requests: write   # results comment; drop it to skip the comment
+    uses: doc-detective/github-action/.github/workflows/sharded.yml@v2
+    with:
+      input: docs
+```
+
+| Input | Default | Effect |
+|---|---|---|
+| `input` | `.` | Passed to the action's `input`. |
+| `config` | (none) | Passed to the action's `config`. |
+| `version` | `5` | Passed to the action's `version`. |
+| `shards` | `auto` | A whole number, or `auto` for one shard per 10 specs, up to `max_shards`. |
+| `max_shards` | `8` | The most shards `auto` picks. |
+| `group` | `input` and `config` values | Names the suite, so two calls in one workflow keep their shards and comparisons apart. |
+| `setup` | (none) | A literal, trusted shell command each shard runs before its tests, such as `npm ci`. Never build it from user-controlled data. |
+| `android` | `auto` | Passed to each shard's `android`. |
+| `runs_on` | `ubuntu-latest` | The runner for every job. |
+| `create_issue_on_fail` | `false` | Passed to the merge job. Add `issues: write` to the calling job. |
+| `fail_on` | `any` | Passed to the action's `fail_on`. |
+| `compare_to` | `previous` | Passed to the action's `compare_to`. |
+
+It outputs `results`, `comparison`, and `issue_url`. A called workflow gets only the permissions its calling job grants. It has no `working_directory` input, and secrets passed with `secrets: inherit` don't reach the tests as environment variables, so use the building blocks for either.
+
+### Custom setups: building blocks
+
+To shard inside your own workflow, for example alongside an OS matrix, or with secrets as `env:`, run `shard` jobs and one `merge_shards` job with `if: always()`:
+
+```yaml
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false   # let every shard finish
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: doc-detective/github-action@v2
+        with:
+          input: docs
+          shard: ${{ matrix.shard }}/3
+  merge:
+    if: always()   # merge even when a shard failed, so a missing shard fails here
+    needs: shard
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: doc-detective/github-action@v2
+        with:
+          input: docs
+          merge_shards: true
+```
+
+- Give the merge job the shards' `config`, `input`, and `working_directory`, on the same OS. With an OS matrix, give the merge job the same `os` matrix: each OS gets its own merge.
+- Put PR and issue inputs (`create_issue_on_fail`, `issue_*`) on the merge job. Shard and merge jobs skip `create_pr_on_change`.
+- `beforeAll` and `afterAll` run once per shard, not once per run. Setup that must happen exactly once belongs in a job before the shards.
+- On a re-run, a shard that fails before it uploads leaves its previous attempt's results, and the merge uses them. Check that every shard job passed before you trust a merged re-run.
+- Outside the action, the same pattern is `npx doc-detective --shard <i>/<n> --output results/shard-<i>.json` per job, then `npx doc-detective merge results --output results.json` in a final `if: always()` job. `merge` exits `2` when a shard is missing.
 
 ## Running against a local build
 

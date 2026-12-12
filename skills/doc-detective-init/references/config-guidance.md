@@ -53,6 +53,7 @@ Only add fields when:
 | Using environment variables | `loadVariables` |
 | Running in CI | `runOn` for context |
 | Running test contexts in parallel | `concurrentRunners` |
+| Splitting a run across CI machines | `shard` (`"2/4"`), then `doc-detective merge` the shards' results |
 | Need relative URL resolution | `origin` |
 | Run **only** explicit inline/spec steps (no prose auto-detection) | `detectSteps: false` (default is `true`) |
 | Test each partial only as a standalone spec, not inside the pages that include it | `resolveIncludes: false` (default is `true`; changes which tests run) |
@@ -81,6 +82,7 @@ interface Config {
   runOn?: Context[];              // Execution contexts
   shell?: "bash"|"cmd"|"powershell"; // Default: "bash" on every platform, incl. Windows (where bash resolves to Git Bash, auto-installed if absent). Default shell for runShell steps and runCode; cmd/powershell are Windows-only. A runShell step's own shell field overrides this.
   concurrentRunners?: number | true; // Default: 1, true = CPU cores (max 4)
+  shard?: string;                 // "<index>/<total>", like "2/4": run one slice of the specs. --shard wins. Merge the shards with `doc-detective merge`
   logLevel?: "silent"|"error"|"warning"|"info"|"debug"; // Default: "info"
   autoScreenshot?: boolean;       // Default: true
   autoRecord?: boolean;           // Default: true
@@ -174,6 +176,10 @@ Default: `1` (runs contexts sequentially).
 Keep `concurrentRunners` at `1` when tests share variables across contexts. A step's `variables` field writes to `process.env`, so a context that reads a value another context sets can run before that value exists.
 
 Recordings don't need this: the `browser` engine records each context's own window, and Doc Detective runs `ffmpeg` recordings, which capture the whole display, one at a time on its own.
+
+### More than one machine
+
+When one machine isn't enough, split the run with `--shard <index>/<total>` (config `"shard": "2/4"`), one CI job per shard, each writing `--output results/shard-<index>.json`. Always merge the shards afterwards with `npx doc-detective merge results --output results.json` in a final job: it gives one verdict and exits `2` when a shard is missing. `beforeAll` and `afterAll` run on every shard. In GitHub Actions, use the action's `sharded.yml` reusable workflow (see `doc-detective-install-github-action`).
 
 ## Config By Project Type
 
