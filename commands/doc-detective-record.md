@@ -1,5 +1,5 @@
 ---
-description: Build a Doc Detective test from a live web page or app by driving `doc-detective record --stdio`: find real locators, run each step, and save the steps that pass as a spec. Use when writing or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.
+description: "Build a Doc Detective test from a live web page or app by driving `doc-detective record --stdio`: find real locators, run each step, and save the steps that pass as a spec. Use when writing or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test."
 skill: doc-detective-record
 ---
 

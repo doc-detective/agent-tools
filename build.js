@@ -596,7 +596,8 @@ function generateCommands() {
 
     const commandMd = [
       `---`,
-      `description: ${description}`,
+      // JSON quoting is valid YAML, so a description containing `: ` still parses.
+      `description: ${JSON.stringify(description)}`,
       `skill: ${skillName}`,
       `---`,
       ``,
@@ -630,7 +631,9 @@ function generateTomls() {
     const content = fs.readFileSync(path.join(cmdDir, mdFile), "utf8");
     const { meta, body } = parseFrontmatter(content);
 
-    const description = meta.description || name;
+    // generateCommands writes the description JSON-quoted.
+    const rawDesc = meta.description || name;
+    const description = rawDesc.startsWith('"') ? JSON.parse(rawDesc) : rawDesc;
     const skillName = meta.skill || name;
 
     // Strip the YAML frontmatter header and trailing whitespace from the body.
