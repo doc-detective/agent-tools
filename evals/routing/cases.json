@@ -2258,14 +2258,14 @@
     "id": "inspect-staging-selector",
     "prompt": "the login test can't find the sign-in button on our staging page. find a selector that actually works",
     "workspace": "configured-project",
-    "expected": "doc-detective-record",
+    "expected": "doc-detective-inspect",
     "accept": [
-      "doc-detective-record",
+      "doc-detective-inspect",
       "doc-detective-test"
     ],
     "tags": [
       "inspect",
-      "record-set",
+      "inspect-set",
       "easy",
       "positive"
     ]
@@ -2274,13 +2274,13 @@
     "id": "inspect-checkout-no-ids",
     "prompt": "Write a Doc Detective test for the checkout page at http://localhost:8092/checkout. I don't know any of the element ids on it.",
     "workspace": "empty",
-    "expected": "doc-detective-record",
+    "expected": "doc-detective-inspect",
     "accept": [
-      "doc-detective-record"
+      "doc-detective-inspect"
     ],
     "tags": [
       "inspect",
-      "record-set",
+      "inspect-set",
       "easy",
       "positive"
     ]
@@ -2289,14 +2289,14 @@
     "id": "inspect-made-up-locator",
     "prompt": "tests/login.spec.json types into #email, but I made that selector up. Look at the real page and fix the locator.",
     "workspace": "configured-project",
-    "expected": "doc-detective-record",
+    "expected": "doc-detective-inspect",
     "accept": [
-      "doc-detective-record",
+      "doc-detective-inspect",
       "doc-detective-test"
     ],
     "tags": [
       "inspect",
-      "record-set",
+      "inspect-set",
       "hard",
       "positive"
     ]
@@ -2305,14 +2305,14 @@
     "id": "inspect-doc-real-ids",
     "prompt": "Write a spec for the sign-in steps in docs/getting-started.md, but use the real element ids from the app at http://localhost:8092 instead of guessing from the button labels.",
     "workspace": "docs-project",
-    "expected": "doc-detective-record",
+    "expected": "doc-detective-inspect",
     "accept": [
-      "doc-detective-record",
+      "doc-detective-inspect",
       "doc-detective-generate"
     ],
     "tags": [
       "inspect",
-      "record-set",
+      "inspect-set",
       "hard",
       "positive"
     ]
@@ -2321,14 +2321,14 @@
     "id": "inspect-no-id-button",
     "prompt": "How do I click the Save button on http://localhost:8092/settings in a Doc Detective test? It has no id and its text changes with the locale.",
     "workspace": "empty",
-    "expected": "doc-detective-record",
+    "expected": "doc-detective-inspect",
     "accept": [
-      "doc-detective-record",
+      "doc-detective-inspect",
       "agent:doc-detective-specialist"
     ],
     "tags": [
       "inspect",
-      "record-set",
+      "inspect-set",
       "hard",
       "positive"
     ]
@@ -2343,7 +2343,7 @@
     ],
     "tags": [
       "generate",
-      "record-set",
+      "inspect-set",
       "near-miss",
       "hard",
       "positive"
@@ -2359,7 +2359,7 @@
     ],
     "tags": [
       "test",
-      "record-set",
+      "inspect-set",
       "near-miss",
       "hard",
       "positive"
@@ -2375,7 +2375,7 @@
     ],
     "tags": [
       "generate",
-      "record-set",
+      "inspect-set",
       "near-miss",
       "hard",
       "positive"
@@ -2391,7 +2391,7 @@
     ],
     "tags": [
       "generate",
-      "record-set",
+      "inspect-set",
       "near-miss",
       "hard",
       "positive"

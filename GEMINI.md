@@ -14,7 +14,7 @@ Documentation contains testable assertions — promises to users about what happ
 - `/doc-detective-inline <spec> <source>`: Inject test specs into documentation as inline comments
 - `/doc-detective-validate <spec>`: Validate test specification structure
 - `/doc-detective-audit [docs]`: Find documented procedures that no test covers, without running anything
-- `/doc-detective-record <url>`: Find real locators on a live page or app, try steps on them, and save the steps that pass as a spec
+- `/doc-detective-inspect [url] [--input <spec>]`: Find real locators on a live page or app, try steps on them, and save the steps that pass as a spec, or open an existing spec to extend or fix it
 - `/doc-detective-install-github-action [options]`: Install a Doc Detective GitHub Actions workflow for CI
 
 ## Available Scripts

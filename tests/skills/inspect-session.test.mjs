@@ -1,4 +1,4 @@
-// Tests for src/skills/doc-detective-record/scripts/record-session.mjs against a fake record.
+// Tests for src/skills/doc-detective-inspect/scripts/inspect-session.mjs against a fake inspect.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -8,8 +8,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const helper = path.join(here, "../../src/skills/doc-detective-record/scripts/record-session.mjs");
-const fake = path.join(here, "fake-record.mjs");
+const helper = path.join(here, "../../src/skills/doc-detective-inspect/scripts/inspect-session.mjs");
+const fake = path.join(here, "fake-inspect.mjs");
 
 function run(args, env = {}) {
   const started = Date.now();
@@ -26,14 +26,14 @@ const gone = async (handle) => {
   return !fs.existsSync(dirOf(handle));
 };
 
-describe("record-session.mjs", function () {
+describe("inspect-session.mjs", function () {
   this.timeout(30000);
 
   it("keeps one session across commands and cleans up on close", async () => {
     const start = run(["start", "http://localhost/x", "-o", "x.spec.json"]);
     assert.equal(start.code, 0, start.err);
     const handle = start.out;
-    assert.match(handle, /^dd-record-session-/);
+    assert.match(handle, /^dd-inspect-session-/);
     assert.ok(fs.existsSync(dirOf(handle)));
 
     const first = run(["send", handle, '{"id":1,"op":"query","elementText":"Café ✓"}']);
@@ -51,25 +51,25 @@ describe("record-session.mjs", function () {
     assert.equal(run(["send", handle, '{"op":"tree"}']).code, 1);
   });
 
-  it("exits nonzero with record's stderr when record exits before ready", () => {
-    const r = run(["start", "http://localhost/x"], { FAKE_RECORD: "exit" });
+  it("exits nonzero with inspect's stderr when inspect exits before ready", () => {
+    const r = run(["start", "http://localhost/x"], { FAKE_INSPECT: "exit" });
     assert.equal(r.code, 1);
     assert.match(r.err, /fake failure/);
     assert.match(r.err, /exited before it was ready/);
     assert.ok(r.ms < 10000);
   });
 
-  it("exits nonzero when record isn't ready by the deadline", () => {
-    const r = run(["start", "http://localhost/x", "--timeout-s", "1"], { FAKE_RECORD: "hang" });
+  it("exits nonzero when inspect isn't ready by the deadline", () => {
+    const r = run(["start", "http://localhost/x", "--timeout-s", "1"], { FAKE_INSPECT: "hang" });
     assert.equal(r.code, 1);
     assert.match(r.err, /wasn't ready within 1 s/);
   });
 
-  it("send exits nonzero fast after record exits, and the folder goes", async () => {
+  it("send exits nonzero fast after inspect exits, and the folder goes", async () => {
     const handle = run(["start", "http://localhost/x"]).out;
     const crash = run(["send", handle, '{"op":"crash"}']);
     assert.equal(crash.code, 1);
-    assert.match(crash.err, /record exited/);
+    assert.match(crash.err, /inspect exited/);
     assert.match(crash.err, /fake crash/);
     assert.ok(await gone(handle));
     const after = run(["send", handle, '{"op":"tree"}']);
@@ -145,30 +145,30 @@ describe("record-session.mjs", function () {
     assert.ok(await gone(handle));
   });
 
-  it("close returns only after record stops and the folder is gone", () => {
-    const handle = run(["start", "http://localhost/x"], { FAKE_RECORD: "linger" }).out;
-    const close = run(["close", handle], { FAKE_RECORD: "linger" });
+  it("close returns only after inspect stops and the folder is gone", () => {
+    const handle = run(["start", "http://localhost/x"], { FAKE_INSPECT: "linger" }).out;
+    const close = run(["close", handle], { FAKE_INSPECT: "linger" });
     assert.equal(close.code, 0, close.err);
     assert.ok(!fs.existsSync(dirOf(handle)), "the folder is gone when close returns");
   });
 
-  it("at the shutdown deadline, close stops record and confirms it exited before it returns", () => {
-    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-record-test-")), "pid");
-    const env = { FAKE_RECORD: "stuck", FAKE_PID_FILE: pidFile };
+  it("at the shutdown deadline, close stops inspect and confirms it exited before it returns", () => {
+    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-inspect-test-")), "pid");
+    const env = { FAKE_INSPECT: "stuck", FAKE_PID_FILE: pidFile };
     const handle = run(["start", "http://localhost/x"], env).out;
     const pid = Number(fs.readFileSync(pidFile, "utf8"));
     const close = run(["close", handle], env);
     assert.equal(close.code, 0, close.err);
     assert.ok(close.ms >= 4500, `close waited for the deadline (${close.ms} ms)`);
     assert.ok(!fs.existsSync(dirOf(handle)), "the folder is gone when close returns");
-    assert.throws(() => process.kill(pid, 0), "record is gone when close returns");
+    assert.throws(() => process.kill(pid, 0), "inspect is gone when close returns");
     fs.rmSync(path.dirname(pidFile), { recursive: true, force: true });
   });
 
-  it("stops record's process group when record exits on its own (POSIX)", async function () {
+  it("stops inspect's process group when inspect exits on its own (POSIX)", async function () {
     if (process.platform === "win32") this.skip(); // taskkill on a stale PID could hit another process
-    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-record-test-")), "pid");
-    const handle = run(["start", "http://localhost/x"], { FAKE_RECORD: "orphan", FAKE_PID_FILE: pidFile }).out;
+    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-inspect-test-")), "pid");
+    const handle = run(["start", "http://localhost/x"], { FAKE_INSPECT: "orphan", FAKE_PID_FILE: pidFile }).out;
     const kid = Number(fs.readFileSync(pidFile, "utf8"));
     run(["send", handle, '{"op":"crash"}']);
     assert.ok(await gone(handle));
