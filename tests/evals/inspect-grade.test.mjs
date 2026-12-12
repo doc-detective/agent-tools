@@ -250,6 +250,9 @@ describe('inspect expected steps', () => {
     // Alternatives in a digit group are the same check when one of them needs a digit.
     assert.equal(stdio('/^v(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/'), 1);
     assert.equal(stdio('/^v(?:\\d|\\d\\d)\\.(?:\\d|\\d\\d)/'), 1);
+    // An alternative that allows an empty component also matches `v.`.
+    for (const re of ['/^v(\\d+|\\d*)\\.(\\d+|\\d*)(?:\\.\\d+)?$/', '/^v(\\d+|)\\.(\\d+)/', '/^v(?:\\d+)?\\.\\d+/'])
+      assert.ok(stdio(re) < 1, re);
   });
 
   it('case 11 accepts a regex on the button text for the left click, and rejects a click on another button', () => {
