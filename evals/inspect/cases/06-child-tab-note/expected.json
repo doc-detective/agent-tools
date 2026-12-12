@@ -1,0 +1,42 @@
+{
+  "tags": [
+    "multi-tab",
+    "type",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "multi-tab",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "open-link",
+        "open child in new tab"
+      ],
+      "note": "Open the child tab."
+    },
+    {
+      "stepType": "find",
+      "match": "page linked",
+      "note": "The new tab is the linked child."
+    },
+    {
+      "stepType": "type",
+      "match": "note one",
+      "note": "Type in the child tab."
+    },
+    {
+      "stepType": "find",
+      "match": "note one",
+      "note": "The echo shows it."
+    },
+    {
+      "stepType": "find",
+      "match": "multi-tab home",
+      "note": "The first tab is unchanged."
+    }
+  ]
+}

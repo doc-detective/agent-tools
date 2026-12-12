@@ -1,0 +1,1 @@
+On http://localhost:8092/ fill in the form: Text Input `Grace Hopper`, Password Input `correct-horse-battery`, and Email Input `grace@example.com`. Then pick Option 3 in the radio buttons and Option 2 in the Dropdown Select. The test should check that the radio and the dropdown hold those choices. Save it to `tests/04-profile-with-password.spec.json`.

@@ -1,0 +1,54 @@
+{
+  "tests": [
+    {
+      "testId": "mfa-sign-in",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/login"
+        },
+        {
+          "type": {
+            "keys": "reader",
+            "selector": "#user"
+          }
+        },
+        {
+          "type": {
+            "keys": "$PASSWORD",
+            "selector": "#password"
+          }
+        },
+        {
+          "click": {
+            "selector": "#sign-in"
+          }
+        },
+        {
+          "find": {
+            "selector": "#code"
+          }
+        },
+        {
+          "runShell": "echo code",
+          "variables": {
+            "MFA_CODE": "totp(\"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\")"
+          }
+        },
+        {
+          "type": {
+            "keys": "$MFA_CODE",
+            "selector": "#code"
+          }
+        },
+        {
+          "click": {
+            "selector": "#verify"
+          }
+        },
+        {
+          "find": "Signed in"
+        }
+      ]
+    }
+  ]
+}

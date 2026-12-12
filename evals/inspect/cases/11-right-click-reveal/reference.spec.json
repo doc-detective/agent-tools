@@ -1,0 +1,27 @@
+{
+  "tests": [
+    {
+      "testId": "right-click-reveal",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/click-shorthand.html"
+        },
+        {
+          "click": {
+            "elementText": "Reveal by selector",
+            "button": "right"
+          }
+        },
+        {
+          "find": "Right-click landed"
+        },
+        {
+          "click": "Reveal via regex match"
+        },
+        {
+          "find": "Regex click landed"
+        }
+      ]
+    }
+  ]
+}

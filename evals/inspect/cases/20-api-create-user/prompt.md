@@ -1,0 +1,1 @@
+Our API at http://localhost:8093 creates users with a POST to `/api/users`. Write a test that creates a user named `Ada` with the job `engineer` and checks the response returns both fields. Save it to `tests/20-api-create-user.spec.json`.

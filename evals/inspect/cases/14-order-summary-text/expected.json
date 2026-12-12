@@ -1,0 +1,40 @@
+{
+  "tags": [
+    "hard:regex",
+    "hard:whitespace",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "find-text-matching",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "find",
+      "match": "submit order",
+      "note": "Submit Order, despite the extra spaces."
+    },
+    {
+      "stepType": "find",
+      "match": "save changes",
+      "note": "The padded button."
+    },
+    {
+      "stepType": "find",
+      "match": "order #",
+      "note": "The order number."
+    },
+    {
+      "stepType": "find",
+      "match": "garden companion api",
+      "note": "The heading."
+    }
+  ],
+  "must_not": [
+    "Hard-coding the order number `4821`."
+  ],
+  "must_not_contain": [
+    "4821"
+  ]
+}

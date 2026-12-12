@@ -1,0 +1,27 @@
+{
+  "tags": [
+    "no-browser",
+    "http"
+  ],
+  "steps": [
+    {
+      "stepType": "httpRequest",
+      "match": [
+        "localhost:8093/api/users",
+        "ada",
+        "engineer"
+      ],
+      "fields": {
+        "method": "^(post|POST)$",
+        "request.body.name": "^Ada$",
+        "request.body.job": "^engineer$",
+        "response.body.name": "^Ada$",
+        "response.body.job": "^engineer$"
+      },
+      "note": "POST the user and check the response."
+    }
+  ],
+  "must_not": [
+    "Opening a browser."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "tests": [
+    {
+      "testId": "order-summary-text",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/find-text-matching.html"
+        },
+        {
+          "find": "Submit Order"
+        },
+        {
+          "find": {
+            "selector": "button",
+            "elementText": "Save changes"
+          }
+        },
+        {
+          "find": "/Order #\\d{4}/"
+        },
+        {
+          "find": "Garden companion API"
+        }
+      ]
+    }
+  ]
+}

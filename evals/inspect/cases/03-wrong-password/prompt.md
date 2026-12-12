@@ -1,0 +1,1 @@
+I need a test for the failure path of http://localhost:8092/login. Sign in as `reader` with the wrong password `letmein-123` and check that the page says the user or password is wrong. Save it to `tests/03-wrong-password.spec.json`.

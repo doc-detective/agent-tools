@@ -1,0 +1,1 @@
+Write a Doc Detective test for the sign-in fields on http://localhost:8092/enhanced-elements.html. It should enter the username `kittens` and the password `meow-mix-42`, put `you@example.com` in the email field under "Complex Combined Criteria", and press Login Submit. Save it to `tests/01-kitten-sign-in.spec.json`.

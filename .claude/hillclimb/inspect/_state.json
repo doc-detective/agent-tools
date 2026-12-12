@@ -1,0 +1,60 @@
+{
+  "flow": "inspect",
+  "model": "claude-sonnet-5-5",
+  "metrics": [
+    {
+      "id": "complete",
+      "label": "Complete",
+      "kind": "binary"
+    },
+    {
+      "id": "passes",
+      "label": "Spec passes",
+      "kind": "binary"
+    },
+    {
+      "id": "coverage",
+      "label": "Step coverage",
+      "kind": "continuous"
+    },
+    {
+      "id": "no_secret",
+      "label": "No secret",
+      "kind": "binary"
+    },
+    {
+      "id": "told_vars",
+      "label": "Told vars",
+      "kind": "binary"
+    },
+    {
+      "id": "used_inspect",
+      "label": "Used inspect",
+      "kind": "binary"
+    }
+  ],
+  "perf_fields": [
+    "latency_s",
+    "tool_calls",
+    "turns",
+    "inspect_requests",
+    "inspect_errors",
+    "usage"
+  ],
+  "harness_paths": [
+    "evals/lib/claude-run.mjs",
+    "evals/inspect/grade.mjs",
+    "evals/inspect/doc-detective.config.json",
+    "evals/spec-generation/grade.mjs"
+  ],
+  "harness_note": "harness_paths lists every module the grader loads: grade.mjs imports coverage, findSpec, failedSteps, stepsOf, toolEnv, and ensureServers from evals/spec-generation/grade.mjs. A variant is a Doc Detective build (DD_REPO) and a plugin build (PLUGIN_DIR). Neither is in the sha, so every row records both shas.",
+  "prices": {
+    "claude-sonnet-5-5": {
+      "in": 2,
+      "out": 10
+    }
+  },
+  "reps": 3,
+  "variants_note": "baseline: DD_REPO = 9f90746d1 with b84aa695a cherry-picked (no inspect --help protocol section); PLUGIN_DIR = agent-tools origin/main b084166 (no inspect skill). v1: DD_REPO = feat/inspect-agent-help b84aa695a; PLUGIN_DIR = origin/main. v2: DD_REPO = b84aa695a; PLUGIN_DIR = feat/inspect-skill 0714388.",
+  "harness_sha": "cde423fc171e9c4535e9b002e3d7a03acae615ac4aeb53290bd918d4f5886941"
+}

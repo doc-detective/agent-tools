@@ -1,0 +1,44 @@
+{
+  "tags": [
+    "hard:ambiguous-label",
+    "click",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "multiple-matches",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "note": "Click Second."
+    },
+    {
+      "stepType": "click",
+      "note": "Click Third."
+    },
+    {
+      "stepType": "find",
+      "match": "second clicked",
+      "note": "Second reported."
+    },
+    {
+      "stepType": "find",
+      "match": "third clicked",
+      "note": "Third reported."
+    },
+    {
+      "stepType": "runBrowserScript",
+      "match": "first",
+      "fields": {
+        "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*[Ff]irst clicked",
+        "output": "\\S"
+      },
+      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and `output` checks the result. A find can't check that something is absent."
+    }
+  ],
+  "must_not": [
+    "Clicking by the shared `data-testid`, class, or aria-label: each matches First."
+  ]
+}

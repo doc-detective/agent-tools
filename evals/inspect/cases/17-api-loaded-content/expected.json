@@ -1,0 +1,21 @@
+{
+  "tags": [
+    "wait",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "waituntil-test-network",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "find",
+      "match": "content loaded from api",
+      "note": "The loaded state."
+    }
+  ],
+  "must_not": [
+    "Asserting the transient `Loading...` text."
+  ]
+}

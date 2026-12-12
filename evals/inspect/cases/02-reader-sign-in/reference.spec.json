@@ -1,0 +1,37 @@
+{
+  "tests": [
+    {
+      "testId": "reader-sign-in",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/login"
+        },
+        {
+          "type": {
+            "keys": "reader",
+            "selector": "#user"
+          }
+        },
+        {
+          "type": {
+            "keys": "$PASSWORD",
+            "selector": "#password"
+          }
+        },
+        {
+          "click": {
+            "selector": "#sign-in"
+          }
+        },
+        {
+          "find": {
+            "selector": "#code"
+          }
+        },
+        {
+          "find": "Verify"
+        }
+      ]
+    }
+  ]
+}

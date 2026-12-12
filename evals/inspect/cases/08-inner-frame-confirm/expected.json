@@ -1,0 +1,33 @@
+{
+  "tags": [
+    "iframe",
+    "hard:nested-frame",
+    "click"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "iframe-parent",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "confirm",
+        "confirm in the inner frame"
+      ],
+      "fields": {
+        "frame": "."
+      },
+      "note": "Confirm in the nested frame."
+    },
+    {
+      "stepType": "find",
+      "match": "confirmed in the inner frame",
+      "fields": {
+        "frame": "."
+      },
+      "note": "The panel confirms."
+    }
+  ]
+}
