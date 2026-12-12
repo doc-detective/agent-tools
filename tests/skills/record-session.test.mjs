@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -97,6 +98,71 @@ describe("record-session.mjs", function () {
     assert.equal(JSON.parse(r.stdout).id, 9, r.stderr);
     run(["close", handle]);
     assert.ok(await gone(handle));
+  });
+
+  it("keeps text outside ASCII intact across socket chunks", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const text = "é✓".repeat(60000);
+    const r = spawnSync(process.execPath, [helper, "send", handle, "-"], {
+      input: JSON.stringify({ id: 1, op: "query", elementText: text }),
+      encoding: "utf8",
+      env: { ...process.env, DOC_DETECTIVE_BIN: fake },
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(JSON.parse(r.stdout).result.echo.elementText === text, "the reply keeps every character");
+    run(["close", handle]);
+    assert.ok(await gone(handle));
+  });
+
+  it("rejects a send with no request once `--timeout-s` is read", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const r = run(["send", handle, "--timeout-s", "1"]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /Usage/);
+    assert.equal(JSON.parse(run(["send", handle, '{"id":3,"op":"tree"}']).out).id, 3, "the session still works");
+    run(["close", handle]);
+    assert.ok(await gone(handle));
+  });
+
+  it("answers a null or non-object message without ending the session", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const { port } = JSON.parse(fs.readFileSync(path.join(dirOf(handle), "session.json"), "utf8"));
+    for (const raw of ["null", "42", '"x"']) {
+      const reply = await new Promise((resolve, reject) => {
+        const s = net.connect(port, "127.0.0.1");
+        let out = "";
+        s.setEncoding("utf8");
+        s.on("data", (d) => { out += d; });
+        s.on("end", () => resolve(out));
+        s.on("error", reject);
+        s.write(raw + "\n");
+      });
+      assert.match(JSON.parse(reply).error, /Couldn't read the message/, raw);
+    }
+    assert.equal(JSON.parse(run(["send", handle, '{"id":4,"op":"tree"}']).out).id, 4, "the session still works");
+    run(["close", handle]);
+    assert.ok(await gone(handle));
+  });
+
+  it("close returns only after record stops and the folder is gone", () => {
+    const handle = run(["start", "http://localhost/x"], { FAKE_RECORD: "linger" }).out;
+    const close = run(["close", handle], { FAKE_RECORD: "linger" });
+    assert.equal(close.code, 0, close.err);
+    assert.ok(!fs.existsSync(dirOf(handle)), "the folder is gone when close returns");
+  });
+
+  it("stops record's process group when record exits on its own (POSIX)", async function () {
+    if (process.platform === "win32") this.skip(); // taskkill on a stale PID could hit another process
+    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-record-test-")), "pid");
+    const handle = run(["start", "http://localhost/x"], { FAKE_RECORD: "orphan", FAKE_PID_FILE: pidFile }).out;
+    const kid = Number(fs.readFileSync(pidFile, "utf8"));
+    run(["send", handle, '{"op":"crash"}']);
+    assert.ok(await gone(handle));
+    const alive = () => { try { process.kill(kid, 0); return true; } catch { return false; } };
+    for (let i = 0; i < 20 && alive(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(!alive(), "the group's other process is stopped");
+    fs.rmSync(path.dirname(pidFile), { recursive: true, force: true });
   });
 
   it("rejects a handle that isn't one `start` printed", () => {

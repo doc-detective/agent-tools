@@ -83,7 +83,7 @@ node <skill>/scripts/record-session.mjs close <handle>
 - Add `--timeout-s <seconds>` to any command to change its wait.
 - A command that fails exits nonzero and prints `record`'s log, which says why. That covers `record` exiting, a missed deadline, and an `-o` file that already exists.
 
-Requests go to `record` over a local socket, so a password in a request never reaches the disk. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason.
+The helper passes requests to `record` over a local socket and writes no request files. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason. A password you type in a request is still part of the shell command. A shell history or an agent transcript that logs commands can keep it. That's separate from the saved spec, which keeps `$PASSWORD` instead of the value.
 
 **PowerShell.** Windows PowerShell 5.1 strips the double quotes from a JSON argument. Pipe the request in, and pass `-` in its place. Set UTF-8 first so text outside ASCII reaches `record` intact.
 

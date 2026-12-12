@@ -56,9 +56,12 @@ function recordCommand(args) {
 }
 
 function killTree(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return;
-  if (process.platform === "win32") spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true });
-  else {
+  if (process.platform === "win32") {
+    // taskkill on a stale PID could stop an unrelated process.
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], { windowsHide: true });
+  } else {
+    // The group outlives its leader: Chrome may still run after record exits.
     try { process.kill(-child.pid, "SIGKILL"); } catch { try { child.kill("SIGKILL"); } catch {} }
   }
 }
@@ -94,6 +97,7 @@ function serve(dir, timeoutS, recordArgs) {
   child.stdin.on("error", () => {});
   child.stderr.on("data", (d) => { log = (log + d).slice(-LOG_LIMIT); });
   const server = net.createServer(onConnection);
+  let closeReply = null; // the close reply waits until record has stopped and the folder is gone
 
   function end(code) {
     if (ended) return;
@@ -102,6 +106,7 @@ function serve(dir, timeoutS, recordArgs) {
     while (pending.length) pending.shift()({ error: "Couldn't get a reply: record exited.", log, exited: true });
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
+    closeReply?.();
     setTimeout(() => process.exit(code), 100).unref();
   }
 
@@ -144,7 +149,8 @@ function serve(dir, timeoutS, recordArgs) {
     lines.once("line", (raw) => {
       const answer = (value) => socket.end(JSON.stringify(value) + "\n");
       let msg;
-      try { msg = JSON.parse(raw); } catch { return answer({ error: "Couldn't read the message." }); }
+      try { msg = JSON.parse(raw); } catch {}
+      if (!msg || typeof msg !== "object") return answer({ error: "Couldn't read the message." });
       const given = Buffer.from(String(msg.token));
       if (given.length !== token.length || !crypto.timingSafeEqual(given, Buffer.from(token)))
         return answer({ error: "Couldn't use the session: the token doesn't match." });
@@ -158,11 +164,11 @@ function serve(dir, timeoutS, recordArgs) {
       pending.push((result) => {
         if (done) return;
         clearTimeout(timer);
-        answer(result);
-        if (msg.close) {
-          child.stdin.end();
-          setTimeout(() => end(0), 5000).unref();
-        }
+        if (!msg.close) return answer(result);
+        // Reply once record has stopped (end() runs on its exit), or at the shutdown deadline.
+        closeReply = () => answer(result);
+        child.stdin.end();
+        setTimeout(() => end(0), 5000).unref();
       });
       child.stdin.write(String(msg.request).replace(/[\r\n]+/g, " ") + "\n");
     });
@@ -224,28 +230,29 @@ function talk(handle, request, timeoutS, close) {
     if (close) { fs.rmSync(dir, { recursive: true, force: true }); process.exit(0); } // server already gone
     fail(`Couldn't reach the session \`${handle}\`. It ended.`);
   });
+  socket.setEncoding("utf8"); // a character split across chunks stays whole
   socket.on("data", (d) => { out += d; });
   socket.on("end", () => {
     clearTimeout(backstop);
     let result;
     try { result = JSON.parse(out); } catch { fail("Couldn't read the reply from the session server."); }
     if (result.error && !(close && result.exited)) fail(result.error, result.log);
-    process.stdout.write((result.reply ?? "") + "\n");
-    process.exit(0);
+    // Exit once the reply is flushed: a long reply to a pipe would otherwise be cut off.
+    process.stdout.write((result.reply ?? "") + "\n", () => process.exit(0));
   });
   socket.write(JSON.stringify({ token: session.token, request, timeoutS, close }) + "\n");
 }
 
 const [command, ...rest] = process.argv.slice(2);
+// Read `--timeout-s` first, so the count below is of the handle and the request alone.
+const timeoutS = ["send", "close"].includes(command) ? takeTimeout(rest, 30) : 0;
 if (command === "__serve") serve(rest[0], Number(rest[1]), rest.slice(2));
 else if (command === "start") start(rest);
 else if (command === "send" && rest.length >= 2) {
-  const timeoutS = takeTimeout(rest, 30);
   // `-` reads the request from stdin: Windows PowerShell 5.1 strips the quotes from JSON arguments.
   const request = rest[1] === "-" ? fs.readFileSync(0, "utf8").replace(/^\uFEFF/, "").trim() : rest[1];
   talk(rest[0], request, timeoutS, false);
 } else if (command === "close" && rest.length >= 1) {
-  const timeoutS = takeTimeout(rest, 30);
   talk(rest[0], JSON.stringify({ op: "close" }), timeoutS, true);
 } else {
   fail("Usage: record-session.mjs start <url> -o <file> | send <handle> '<json>' | close <handle>. Add `--timeout-s <n>` to change the wait.");

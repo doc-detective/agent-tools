@@ -1,6 +1,10 @@
 // A stand-in for `doc-detective record --stdio`, so the helper's tests run without Chrome.
 // FAKE_RECORD=exit: exit before ready. FAKE_RECORD=hang: never get ready.
+// FAKE_RECORD=linger: on close, reply and then exit 1.5 s later.
+// FAKE_RECORD=orphan: start a child in its own process group, write its pid to FAKE_PID_FILE.
 // Requests: {"op":"slow"} replies after 2 s, {"op":"crash"} exits, {"op":"close"} replies and exits.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
 import readline from "node:readline";
 
 const mode = process.env.FAKE_RECORD;
@@ -13,6 +17,10 @@ if (mode === "exit") {
   process.stderr.write("Couldn't open the page: fake failure.\n");
   process.exit(1);
 }
+if (mode === "orphan") {
+  const kid = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  fs.writeFileSync(process.env.FAKE_PID_FILE, String(kid.pid));
+}
 if (mode === "hang") setInterval(() => {}, 1000);
 else {
   process.stdout.write(JSON.stringify({ event: "ready" }) + "\n");
@@ -24,6 +32,6 @@ else {
       process.exit(3);
     }
     process.stdout.write(JSON.stringify({ id: request.id ?? null, ok: true, result: { echo: request } }) + "\n");
-    if (request.op === "close") process.exit(0);
+    if (request.op === "close") setTimeout(() => process.exit(0), mode === "linger" ? 1500 : 0);
   }
 }
