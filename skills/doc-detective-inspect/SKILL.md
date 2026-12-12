@@ -1,27 +1,28 @@
 ---
 name: doc-detective-inspect
-description: 'Build a Doc Detective test from a live web page or app by driving `doc-detective inspect --stdio`: find real locators, run each step, and save the steps that pass as a spec. Use when writing or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
+description: 'Build or extend a Doc Detective test on a live web page or app by driving `doc-detective inspect --stdio`: find real locators, run each step, and save the steps that pass as a spec. It also opens an existing spec, runs it to where new steps belong, adds them there, and fixes a step that fails. Use when writing, extending, or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
 metadata:
   version: '3.5.1'
   organization: Doc Detective
   date: December 2026
-  abstract: Find elements on a live page or app with `doc-detective inspect --stdio`, try steps on them, and save the steps that pass as a spec.
+  abstract: Find elements on a live page or app with `doc-detective inspect --stdio`, try steps on them, and save the steps that pass as a spec, new or opened with `--input`.
   references: https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
 ---
 
-# Record a Test from a Page or App
+# Build or Extend a Test on a Page or App
 
 **Skill:** `doc-detective:doc-detective-inspect`
 
 ## Goal
 
-Write test steps whose locators match the real page. `doc-detective inspect --stdio` opens the page or app, shows its elements, rates locators, and runs each step as you send it. It keeps the steps that pass and saves them as a spec. A guessed selector fails at the first run, so look before you write.
+Write test steps whose locators match the real page. `doc-detective inspect --stdio` opens the page or app, shows its elements, rates locators, and runs each step as you send it. It keeps the steps that pass and saves them as a spec. It also opens an existing spec, so you can run it to the point where new steps belong, or to the step that fails. A guessed selector fails at the first run, so look before you write.
 
 ## Usage
 
 ```bash
 /doc-detective-inspect <url> [--output <file>]
+/doc-detective-inspect --input <spec> [--test <testId>] [--output <file>]
 ```
 
 ## When not to use it
@@ -31,30 +32,57 @@ Write test steps whose locators match the real page. `doc-detective inspect --st
 
 ## The protocol
 
-Run `npx doc-detective inspect --help` first. Its "Agent protocol" section is the full reference for every op and field. If the help has no "Agent protocol" section, the installed Doc Detective can't run `inspect --stdio`. Say so, and write locators from the page source.
+Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" section is the full reference for every op and field. If the help has no such section, or lacks `run` and `use`, the installed Doc Detective can't do what this skill describes. Say so, and write locators from the page source.
 
-- Start it with the page and the file to save: `npx doc-detective inspect <url> --stdio -o <file>`. The file must not exist yet. With no URL, open a surface with `{"op":"start","surface":{...}}`.
-- The first line out is `{"event":"ready"}`. Each request then gets one reply line, in order. `id` is optional and comes back as sent.
+- **A new test:** `npx doc-detective inspect <url> --stdio -o <file>`. The file must not exist yet. The URL becomes the test's first step, a `goTo`. With no URL, open a surface with `{"op":"start","surface":{...}}`.
+- **An existing spec:** `npx doc-detective inspect --input <spec> --stdio`, with `--test <testId>` to choose a test. `save` overwrites the `--input` file unless you pass `-o` with a file that doesn't exist yet. A URL or `--app` opens without adding a step, because the test has its own.
+- The first line out lists the tests and the chosen one: `{"event":"ready","tests":[{"testId":"cart","steps":5}],"test":"cart"}`. A test with no `testId` is `"Test N"`. `test` is null when the spec has several and you gave no `--test`. Send `{"op":"use","test":"cart"}` then. It runs nothing and returns the test's `steps`.
+- Nothing runs on open, not even an opening `goTo`. You choose what runs.
+- Each request then gets one reply line, in order. `id` is optional and comes back as sent.
 - `{"ok":false,"message":"..."}` means the request failed. The session stays open.
-- A `ref` such as `e12` comes from `tree` or `query`. It goes stale after the next `do` or `start`, so query again.
+- Step indexes start at 0.
+- A `ref` such as `e12` comes from `tree` or `query`. It lasts until the next `tree` or `query`, on any surface, or until a step runs or a surface starts. Use refs from your latest `tree` or `query` only.
 
-## The loop
+## Build a new test
 
 1. **Look.** Send `tree` for the page's structure, or `query` with `elementText`, `elementTestId`, or `selector` to find one element.
 2. **Pick a locator.** Send `suggest` with the element's `ref`. Use `locator`, the best-rated one. Its `groups` list the steps you can run on the element. Prefer the ones marked `recommended`.
-3. **Run the step.** Send `do` with the step. A passing step is kept. To try a step without keeping it, add `"add": false`.
+3. **Run the step.** Send `do` with the step. A passing step is kept, at the end of the test. To try a step without keeping it, add `"add": false`.
 4. **Check where you are.** After a click or `goTo` that changes the page, read `url` and `title` in the `do` reply before the next step.
-5. **Save and close.** `save` writes the spec and returns `output`, `steps`, and `variables`. `steps` returns the spec without writing it. `close` ends the session and deletes any `screenshot` files.
+5. **Save and close.** `save` writes the spec and returns `output`, `steps`, `added`, and `variables`. `steps` returns the spec without writing it. `close` ends the session and deletes any `screenshot` files.
 
-Type the real password when the page needs one. The spec keeps a variable such as `$PASSWORD` instead of the value, and `variables` lists it. Tell the user to set that environment variable before running the test.
+Type the real password when the page needs one. The spec keeps a variable such as `$PASSWORD` instead of the value, and `do` and `save` list it in `variables`. Tell the user to set that environment variable before running the test.
 
-## Worked example
+## Extend or fix an existing test
+
+A new step only works if the page is in the state the steps before it leave it in. So run the test to the point where the new steps go, then add them there.
+
+1. **Read the test.** Check `ready`'s `test`, and send `use` if it's null. `use` and `steps` return the test's steps. Find the index where the new steps belong.
+2. **Decide what to run.**
+   - For new steps before step N, send `{"op":"run","to":N}`. It runs up to step N and pauses before it.
+   - For new steps at the end, send `{"op":"run"}`. It runs to the end.
+   - Run nothing when the new steps don't depend on the page. Also run nothing when earlier steps have side effects you don't want again, such as an `httpRequest` that creates a record. Send `do` with `"at":N` instead.
+3. **Read the `run` reply.** `status` is `"paused"`, `"failed"`, or `"done"`. `next` is the step that runs next, or null when the run is over. `ran` lists each step's `index`, `status`, and on failure `message`. On a page, `url` and `title` say where the run left it.
+4. **Add steps.** Look, pick a locator, and `do`, as for a new test. A kept step goes to `at` when you give it. Otherwise it goes before the next step during a run, and at the end after the run is done. A step you add during a run has already run, so `next` moves past it.
+5. **Fix a step that fails.** `run` stops with `status` `"failed"` and `next` on the failing step. The page is where that step runs, so look and `suggest` there. Send `{"op":"edit","index":N,"step":{...}}` with the fixed step, then `{"op":"step"}` to retry it. `{"op":"remove","index":N}` deletes a step that shouldn't be there, and returns the new count as `steps`. Then `run` again to check the rest.
+6. **Save.** `save` writes the whole spec, every test and field as it was read, with this test's steps changed. `added` counts the steps added this session. Report the steps you added and the steps you fixed.
+
+More run control:
+
+- `{"op":"step"}` runs the next step only.
+- `{"op":"breakpoints","set":[2,5]}` pauses `run` before those steps, and returns `breakpoints`.
+- `{"op":"seek","index":0}` makes step 0 the next step, running nothing. `"index":null` ends the run, so a `do` goes at the end. Seeking doesn't undo what earlier steps did to the page.
+- `steps` adds `test`, `next`, `breakpoints`, and `results`, each run step's `"pass"` or `"fail"`.
+
+## Worked examples
 
 Lines starting with `>` are requests. The others are replies, shortened.
 
+A new test:
+
 ```text
 $ npx doc-detective inspect http://localhost:8092/enhanced-elements.html --stdio -o login.spec.json
-{"event":"ready"}
+{"event":"ready","tests":[{"steps":1}],"test":"Test 1"}
 > {"id":1,"op":"query","selector":"input"}
 {"id":1,"ok":true,"result":[...,{"ref":"e16","matches":5,"element":{"ref":"e16","role":"input","testId":"password-field",...}},...]}
 > {"id":2,"op":"suggest","ref":"e16"}
@@ -68,12 +96,37 @@ $ npx doc-detective inspect http://localhost:8092/enhanced-elements.html --stdio
 > {"id":6,"op":"do","step":{"click":{"elementTestId":"login-form-submit"}}}
 {"id":6,"ok":true,"result":{"status":"PASS","index":3,...}}
 > {"id":7,"op":"save"}
-{"id":7,"ok":true,"result":{"output":"/work/login.spec.json","steps":4,"variables":["PASSWORD"]}}
+{"id":7,"ok":true,"result":{"output":"/work/login.spec.json","steps":4,"added":4,"variables":["PASSWORD"]}}
 > {"id":8,"op":"close"}
 {"id":8,"ok":true,"result":{}}
 ```
 
 The saved spec starts with the `goTo` step and types `"$PASSWORD"`, not `s3cret`.
+
+An existing test whose step 1 fails, with a password step to add before step 2:
+
+```text
+$ npx doc-detective inspect --input login.spec.json --stdio
+{"event":"ready","tests":[{"testId":"login","steps":3}],"test":"login"}
+> {"id":1,"op":"run","to":2}
+{"id":1,"ok":true,"result":{"status":"failed","next":1,"ran":[{"index":0,"status":"PASS"},{"index":1,"status":"FAIL","message":"Couldn't find an element within `timeout` (5000 ms)."}],"url":"http://localhost:8092/enhanced-elements.html",...}}
+> {"id":2,"op":"query","elementTestId":"username-field"}
+{"id":2,"ok":true,"result":[{"ref":"e15","matches":1,"element":{...}}]}
+> {"id":3,"op":"edit","index":1,"step":{"type":{"keys":"admin","elementTestId":"username-field"}}}
+{"id":3,"ok":true,"result":{"index":1}}
+> {"id":4,"op":"step"}
+{"id":4,"ok":true,"result":{"status":"paused","next":2,"ran":[{"index":1,"status":"PASS"}],...}}
+> {"id":5,"op":"do","step":{"type":{"keys":"s3cret","elementTestId":"password-field"}}}
+{"id":5,"ok":true,"result":{"status":"PASS","index":2,...,"variables":["PASSWORD"]}}
+> {"id":6,"op":"run"}
+{"id":6,"ok":true,"result":{"status":"done","next":null,"ran":[{"index":3,"status":"PASS"}],...}}
+> {"id":7,"op":"save"}
+{"id":7,"ok":true,"result":{"output":"/work/login.spec.json","steps":4,"added":1,"variables":["PASSWORD"]}}
+> {"id":8,"op":"close"}
+{"id":8,"ok":true,"result":{}}
+```
+
+The password step landed before the old step 2, which is now step 3.
 
 ## Drive it from a shell
 
@@ -85,8 +138,8 @@ node <skill>/scripts/inspect-session.mjs send <handle> '{"id":1,"op":"query","el
 node <skill>/scripts/inspect-session.mjs close <handle>
 ```
 
-- `start` takes the same arguments as `inspect --stdio`, such as a URL or `--app`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `send` and `close`.
-- `send` sends one request and prints its one reply line. It waits up to 30 seconds.
+- `start` takes the same arguments as `inspect --stdio`, such as a URL, `--app`, or `--input` and `--test`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `send` and `close`. It doesn't print the `ready` line, so after `--input`, send `steps` to read the test.
+- `send` sends one request and prints its one reply line. It waits up to 30 seconds. Give a long `run` more with `--timeout-s`.
 - `close` sends `close`, stops `inspect` and the browser, and deletes the session's temp folder.
 - Add `--timeout-s <seconds>` to any command to change its wait.
 - A command that fails exits nonzero and prints `inspect`'s log, which says why. That covers `inspect` exiting, a missed deadline, and an `-o` file that already exists.
@@ -116,9 +169,9 @@ In PowerShell, set `$env:PASSWORD` first. Report the result to the user, and tel
 
 ## Done when
 
-- Every step in the spec passed in `inspect`.
+- Every step you added or changed passed in `inspect`.
 - `doc-detective run` passed the saved spec.
-- The user knows which environment variables to set.
+- The user knows which steps changed and which environment variables to set.
 
 ## Related commands
 
