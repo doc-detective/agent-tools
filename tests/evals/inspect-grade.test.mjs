@@ -141,6 +141,13 @@ describe('inspect expected steps', () => {
     assert.equal(ternary(`return ${msgs}.includes('First clicked') === false;`, 'true'), 1);
     assert.ok(ternary(`return ${msgs}.includes('First clicked') === false;`, 'false') < 1);
     assert.ok(ternary(`return ${msgs}.includes('First clicked') === true;`, 'true') < 1);
+    // Comparing it to true is the plain check, so its output is `false`.
+    for (const cmp of ['=== true', '== true', '!== false', '!= false']) {
+      assert.equal(ternary(`return ${msgs}.includes('First clicked') ${cmp};`, 'false'), 1, cmp);
+      assert.ok(ternary(`return ${msgs}.includes('First clicked') ${cmp};`, 'true') < 1, cmp);
+    }
+    for (const cmp of ['=== false', '== false', '!== true', '!= true'])
+      assert.ok(ternary(`return ${msgs}.includes('First clicked') ${cmp};`, 'false') < 1, cmp);
   });
 
   it('case 14 needs a four-digit pattern for the order number', () => {
@@ -237,6 +244,12 @@ describe('inspect expected steps', () => {
     assert.ok(stdio('/[^\\d]*\\.\\d+/') < 1);
     assert.ok(stdio('/[^0-9]*\\.\\d+/') < 1);
     assert.ok(stdio('/[^0123456789]*\\.\\d+/') < 1);
+    // Each component needs a digit: these also match `v.`.
+    for (const re of ['/^v\\d*\\.\\d*/', '/^v\\d*\\.\\d+/', '/^v\\d+\\.\\d*/', '/^v\\d?\\.\\d?/', '/^v\\d{0,3}\\.\\d{0,3}/', '/^v(\\d*)\\.(\\d*)/'])
+      assert.ok(stdio(re) < 1, re);
+    // Alternatives in a digit group are the same check when one of them needs a digit.
+    assert.equal(stdio('/^v(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$/'), 1);
+    assert.equal(stdio('/^v(?:\\d|\\d\\d)\\.(?:\\d|\\d\\d)/'), 1);
   });
 
   it('case 11 accepts a regex on the button text for the left click, and rejects a click on another button', () => {

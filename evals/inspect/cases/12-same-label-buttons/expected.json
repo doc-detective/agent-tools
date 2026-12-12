@@ -43,7 +43,7 @@
     {
       "stepType": "runBrowserScript",
       "match": "first",
-      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and its output says the message is absent: `true` from a negated check or one compared to `false`, `false` from a plain one, or, from a ternary, the branch that doesn't name First. A find can't check that something is absent.",
+      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and its output says the message is absent: `true` from a negated check or one compared to `false`, `false` from a plain one or one compared to `true`, or, from a ternary, the branch that doesn't name First. A find can't check that something is absent.",
       "any_of": [
         {
           "fields": {
@@ -53,7 +53,7 @@
         },
         {
           "fields": {
-            "script": "^(?=[\\s\\S]*\\bdocument\\b)(?![\\s\\S]*![^;]*[Ff]irst clicked)(?![\\s\\S]*[Ff]irst clicked['\"]\\s*\\)\\s*[!=]=)[\\s\\S]*[Ff]irst clicked",
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)(?![\\s\\S]*![^;]*[Ff]irst clicked)(?![\\s\\S]*[Ff]irst clicked['\"]\\s*\\)\\s*(?:===?\\s*false|!==?\\s*true)\\b)[\\s\\S]*[Ff]irst clicked",
             "output": "^false$"
           }
         },
