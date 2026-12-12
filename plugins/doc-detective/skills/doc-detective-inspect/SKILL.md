@@ -57,8 +57,10 @@ Type the real password when the page needs one. The spec keeps a variable such a
 To check that something is *not* on the page, use `runBrowserScript`. A `find` only checks that something is there. Have the script return `true` when the thing is absent, and match that with `output`:
 
 ```json
-{ "runBrowserScript": { "script": "return !document.body.innerText.includes('First clicked');", "output": "true" } }
+{ "runBrowserScript": { "script": "return !document.body.textContent.includes('First clicked');", "output": "true" } }
 ```
+
+`textContent` includes hidden elements, which `innerText` skips. To check that something didn't happen, read where the page records it, such as its message container, so a hidden message still counts.
 
 Run it with `do` like any other step. Keep the check when the user asks that something didn't happen or isn't shown. Don't leave it out.
 
