@@ -151,6 +151,8 @@ describe('inspect expected steps', () => {
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival (?:0|[1-9]\\d*)$/' })), 1);
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival 5\\d*$/' })) < 1);
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [56]\\d*$/' })) < 1);
+    // A wildcard doesn't depend on the number either; replay proves it matches the message.
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival .*$/' })), 1);
   });
 
   it('case 19 needs an output check that is a pattern, not the installed version', () => {
