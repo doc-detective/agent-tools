@@ -128,7 +128,7 @@ describe("record-session.mjs", function () {
   it("answers a null or non-object message without ending the session", async () => {
     const handle = run(["start", "http://localhost/x"]).out;
     const { port } = JSON.parse(fs.readFileSync(path.join(dirOf(handle), "session.json"), "utf8"));
-    for (const raw of ["null", "42", '"x"']) {
+    for (const raw of ["null", "42", '"x"', '{"token":{"toString":null}}', '{"token":["a"]}']) {
       const reply = await new Promise((resolve, reject) => {
         const s = net.connect(port, "127.0.0.1");
         let out = "";
@@ -150,6 +150,19 @@ describe("record-session.mjs", function () {
     const close = run(["close", handle], { FAKE_RECORD: "linger" });
     assert.equal(close.code, 0, close.err);
     assert.ok(!fs.existsSync(dirOf(handle)), "the folder is gone when close returns");
+  });
+
+  it("at the shutdown deadline, close stops record and confirms it exited before it returns", () => {
+    const pidFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "dd-record-test-")), "pid");
+    const env = { FAKE_RECORD: "stuck", FAKE_PID_FILE: pidFile };
+    const handle = run(["start", "http://localhost/x"], env).out;
+    const pid = Number(fs.readFileSync(pidFile, "utf8"));
+    const close = run(["close", handle], env);
+    assert.equal(close.code, 0, close.err);
+    assert.ok(close.ms >= 4500, `close waited for the deadline (${close.ms} ms)`);
+    assert.ok(!fs.existsSync(dirOf(handle)), "the folder is gone when close returns");
+    assert.throws(() => process.kill(pid, 0), "record is gone when close returns");
+    fs.rmSync(path.dirname(pidFile), { recursive: true, force: true });
   });
 
   it("stops record's process group when record exits on its own (POSIX)", async function () {

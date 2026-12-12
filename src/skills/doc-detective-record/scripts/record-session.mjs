@@ -105,9 +105,15 @@ function serve(dir, timeoutS, recordArgs) {
     killTree(child);
     while (pending.length) pending.shift()({ error: "Couldn't get a reply: record exited.", log, exited: true });
     server.close();
-    fs.rmSync(dir, { recursive: true, force: true });
-    closeReply?.();
-    setTimeout(() => process.exit(code), 100).unref();
+    // Report close only once record's exit is confirmed; give up 2 s after the kill.
+    const finish = (stopped) => {
+      fs.rmSync(dir, { recursive: true, force: true });
+      closeReply?.(stopped ? null : { error: "Couldn't confirm that record stopped.", log });
+      setTimeout(() => process.exit(code), 100).unref();
+    };
+    if (child.exitCode !== null || child.signalCode !== null) return finish(true);
+    const confirm = setTimeout(() => finish(false), 2000);
+    child.once("exit", () => { clearTimeout(confirm); finish(true); });
   }
 
   const startTimer = setTimeout(() => {
@@ -150,8 +156,8 @@ function serve(dir, timeoutS, recordArgs) {
       const answer = (value) => socket.end(JSON.stringify(value) + "\n");
       let msg;
       try { msg = JSON.parse(raw); } catch {}
-      if (!msg || typeof msg !== "object") return answer({ error: "Couldn't read the message." });
-      const given = Buffer.from(String(msg.token));
+      if (!msg || typeof msg !== "object" || typeof msg.token !== "string") return answer({ error: "Couldn't read the message." });
+      const given = Buffer.from(msg.token);
       if (given.length !== token.length || !crypto.timingSafeEqual(given, Buffer.from(token)))
         return answer({ error: "Couldn't use the session: the token doesn't match." });
       if (ended) return answer({ error: "Couldn't get a reply: record exited.", log });
@@ -166,7 +172,7 @@ function serve(dir, timeoutS, recordArgs) {
         clearTimeout(timer);
         if (!msg.close) return answer(result);
         // Reply once record has stopped (end() runs on its exit), or at the shutdown deadline.
-        closeReply = () => answer(result);
+        closeReply = (error) => answer(error ?? result);
         child.stdin.end();
         setTimeout(() => end(0), 5000).unref();
       });
