@@ -1,6 +1,6 @@
 ---
 name: doc-detective-inspect
-description: 'Build or extend a Doc Detective test on a live web page or app by driving `doc-detective inspect --stdio`: find real locators, run each step, and save the steps that pass as a spec. It also opens an existing spec, runs it to where new steps belong, adds them there, and fixes a step that fails. Use when writing, extending, or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
+description: 'Build or extend a Doc Detective test on a live web page or app by driving `doc-detective inspect --stdio`: find real locators, run each step, and save the steps that pass as a spec. It also opens an existing spec, runs it to where new steps belong, adds them there, and fixes a step that fails. Use when writing, extending, or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not when the user already gave working selectors. For a test with no UI, such as runShell or httpRequest steps, or a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
 metadata:
   version: '3.5.1'
   organization: Doc Detective
@@ -27,7 +27,7 @@ Write test steps whose locators match the real page. `doc-detective inspect --st
 
 ## When not to use it
 
-- The test has no UI, such as `runShell` or `httpRequest` steps.
+- The test has no UI, such as `runShell` or `httpRequest` steps. Use `/doc-detective-generate`, then run the spec as [Confirm the test](#confirm-the-test) says. A `runShell` step checks its output with `stdio`, such as `"stdio": "/^v\\d+\\.\\d+\\.\\d+/"`.
 - The user gave selectors or element text that already work.
 
 ## The protocol
@@ -52,6 +52,15 @@ Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" sec
 5. **Save and close.** `save` writes the spec and returns `output`, `steps`, `added`, and `variables`. `steps` returns the spec without writing it. `close` ends the session and deletes any `screenshot` files.
 
 Type the real password when the page needs one. The spec keeps a variable such as `$PASSWORD` instead of the value, and `do` and `save` list it in `variables`. Tell the user to set that environment variable before running the test.
+
+The test runs with only the variables the user says are set and the ones `save` lists. Don't move another value the user gave you, such as a secret, into a new variable. Keep it in the spec, and say so. For an authenticator code, add `"variables":{"CODE":"totp(\"<base32 secret>\")"}` to the step that opens the code prompt, then type `$CODE`.
+
+### Cover every check
+
+- Give each thing the user asks you to check its own step, right after the step it checks. Don't fold two checks into one script.
+- Name the expected value in the check, such as the option's value or text. On a page, check the text that sets it apart from similar pages. Don't check a position such as `nth-child(3)`, or text that every such page shares.
+- For a form control's state, `find` a `:checked` selector, such as `#radio3:checked` or `#select option[value='option2']:checked`.
+- Before `save`, list the checks the user asked for, and find each one's step in `steps`. Add any that's missing.
 
 To check that something is *not* on the page, use `runBrowserScript`. A `find` only checks that something is there. Have the script return `true` when the thing is absent, and match that with `output`:
 
@@ -177,11 +186,12 @@ Run the saved spec, with each variable that `save` listed:
 PASSWORD='<the password>' npx doc-detective run test.spec.json
 ```
 
-In PowerShell, set `$env:PASSWORD` first. Report the result to the user, and tell them which variables the test needs.
+In PowerShell, set `$env:PASSWORD` first. Set only those variables, so the run matches CI. Run every spec you write this way before you finish, even one with no browser steps. If it fails, fix it and run it again. Report the result to the user, and tell them which variables the test needs.
 
 ## Done when
 
 - Every step you added or changed passed in `inspect`.
+- Every check the user asked for has its own step.
 - `doc-detective run` passed the saved spec.
 - The user knows which steps changed and which environment variables to set.
 
