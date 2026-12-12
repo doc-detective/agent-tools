@@ -137,6 +137,10 @@ describe('inspect expected steps', () => {
     assert.ok(ternary(`return ${msgs}.includes('First clicked') ? 'ok' : 'first';`, 'ok') < 1);
     assert.ok(ternary(`return !${msgs}.includes('First clicked') ? 'first' : 'ok';`, 'ok') < 1);
     assert.equal(ternary(`return !${msgs}.includes("First clicked") ? "ok" : "first";`, 'ok'), 1);
+    // Comparing the check to false is the negated check; its output must still say First is absent.
+    assert.equal(ternary(`return ${msgs}.includes('First clicked') === false;`, 'true'), 1);
+    assert.ok(ternary(`return ${msgs}.includes('First clicked') === false;`, 'false') < 1);
+    assert.ok(ternary(`return ${msgs}.includes('First clicked') === true;`, 'true') < 1);
   });
 
   it('case 14 needs a four-digit pattern for the order number', () => {
@@ -147,6 +151,9 @@ describe('inspect expected steps', () => {
     assert.equal(cov(id, order('/Order #[0-9]{4}/')), 1);
     assert.equal(cov(id, order('/Order #\\d\\d\\d\\d/')), 1);
     assert.equal(cov(id, order({ selector: '#order', elementText: '/^Order #\\d{4}$/' })), 1);
+    // A quantifier on a grouped digit is the same pattern.
+    assert.equal(cov(id, order('/Order #(\\d){4}/')), 1);
+    assert.equal(cov(id, order('/Order #([0-9]){4}/')), 1);
   });
 
   it('case 16 grades the click order A, I, T, S', () => {
@@ -160,11 +167,18 @@ describe('inspect expected steps', () => {
     // A message check may sit right after its click.
     const interleaved = withSteps(id, s => [s[0], s[1], s[5], s[2], s[6], s[3], s[7], s[4], s[8]]);
     assert.equal(cov(id, interleaved), 1);
+    // A regex on a letter clicks that button too, and still has to come in order.
+    const byRegex = letters => withSteps(id, s => [s[0], ...letters.map(t => ({ find: { elementText: `/^${t}$/`, click: true } })), ...s.slice(5)]);
+    assert.equal(cov(id, byRegex(['A', 'I', 'T', 'S'])), 1);
+    assert.ok(cov(id, byRegex(['I', 'A', 'T', 'S'])) < 1);
   });
 
-  it('other cases match clicks in any order', () => {
+  it('case 12 grades the click order Second, Third', () => {
     const id = '12-same-label-buttons';
-    assert.equal(cov(id, withSteps(id, s => [s[0], s[2], s[1], ...s.slice(3)])), 1);
+    assert.equal(cov(id, reference(id)), 1);
+    assert.ok(cov(id, withSteps(id, s => [s[0], s[2], s[1], ...s.slice(3)])) < 1);
+    // Clicking First instead of Second isn't the test asked for.
+    assert.ok(cov(id, replace(id, 1, { click: { elementText: 'First' } })) < 1);
   });
 
   it('case 13 rejects a literal message number and accepts a digit pattern', () => {
@@ -217,6 +231,12 @@ describe('inspect expected steps', () => {
     assert.equal(stdio('/^v(?:\\d+)\\.(?:\\d+)/'), 1);
     assert.equal(stdio('/^v[\\d]+\\.[\\d]+/'), 1);
     assert.ok(stdio('/^v(22)\\.(1)\\.(0)$/') < 1);
+    // A repeated, grouped version suffix is the same check.
+    assert.equal(stdio('/^v\\d+(?:\\.\\d+){2}$/'), 1);
+    // A negated class matches anything but a digit.
+    assert.ok(stdio('/[^\\d]*\\.\\d+/') < 1);
+    assert.ok(stdio('/[^0-9]*\\.\\d+/') < 1);
+    assert.ok(stdio('/[^0123456789]*\\.\\d+/') < 1);
   });
 
   it('case 11 accepts a regex on the button text for the left click, and rejects a click on another button', () => {

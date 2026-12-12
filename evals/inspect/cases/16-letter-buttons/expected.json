@@ -15,7 +15,8 @@
       "note": "A.",
       "match_any": [
         "shorthand aria target",
-        "\"a\""
+        "\"a\"",
+        "/^a$/"
       ],
       "ordered": true
     },
@@ -24,7 +25,8 @@
       "note": "I.",
       "match_any": [
         "shorthand-id-target",
-        "\"i\""
+        "\"i\"",
+        "/^i$/"
       ],
       "ordered": true
     },
@@ -33,7 +35,8 @@
       "note": "T.",
       "match_any": [
         "shorthand-testid-target",
-        "\"t\""
+        "\"t\"",
+        "/^t$/"
       ],
       "ordered": true
     },
@@ -42,7 +45,8 @@
       "note": "S.",
       "match_any": [
         "shorthand-selector-target",
-        "\"s\""
+        "\"s\"",
+        "/^s$/"
       ],
       "ordered": true
     },
