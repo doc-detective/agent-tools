@@ -497,6 +497,7 @@ Installs a Doc Detective GitHub Actions workflow for automated documentation tes
 | `--create-pr-on-change` | false | Open a PR when files change during test execution |
 | `--create-issue-on-fail` | false | Create a GitHub issue when tests fail |
 | `--integrations <list>` | (none) | Comma-separated integrations to mention in issues |
+| `--shards <auto\|N>` | (none) | For large suites, split the run across runners, then merge the shards into one result. Make the merge job the required check, not the shard jobs. `N` sets the shard count, and `auto` picks one shard per 10 specs, up to 8. Needs Doc Detective 5.14.0 or later. |
 | `--ci` | false | Non-interactive; use defaults, no prompts |
 
 ## Doc Detective Actions Reference
