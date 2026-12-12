@@ -2,6 +2,7 @@
 // Keep one `doc-detective inspect --stdio` session open across shell commands.
 //
 //   node inspect-session.mjs start <url | --app ...> -o <file> [--timeout-s 60]
+//   node inspect-session.mjs ready <handle>                    (inspect's `ready` line: the tests, and the one chosen)
 //   node inspect-session.mjs send <handle> '<json request>' [--timeout-s 30]   (`-` reads it from stdin)
 //   node inspect-session.mjs close <handle> [--timeout-s 30]
 //
@@ -37,7 +38,9 @@ function takeTimeout(args, fallback) {
   const i = args.indexOf("--timeout-s");
   if (i === -1) return fallback;
   const value = Number(args[i + 1]);
-  if (!(value > 0)) fail("Couldn't read `--timeout-s`. Give a number of seconds.");
+  // The client waits 10 s past it, and a Node timer fires at once past 2^31 - 1 ms.
+  if (!(Number.isFinite(value) && value > 0 && (value + 10) * 1000 <= 2147483647))
+    fail("Couldn't read `--timeout-s`. Give a number of seconds above 0, up to 2147473.");
   args.splice(i, 2);
   return value;
 }
@@ -97,7 +100,7 @@ function serve(dir, timeoutS, inspectArgs) {
   child.stdin.on("error", () => {});
   child.stderr.on("data", (d) => { log = (log + d).slice(-LOG_LIMIT); });
   const server = net.createServer(onConnection);
-  let closeReply = null; // the close reply waits until inspect has stopped and the folder is gone
+  const closeReplies = []; // close replies wait until inspect has stopped and the folder is gone
 
   function end(code) {
     if (ended) return;
@@ -108,7 +111,7 @@ function serve(dir, timeoutS, inspectArgs) {
     // Report close only once inspect's exit is confirmed; give up 2 s after the kill.
     const finish = (stopped) => {
       fs.rmSync(dir, { recursive: true, force: true });
-      closeReply?.(stopped ? null : { error: "Couldn't confirm that inspect stopped.", log });
+      for (const reply of closeReplies) reply(stopped ? null : { error: "Couldn't confirm that inspect stopped.", log });
       setTimeout(() => process.exit(code), 100).unref();
     };
     if (child.exitCode !== null || child.signalCode !== null) return finish(true);
@@ -138,7 +141,7 @@ function serve(dir, timeoutS, inspectArgs) {
       ready = true;
       clearTimeout(startTimer);
       server.listen(0, "127.0.0.1", () => {
-        fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ port: server.address().port, token }), { mode: 0o600 });
+        fs.writeFileSync(path.join(dir, "session.json"), JSON.stringify({ port: server.address().port, token, ready: line }), { mode: 0o600 });
         status({ ok: true });
       });
       return;
@@ -172,7 +175,7 @@ function serve(dir, timeoutS, inspectArgs) {
         clearTimeout(timer);
         if (!msg.close) return answer(result);
         // Reply once inspect has stopped (end() runs on its exit), or at the shutdown deadline.
-        closeReply = (error) => answer(error ?? result);
+        closeReplies.push((error) => answer(error ?? result));
         child.stdin.end();
         setTimeout(() => end(0), 5000).unref();
       });
@@ -260,6 +263,12 @@ else if (command === "send" && rest.length >= 2) {
   talk(rest[0], request, timeoutS, false);
 } else if (command === "close" && rest.length >= 1) {
   talk(rest[0], JSON.stringify({ op: "close" }), timeoutS, true);
+} else if (command === "ready" && rest.length >= 1) {
+  let session;
+  try { session = JSON.parse(fs.readFileSync(path.join(sessionDir(rest[0]), "session.json"), "utf8")); } catch {
+    fail(`Couldn't find the session \`${rest[0]}\`. It ended, or \`start\` failed.`);
+  }
+  process.stdout.write(session.ready + "\n");
 } else {
-  fail("Usage: inspect-session.mjs start <url> -o <file> | send <handle> '<json>' | close <handle>. Add `--timeout-s <n>` to change the wait.");
+  fail("Usage: inspect-session.mjs start <url> -o <file> | ready <handle> | send <handle> '<json>' | close <handle>. Add `--timeout-s <n>` to change the wait.");
 }

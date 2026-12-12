@@ -135,17 +135,19 @@ The password step landed before the old step 2, which is now step 3.
 
 ```bash
 node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
+node <skill>/scripts/inspect-session.mjs ready <handle>
 node <skill>/scripts/inspect-session.mjs send <handle> '{"id":1,"op":"query","elementText":"Sign in"}'
 node <skill>/scripts/inspect-session.mjs close <handle>
 ```
 
-- `start` takes the same arguments as `inspect --stdio`, such as a URL, `--app`, or `--input` and `--test`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `send` and `close`. It doesn't print the `ready` line, so after `--input`, send `steps` to read the test.
+- `start` takes the same arguments as `inspect --stdio`, such as a URL, `--app`, or `--input` and `--test`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `ready`, `send`, and `close`.
+- `ready` prints `inspect`'s `ready` line, which lists the tests and the chosen one. After `--input`, run it, and send `use` when `test` is null.
 - `send` sends one request and prints its one reply line. It waits up to 30 seconds. Give a long `run` more with `--timeout-s`.
 - `close` sends `close`, stops `inspect` and the browser, and deletes the session's temp folder.
-- Add `--timeout-s <seconds>` to any command to change its wait.
+- Add `--timeout-s <seconds>` to `start`, `send`, or `close` to change its wait.
 - A command that fails exits nonzero and prints `inspect`'s log, which says why. That covers `inspect` exiting, a missed deadline, and an `-o` file that already exists.
 
-The helper passes requests to `inspect` over a local socket and writes no request files. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason. A password you type in a request is still part of the shell command. A shell history or an agent transcript that logs commands can keep it. That's separate from the saved spec, which keeps `$PASSWORD` instead of the value.
+The helper passes requests to `inspect` over a local socket and writes no request files. The session's temp folder is readable only by you. It holds the socket's port, a random token, and the `ready` line, and it's deleted when the session ends for any reason. A password you type in a request is still part of the shell command. A shell history or an agent transcript that logs commands can keep it. That's separate from the saved spec, which keeps `$PASSWORD` instead of the value.
 
 **PowerShell.** Windows PowerShell 5.1 strips the double quotes from a JSON argument. Pipe the request in, and pass `-` in its place. Set UTF-8 first so text outside ASCII reaches `inspect` intact.
 

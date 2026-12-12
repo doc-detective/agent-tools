@@ -28,7 +28,7 @@ if (mode === "stuck") {
 }
 if (mode === "hang") setInterval(() => {}, 1000);
 else {
-  process.stdout.write(JSON.stringify({ event: "ready" }) + "\n");
+  process.stdout.write(JSON.stringify({ event: "ready", tests: [{ testId: "cart", steps: 5 }], test: "cart" }) + "\n");
   for await (const line of readline.createInterface({ input: process.stdin })) {
     const request = JSON.parse(line);
     if (request.op === "slow") await new Promise((r) => setTimeout(r, 2000));

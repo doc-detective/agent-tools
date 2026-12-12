@@ -1,6 +1,6 @@
 // Tests for src/skills/doc-detective-inspect/scripts/inspect-session.mjs against a fake inspect.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -176,6 +176,53 @@ describe("inspect-session.mjs", function () {
     for (let i = 0; i < 20 && alive(); i++) await new Promise((r) => setTimeout(r, 100));
     assert.ok(!alive(), "the group's other process is stopped");
     fs.rmSync(path.dirname(pidFile), { recursive: true, force: true });
+  });
+
+  it("answers every close when two overlap", async () => {
+    const env = { FAKE_INSPECT: "linger" };
+    const handle = run(["start", "http://localhost/x"], env).out;
+    const runAsync = (args) => new Promise((resolve) => {
+      const p = spawn(process.execPath, [helper, ...args], { env: { ...process.env, DOC_DETECTIVE_BIN: fake, ...env } });
+      let out = "", err = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.stderr.on("data", (d) => { err += d; });
+      p.on("close", (code) => resolve({ code, out: out.trim(), err }));
+    });
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // `slow` holds inspect for 2 s, so both closes reach it before it answers the first.
+    const slow = runAsync(["send", handle, '{"op":"slow"}']);
+    await wait(500);
+    const first = runAsync(["close", handle]);
+    await wait(300);
+    const second = runAsync(["close", handle]);
+    for (const r of [await first, await second]) {
+      assert.equal(r.code, 0, r.err);
+      assert.equal(JSON.parse(r.out).result.echo.op, "close", "each close gets its own reply");
+    }
+    await slow;
+    assert.ok(await gone(handle));
+  });
+
+  it("prints the ready line with `ready`", async () => {
+    const handle = run(["start", "http://localhost/x"]).out;
+    const r = run(["ready", handle]);
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(JSON.parse(r.out), { event: "ready", tests: [{ testId: "cart", steps: 5 }], test: "cart" });
+    run(["close", handle]);
+    assert.ok(await gone(handle));
+    assert.equal(run(["ready", handle]).code, 1, "no session, no ready line");
+  });
+
+  it("rejects a `--timeout-s` that isn't finite or overflows a timer, and keeps large ones", async () => {
+    for (const value of ["Infinity", "2147484", "1e400", "0", "-1", "x"]) {
+      const r = run(["send", "dd-inspect-session-x", "{}", "--timeout-s", value]);
+      assert.equal(r.code, 1, value);
+      assert.match(r.err, /Couldn't read `--timeout-s`/, value);
+    }
+    const handle = run(["start", "http://localhost/x", "--timeout-s", "2147473"]).out;
+    assert.match(handle, /^dd-inspect-session-/);
+    assert.equal(run(["close", handle, "--timeout-s", "2147473"]).code, 0);
+    assert.ok(await gone(handle));
   });
 
   it("rejects a handle that isn't one `start` printed", () => {
