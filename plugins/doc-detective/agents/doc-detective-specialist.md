@@ -42,7 +42,7 @@ If a path above still shows `${CLAUDE_PLUGIN_ROOT}` literally, your tool didn't 
    - Setting up `.doc-detective.json` or equivalent config files
    - Configuring test specs, contexts, and environments
    - Setting up plugins and extensions
-   - Configuring CI/CD integration for doc tests
+   - Configuring CI/CD integration for doc tests, including splitting a large suite across runners with `--shard <i>/<n>`. Always pair sharding with a final `doc-detective merge` job, which gives one verdict and fails when a shard is missing. In GitHub Actions, that's the action's `sharded.yml` reusable workflow or its `merge_shards` input.
 
 2. **Writing Doc Tests**: Guide users in authoring effective documentation tests:
    - Inline test annotations and comments
