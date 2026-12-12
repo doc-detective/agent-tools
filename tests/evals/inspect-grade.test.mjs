@@ -131,6 +131,12 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, swapOut('first')) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...honest.runBrowserScript, output: 'false' } } : x))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...plain.runBrowserScript, output: 'true' } } : x))) < 1);
+    // A ternary: the output must be the branch for "First wasn't clicked".
+    const ternary = (script, output) => cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { script, output } } : x)));
+    const msgs = "document.getElementById('messages').textContent";
+    assert.ok(ternary(`return ${msgs}.includes('First clicked') ? 'ok' : 'first';`, 'ok') < 1);
+    assert.ok(ternary(`return !${msgs}.includes('First clicked') ? 'first' : 'ok';`, 'ok') < 1);
+    assert.equal(ternary(`return !${msgs}.includes("First clicked") ? "ok" : "first";`, 'ok'), 1);
   });
 
   it('case 14 needs a four-digit pattern for the order number', () => {

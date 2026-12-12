@@ -53,6 +53,7 @@ const WRONG = {
     'no First-not-clicked assertion': without(/runBrowserScript/),
     'a find of First for the assertion': edit(s => s.map(x => x.runBrowserScript ? { find: 'First' } : x)),
     'the inverted check (First was clicked)': edit(s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...x.runBrowserScript, output: 'first' } } : x)),
+    'the ternary branches swapped': edit(s => s.map(x => x.runBrowserScript ? { runBrowserScript: { script: x.runBrowserScript.script.replace("? 'first' : 'ok'", "? 'ok' : 'first'"), output: 'ok' } } : x)),
   },
   '13-late-numbered-message': {
     'the literal message number': edit(s => s.map(x => /Late regex/.test(JSON.stringify(x)) ? { find: 'Late regex arrival 5' } : x)),

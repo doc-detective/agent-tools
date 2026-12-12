@@ -29,7 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
 // Shared with the spec-generation eval: an edit to its matcher, spec finder, or tool env changes
 // this eval's grade too. Run this eval's check-references after any change there.
@@ -229,8 +229,12 @@ export function replay(c, ws, specFile, v, { base = process.env, timeoutMs = REP
     child.stderr.on('data', d => { log += d; });
     const timer = setTimeout(() => {
       settled = true;
-      if (WIN) spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true });
-      else { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } }
+      if (WIN) {
+        // Async and bounded, so a stalled taskkill can't hold up the timeout result.
+        const tk = spawn('taskkill', ['/T', '/F', '/PID', String(child.pid)], { stdio: 'ignore', windowsHide: true });
+        tk.on('error', () => {});
+        setTimeout(() => tk.kill(), 10_000).unref();
+      } else { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } }
       // Don't wait for 'close': a descendant that survived can hold the pipes open.
       child.stdout.destroy(); child.stderr.destroy();
       resolvePromise({ code: null, timedOut: true, summary: null, failures: [],
