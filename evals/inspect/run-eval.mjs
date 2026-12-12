@@ -49,7 +49,9 @@ runEval({
         throw Object.assign(new Error(`claude exited ${run.exitCode} without a final result`), { failure_class: 'incomplete' });
       if (!run.model) throw Object.assign(new Error('the session reported no model'), { failure_class: 'serving_substitution' });
       const finalText = run.finalText ?? run.transcript.filter(t => t.role === 'assistant' && t.content).at(-1)?.content ?? '';
-      const facts = await collect(c, ws, v, { finalText, toolCalls: run.toolCalls, inspectLog: readFileSync(shim.log, 'utf8') });
+      // The runner has already given up on a case past its deadline; don't start a replay for it.
+      const facts = await collect(c, ws, v, { finalText, toolCalls: run.toolCalls, inspectLog: readFileSync(shim.log, 'utf8') },
+        undefined, { deadline: ctx.deadline });
       return {
         output: finalText,
         model: run.model, usage: run.usage,

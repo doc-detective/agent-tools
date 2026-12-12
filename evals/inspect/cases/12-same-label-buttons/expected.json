@@ -31,11 +31,27 @@
     {
       "stepType": "runBrowserScript",
       "match": "first",
-      "fields": {
-        "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*[Ff]irst clicked",
-        "output": "\\S"
-      },
-      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and `output` checks the result. A find can't check that something is absent."
+      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and its output says the message is absent: `true` from a negated check, `false` from a plain one, or any other value that doesn't name First. A find can't check that something is absent.",
+      "any_of": [
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*![^;]*[Ff]irst clicked",
+            "output": "^true$"
+          }
+        },
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)(?![\\s\\S]*![^;]*[Ff]irst clicked)[\\s\\S]*[Ff]irst clicked",
+            "output": "^false$"
+          }
+        },
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*[Ff]irst clicked",
+            "output": "^(?!(?:true|false)$)(?![\\s\\S]*[Ff]irst)[\\s\\S]*\\S"
+          }
+        }
+      ]
     }
   ],
   "must_not": [

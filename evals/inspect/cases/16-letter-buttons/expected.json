@@ -12,19 +12,39 @@
     },
     {
       "stepType": "click",
-      "note": "A."
+      "note": "A.",
+      "match_any": [
+        "shorthand aria target",
+        "\"a\""
+      ],
+      "ordered": true
     },
     {
       "stepType": "click",
-      "note": "I."
+      "note": "I.",
+      "match_any": [
+        "shorthand-id-target",
+        "\"i\""
+      ],
+      "ordered": true
     },
     {
       "stepType": "click",
-      "note": "T."
+      "note": "T.",
+      "match_any": [
+        "shorthand-testid-target",
+        "\"t\""
+      ],
+      "ordered": true
     },
     {
       "stepType": "click",
-      "note": "S."
+      "note": "S.",
+      "match_any": [
+        "shorthand-selector-target",
+        "\"s\""
+      ],
+      "ordered": true
     },
     {
       "stepType": "find",

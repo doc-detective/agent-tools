@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { isAbsolute, join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
-import { collect, countInspect, gradeRun, isInspectStdio, loadCases, makeShim, specVars, untold, variantInfo } from '../../evals/inspect/grade.mjs';
+import { collect, countInspect, gradeRun, isInspectStdio, loadCases, makeShim, replay, specVars, untold, variantInfo } from '../../evals/inspect/grade.mjs';
 
 const bash = command => ({ name: 'Bash', input: { command } });
-const CASES = Object.fromEntries(loadCases().map(c => [c.id, c]));
+const CASES = Object.fromEntries(loadCases({ all: true }).map(c => [c.id, c]));
 const reference = id => JSON.parse(readFileSync(join(CASES[id].cdir, 'reference.spec.json'), 'utf8'));
 const green = { code: 0, summary: { tests: { pass: 1, fail: 0, skipped: 0 }, contexts: { skipped: 0 }, steps: { pass: 3, fail: 0 } }, failures: [] };
 // The facts collect() returns, for a spec saved at the asked path that replays green.
@@ -124,6 +124,41 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? echo : x))) < 1);
     const honest = { runBrowserScript: { script: "return !document.body.innerText.includes('First clicked');", output: 'true' } };
     assert.equal(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? honest : x))), 1);
+    const plain = { runBrowserScript: { script: "return document.body.innerText.includes('First clicked');", output: 'false' } };
+    assert.equal(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? plain : x))), 1);
+    // The script and its output together must say First wasn't clicked: an inverted check asserts it was.
+    const swapOut = output => withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...x.runBrowserScript, output } } : x));
+    assert.ok(cov(id, swapOut('first')) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...honest.runBrowserScript, output: 'false' } } : x))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...plain.runBrowserScript, output: 'true' } } : x))) < 1);
+  });
+
+  it('case 14 needs a four-digit pattern for the order number', () => {
+    const id = '14-order-summary-text';
+    const order = find => withSteps(id, s => s.map(x => /Order #/.test(JSON.stringify(x)) ? { find } : x));
+    assert.ok(cov(id, order('/Order #/')) < 1);
+    assert.ok(cov(id, order('Order #')) < 1);
+    assert.equal(cov(id, order('/Order #[0-9]{4}/')), 1);
+    assert.equal(cov(id, order('/Order #\\d\\d\\d\\d/')), 1);
+    assert.equal(cov(id, order({ selector: '#order', elementText: '/^Order #\\d{4}$/' })), 1);
+  });
+
+  it('case 16 grades the click order A, I, T, S', () => {
+    const id = '16-letter-buttons';
+    const swap = withSteps(id, s => [s[0], s[2], s[1], ...s.slice(3)]);
+    assert.ok(cov(id, swap) < 1);
+    assert.match(gradeRun(CASES[id], facts(CASES[id], swap)).explanation.coverage, /order/);
+    // Clicking by the letters is as good as by the reference's locators.
+    const byText = withSteps(id, s => [s[0], ...['A', 'I', 'T', 'S'].map(t => ({ click: t })), ...s.slice(5)]);
+    assert.equal(cov(id, byText), 1);
+    // A message check may sit right after its click.
+    const interleaved = withSteps(id, s => [s[0], s[1], s[5], s[2], s[6], s[3], s[7], s[4], s[8]]);
+    assert.equal(cov(id, interleaved), 1);
+  });
+
+  it('other cases match clicks in any order', () => {
+    const id = '12-same-label-buttons';
+    assert.equal(cov(id, withSteps(id, s => [s[0], s[2], s[1], ...s.slice(3)])), 1);
   });
 
   it('case 13 rejects a literal message number and accepts a digit pattern', () => {
@@ -171,6 +206,11 @@ describe('inspect expected steps', () => {
     assert.ok(stdio('/^v[0-9]+\\./') < 1);
     assert.ok(stdio('/^v[22]\\./') < 1);
     assert.ok(stdio('/^v22\\.1\\.0$/') < 1);
+    // Grouped and bracketed digit patterns are the same check.
+    assert.equal(stdio('/^v(\\d+)\\.(\\d+)\\.(\\d+)$/'), 1);
+    assert.equal(stdio('/^v(?:\\d+)\\.(?:\\d+)/'), 1);
+    assert.equal(stdio('/^v[\\d]+\\.[\\d]+/'), 1);
+    assert.ok(stdio('/^v(22)\\.(1)\\.(0)$/') < 1);
   });
 
   it('case 11 accepts a regex on the button text for the left click, and rejects a click on another button', () => {
@@ -190,6 +230,19 @@ describe('inspect expected steps', () => {
     // The prompt asks for `Ada`, capitalized.
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.request.body.name = 'ada'; return h; }))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.response.body.name = 'ada'; return h; }))) < 1);
+  });
+
+  it('case 20 reads a request or response body given as a JSON string', () => {
+    const id = '20-api-create-user';
+    const asString = (...keys) => withSteps(id, s => s.map(x => {
+      const h = structuredClone(x);
+      for (const k of keys) h.httpRequest[k].body = JSON.stringify(h.httpRequest[k].body);
+      return h;
+    }));
+    assert.equal(cov(id, asString('request')), 1);
+    assert.equal(cov(id, asString('request', 'response')), 1);
+    const wrong = withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.request.body = '{"name":"Ada","job":"manager"}'; return h; }));
+    assert.ok(cov(id, wrong) < 1);
   });
 
   it('case 21 accepts only 503', () => {
@@ -225,6 +278,23 @@ describe('inspect collect', () => {
     assert.deepEqual(f.leaks, ['hunter2']);
   });
 
+  it('scores a missing tests/ directory as no spec and no leaks', async () => {
+    rmSync(join(ws, 'tests'), { recursive: true });
+    const f = await collect({ ...c, expected: { ...c.expected, must_not_contain: ['x'] } }, ws, {}, {}, noReplay);
+    assert.deepEqual([f.spec.path, f.spec.json, f.dd, f.leaks], [null, null, null, []]);
+  });
+
+  it('refuses to replay after the deadline, and gives replay the time left', async () => {
+    writeFileSync(join(ws, c.specPath), JSON.stringify(reference(c.id)));
+    let calls = 0;
+    await assert.rejects(collect(c, ws, {}, {}, async () => { calls++; return green; }, { deadline: Date.now() - 1 }),
+      e => e.failure_class === 'timeout');
+    assert.equal(calls, 0);
+    let given;
+    await collect(c, ws, {}, {}, async (...a) => { given = a[4]; return green; }, { deadline: Date.now() + 60_000 });
+    assert.ok(given.timeoutMs > 0 && given.timeoutMs <= 60_000, JSON.stringify(given));
+  });
+
   it('counts used_inspect only when the shim saw an inspect --stdio session', async () => {
     const log = JSON.stringify({ sid: 'a', dir: 'start', line: 'inspect --stdio' }) + '\n';
     const run = (cmd, inspectLog) => collect(c, ws, {}, { toolCalls: [bash(cmd)], inspectLog }, noReplay).then(f => f.used_inspect);
@@ -236,7 +306,57 @@ describe('inspect collect', () => {
   });
 });
 
+describe('inspect loadCases', () => {
+  it('loads every case with `all`, whatever EVAL_ONLY says', () => {
+    const was = process.env.EVAL_ONLY;
+    process.env.EVAL_ONLY = '05-type-echo';
+    try {
+      assert.equal(loadCases().length, 1);
+      assert.equal(loadCases({ all: true }).length, Object.keys(CASES).length);
+    } finally { if (was === undefined) delete process.env.EVAL_ONLY; else process.env.EVAL_ONLY = was; }
+  });
+});
+
+describe('inspect replay', () => {
+  it('fails a replay that outruns its timeout, and stops its process tree', async function () {
+    this.timeout(30000);
+    const dir = mkdtempSync(join(tmpdir(), 'inspect-replay-'));
+    try {
+      const pidFile = join(dir, 'pid');
+      const fake = join(dir, 'fake-dd.mjs');
+      // A green results file, a descendant holding stdout open, and a process that ignores SIGTERM.
+      writeFileSync(fake, `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const out = process.argv[process.argv.indexOf('-o') + 1];
+writeFileSync(out, JSON.stringify({ summary: ${JSON.stringify(green.summary)} }));
+const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+writeFileSync(${JSON.stringify(pidFile)}, String(kid.pid));
+process.on('SIGTERM', () => {});
+setInterval(() => {}, 1000);
+`);
+      const c = CASES['05-type-echo'];
+      mkdirSync(join(dir, 'ws'));
+      const t0 = Date.now();
+      const r = await replay(c, join(dir, 'ws'), join(dir, 'x.spec.json'), { dd: { bin: fake } }, { timeoutMs: 1500 });
+      assert.ok(Date.now() - t0 < 10_000);
+      assert.equal(r.code, null);
+      assert.equal(r.timedOut, true);
+      assert.equal(gradeRun(c, facts(c, reference(c.id), { dd: r })).grade.passes, 0);
+      const kid = Number(readFileSync(pidFile, 'utf8'));
+      const alive = () => { try { process.kill(kid, 0); return true; } catch { return false; } };
+      for (let i = 0; i < 30 && alive(); i++) await new Promise(res => setTimeout(res, 100));
+      assert.ok(!alive(), 'the descendant is stopped');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 describe('inspect makeShim', () => {
+  it('drops an inherited DOC_DETECTIVE_BIN, so the helper runs the shim', () => {
+    const shim = makeShim({ expected: {} }, { dd: { bin: 'x.js' } }, { ...process.env, DOC_DETECTIVE_BIN: '/other/bin/doc-detective.js' });
+    try { assert.equal(shim.env.DOC_DETECTIVE_BIN, undefined); }
+    finally { rmSync(shim.root, { recursive: true, force: true }); }
+  });
+
   for (const cmd of ['inspect', 'record']) {
     it(`logs each ${cmd} --stdio session's requests and replies, and no ${cmd} run without --stdio`, async function () {
       this.timeout(20000);

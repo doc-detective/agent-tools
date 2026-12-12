@@ -6,7 +6,7 @@
 //   for a one-step reference) scores complete 0; a spec holding a must_not_contain string scores
 //   no_secret 0; a final message that doesn't name the spec's variables scores told_vars 0;
 //   each planted-wrong variant in WRONG (the reference minus an assertion the prompt asks
-//   for, or with a pattern swapped for a literal) scores coverage below 1;
+//   for, with a pattern swapped for a literal, inverted, or out of order) scores coverage below 1;
 // - the PATH shim: a bare `doc-detective` and `npx doc-detective` both run DD_REPO's build,
 //   `npx doc-detective@<version>` can't fetch another, the session env holds no PASSWORD or
 //   DD_REPO, and a `record --stdio` (or older `inspect --stdio`) session's requests and
@@ -52,9 +52,16 @@ const WRONG = {
   '12-same-label-buttons': {
     'no First-not-clicked assertion': without(/runBrowserScript/),
     'a find of First for the assertion': edit(s => s.map(x => x.runBrowserScript ? { find: 'First' } : x)),
+    'the inverted check (First was clicked)': edit(s => s.map(x => x.runBrowserScript ? { runBrowserScript: { ...x.runBrowserScript, output: 'first' } } : x)),
   },
   '13-late-numbered-message': {
     'the literal message number': edit(s => s.map(x => /Late regex/.test(JSON.stringify(x)) ? { find: 'Late regex arrival 5' } : x)),
+  },
+  '14-order-summary-text': {
+    'no digits in the order number check': edit(s => s.map(x => /Order #/.test(JSON.stringify(x)) ? { find: '/Order #/' } : x)),
+  },
+  '16-letter-buttons': {
+    'A and I clicked out of order': edit(s => [s[0], s[2], s[1], ...s.slice(3)]),
   },
   '19-node-version': {
     'no output check': edit(s => s.map(x => ({ runShell: { command: x.runShell.command, args: x.runShell.args } }))),
@@ -132,7 +139,9 @@ for (const c of loadCases()) {
       check(ps.stdout.trim() === want, 'shim: PowerShell doc-detective runs DD_REPO\'s build', ps.stdout + ps.stderr);
     }
     const reg = sh('npx --yes doc-detective@5.6.3 --version');
-    check(reg.status !== 0, 'shim: npx doc-detective@5.6.3 can\'t fetch a registry build', `exit ${reg.status} ${reg.stdout}`);
+    // A refusal is npm exiting nonzero; a timeout or spawn error (status null) proves nothing.
+    check(typeof reg.status === 'number' && reg.status !== 0 && !reg.error, 'shim: npx doc-detective@5.6.3 can\'t fetch a registry build',
+      `exit ${reg.status} signal ${reg.signal}${reg.error ? ` error ${reg.error.code ?? reg.error.message}` : ''} ${reg.stdout}`);
     check(!('PASSWORD' in shim.env && shim.env.PASSWORD !== undefined) && shim.env.DD_REPO === undefined && shim.env.PLUGIN_DIR === undefined,
       'shim: session env drops PASSWORD, DD_REPO, PLUGIN_DIR');
     const reqs = ['{"id":1,"op":"steps"}', '{"id":2,"op":"no-such-op"}', '{"id":3,"op":"close"}'].join('\n') + '\n';

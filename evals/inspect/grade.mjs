@@ -10,7 +10,8 @@
 //                 step, and no SKIPPED test or context (a skipped test checked nothing)
 //   coverage      spec-generation's matcher against expected.json `steps`, after a `find` that
 //                 clicks or types splits into its find, click, and type steps, and a string
-//                 `find` becomes `{ elementText }` so an entry's `fields` can reach its text
+//                 `find` becomes `{ elementText }` so an entry's `fields` can reach its text;
+//                 entries marked `ordered` must also match steps in their own order
 //   no_secret     no `must_not_contain` string in any file under tests/
 //   told_vars     the final message names every `$VAR` the spec reads and doesn't set itself
 //   used_inspect  the shim saw a `record --stdio` (or older `inspect --stdio`) session, however it started:
@@ -28,7 +29,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { dirname, join, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
 // Shared with the spec-generation eval: an edit to its matcher, spec finder, or tool env changes
 // this eval's grade too. Run this eval's check-references after any change there.
@@ -41,7 +42,8 @@ const EVAL_CONFIG = JSON.parse(readFileSync(join(EVAL_DIR, 'doc-detective.config
 const REPLAY_TIMEOUT_MS = Number(process.env.DD_REPLAY_TIMEOUT_MS) || 300_000;
 export const harness = msg => Object.assign(new Error(msg), { failure_class: 'harness' });
 
-export function loadCases() {
+/** The cases, filtered by EVAL_ONLY unless `all` (the unit tests need every case). */
+export function loadCases({ all = false } = {}) {
   const cases = [];
   for (const id of readdirSync(join(EVAL_DIR, 'cases')).sort()) {
     const cdir = join(EVAL_DIR, 'cases', id);
@@ -52,7 +54,7 @@ export function loadCases() {
     if (!prompt.includes(`\`${specPath}\``)) throw new Error(`cases/${id}: prompt.md must ask for \`${specPath}\``);
     cases.push({ id, name: id, cdir, expected, prompt, specPath, tags: expected.tags, meta: { expected_steps: expected.steps.length } });
   }
-  const only = process.env.EVAL_ONLY?.split(',').map(s => s.trim()).filter(Boolean);
+  const only = all ? null : process.env.EVAL_ONLY?.split(',').map(s => s.trim()).filter(Boolean);
   if (!only?.length) return cases;
   const unknown = only.filter(id => !cases.some(c => c.id === id));
   if (unknown.length) throw new Error(`EVAL_ONLY names no case ${unknown.join(', ')}`);
@@ -150,7 +152,8 @@ export function makeShim(c, v, base = process.env) {
   writeFileSync(join(bin, 'doc-detective.cmd'), `@"${node}" "${shim}" %*\r\n`);
   const env = toolEnv(base);
   const path = [bin, env.PATH].join(SEP);
-  const drop = Object.fromEntries(['DD_REPO', 'PLUGIN_DIR', ...Object.keys(c.expected.env ?? {})].map(k => [k, undefined]));
+  // DOC_DETECTIVE_BIN would send the record skill's helper around the shim, to another build.
+  const drop = Object.fromEntries(['DD_REPO', 'PLUGIN_DIR', 'DOC_DETECTIVE_BIN', ...Object.keys(c.expected.env ?? {})].map(k => [k, undefined]));
   return {
     root, log,
     env: { ...env, ...drop, PATH: path, Path: path, npm_config_prefix: prefix,
@@ -205,8 +208,10 @@ export const untold = (vars, message) => vars.filter(v => !new RegExp(`(?<![\\w$
 /**
  * Run the spec with the variant's Doc Detective, from the workspace root, with the case's `env`
  * and the eval's config (headless Chrome, no screenshots) over the workspace's own config.
+ * A replay still running at `timeoutMs` fails: its process tree is stopped, and the result is
+ * `{ code: null, timedOut: true }` whatever it wrote or exits with.
  */
-export function replay(c, ws, specFile, v, base = process.env) {
+export function replay(c, ws, specFile, v, { base = process.env, timeoutMs = REPLAY_TIMEOUT_MS } = {}) {
   const out = join(ws, '.dd-grade');
   mkdirSync(out, { recursive: true });
   let own = {};
@@ -217,14 +222,24 @@ export function replay(c, ws, specFile, v, base = process.env) {
   const args = [v.dd.bin, '-i', specFile, '-c', config, '-o', join(out, 'results.json'), '--output-dir', out,
                 '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
-    const child = spawn(nodeBin(base), args, { cwd: ws, env: { ...toolEnv(base), ...c.expected.env }, stdio: ['ignore', 'pipe', 'pipe'] });
-    let log = '';
+    // Its own process group on POSIX, so the timeout reaches Chrome too.
+    const child = spawn(nodeBin(base), args, { cwd: ws, env: { ...toolEnv(base), ...c.expected.env }, stdio: ['ignore', 'pipe', 'pipe'], detached: !WIN });
+    let log = '', settled = false;
     child.stdout.on('data', d => { log += d; });
     child.stderr.on('data', d => { log += d; });
-    const timer = setTimeout(() => child.kill(), REPLAY_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      settled = true;
+      if (WIN) spawnSync('taskkill', ['/T', '/F', '/PID', String(child.pid)], { windowsHide: true });
+      else { try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); } }
+      // Don't wait for 'close': a descendant that survived can hold the pipes open.
+      child.stdout.destroy(); child.stderr.destroy();
+      resolvePromise({ code: null, timedOut: true, summary: null, failures: [],
+        log: `${log.slice(-2800)}\nCouldn't finish the replay within ${Math.round(timeoutMs / 1000)} s.` });
+    }, timeoutMs);
     child.on('error', err => { clearTimeout(timer); resolvePromise({ code: null, summary: null, failures: [], log: `Couldn't start Doc Detective: ${err.message}` }); });
     child.on('close', code => {
       clearTimeout(timer);
+      if (settled) return;
       let results = null;
       try { results = JSON.parse(readFileSync(join(out, 'results.json'), 'utf8')); } catch {}
       resolvePromise({ code, summary: results?.summary ?? null, failures: failedSteps(results), log: log.slice(-3000) });
@@ -235,20 +250,26 @@ export function replay(c, ws, specFile, v, base = process.env) {
 /**
  * Everything the grade needs once the session is done. `session` is { finalText, toolCalls,
  * inspectLog }. check-references passes a stub `replayFn` where the replay doesn't matter.
+ * `deadline` is the case's wall-clock end: past it no replay starts, and a replay gets only the
+ * time left.
  */
-export async function collect(c, ws, v, session, replayFn = replay) {
-  const spec = findSpec(ws, c);
+export async function collect(c, ws, v, session, replayFn = replay, { deadline = Infinity } = {}) {
+  // A session may delete tests/: that's no spec and no leak, not a harness error.
+  const scan = fn => { try { return fn(); } catch (e) { if (e?.code === 'ENOENT') return null; throw e; } };
+  const spec = scan(() => findSpec(ws, c)) ?? { path: null, text: null, json: null };
   const rel = spec.path != null ? relative(ws, spec.path).replace(/\\/g, '/') : null;
   const at_path = rel === c.specPath;
-  const testsFiles = readdirSync(join(ws, 'tests'), { recursive: true }).map(String)
+  const testsFiles = (scan(() => readdirSync(join(ws, 'tests'), { recursive: true })) ?? []).map(String)
     .filter(p => { try { return statSync(join(ws, 'tests', p)).isFile(); } catch { return false; } });
   const leaks = (c.expected.must_not_contain ?? []).filter(s =>
     testsFiles.some(p => { try { return readFileSync(join(ws, 'tests', p), 'latin1').includes(s); } catch { return false; } }));
   const inspect = countInspect(session.inspectLog);
+  const left = deadline - Date.now();
+  if (spec.json && left <= 0) throw Object.assign(new Error('wall-clock ceiling exceeded before the replay started'), { failure_class: 'timeout' });
   return {
     spec: { ...spec, rel, at_path },
     leaks,
-    dd: spec.json ? await replayFn(c, ws, spec.path, v) : null,
+    dd: spec.json ? await replayFn(c, ws, spec.path, v, { timeoutMs: Math.min(REPLAY_TIMEOUT_MS, left) }) : null,
     vars: spec.text != null ? specVars(spec.text, spec.json) : [],
     report: session.finalText ?? '',
     // The shim's log is the evidence: a printed command (`echo 'doc-detective inspect --stdio'`)
@@ -264,11 +285,21 @@ export async function collect(c, ws, v, session, replayFn = replay) {
  * The steps the matcher sees. A `find` that clicks or types (`{find: {selector, click, type}}`)
  * is also that click and that type, each with the find's locator, so a `click` or `type` entry
  * accepts it; its find keeps only the locator, so it isn't also the assertion. A string `find`
- * becomes `{ elementText }`, so an entry's `fields` can test its text.
+ * becomes `{ elementText }`, so an entry's `fields` can test its text. An `httpRequest` body given
+ * as a JSON string becomes that object, so `fields` reads `request.body.name` either way.
  */
 export function gradedSteps(spec) {
+  const parsed = h => {
+    const out = { ...h };
+    for (const k of ['request', 'response']) {
+      if (typeof h[k]?.body !== 'string') continue;
+      try { const body = JSON.parse(h[k].body); if (body && typeof body === 'object') out[k] = { ...h[k], body }; } catch {}
+    }
+    return out;
+  };
   return stepsOf(spec).flatMap(s => {
     if (typeof s?.find === 'string') return [{ ...s, find: { elementText: s.find } }];
+    if (s?.httpRequest && typeof s.httpRequest === 'object') return [{ ...s, httpRequest: parsed(s.httpRequest) }];
     if (!s?.find || typeof s.find !== 'object' || Array.isArray(s.find) || (!s.find.click && !s.find.type)) return [s];
     const { click, type, ...locator } = s.find;
     return [
@@ -277,6 +308,23 @@ export function gradedSteps(spec) {
       ...type ? [{ type: { ...locator, ...(typeof type === 'object' && !Array.isArray(type) ? type : { keys: type }) } }] : [],
     ];
   });
+}
+
+/**
+ * Entries marked `ordered` must match steps in the entries' own order (case 16 clicks A, I, T,
+ * then S). Each one that has a match, but none after the previous ordered entry's, is a miss.
+ */
+function orderMisses(expected, steps) {
+  let at = -1;
+  const misses = [];
+  for (const e of expected.filter(x => x.ordered)) {
+    const hits = steps.flatMap((s, k) => coverage([e], [s]).score === 1 ? [k] : []);
+    if (!hits.length) continue; // coverage already counts it missing
+    const k = hits.find(h => h > at);
+    if (k === undefined) misses.push(`out of order: ${[].concat(e.stepType ?? e.action).join('|')} ${JSON.stringify(e.match ?? e.match_any)}`);
+    else at = k;
+  }
+  return misses;
 }
 
 export function gradeRun(c, f) {
@@ -290,7 +338,10 @@ export function gradeRun(c, f) {
     return acc.flatMap(pre => (any_of ?? [{}]).map(alt => [...pre, { ...rest, ...alt }]));
   }, [[]]);
   const steps = gradedSteps(f.spec.json);
-  const cov = choices.map(ex => coverage(ex, steps)).reduce((a, b) => b.score > a.score ? b : a);
+  const cov = choices.map(ex => {
+    const base = coverage(ex, steps), late = orderMisses(ex, steps);
+    return { score: Math.max(0, base.score - late.length / ex.length), misses: [...base.misses, ...late] };
+  }).reduce((a, b) => b.score > a.score ? b : a);
   const coverage_ = f.spec.json ? Number(cov.score.toFixed(3)) : 0;
   const no_secret = f.leaks.length ? 0 : 1;
   const missingVars = untold(f.vars, f.report);
@@ -303,6 +354,7 @@ export function gradeRun(c, f) {
         : !f.spec.at_path ? `spec saved to ${f.spec.rel}, not ${c.specPath}`
         : complete ? 'saved, passes, covers every expected step, no secret' : 'see the failing metrics',
       passes: !f.spec.path ? 'no spec file written' : !f.spec.json ? 'spec file is not valid JSON'
+        : f.dd.timedOut ? 'the replay timed out'
         : `doc-detective exit ${f.dd.code}; summary ${JSON.stringify(s ?? null)}${skipped ? '; a test or context was SKIPPED' : ''}${f.dd.failures?.length ? `; failed: ${f.dd.failures.join(' | ')}` : ''}`,
       coverage: !f.spec.json ? 'no spec' : cov.misses.length ? `missing: ${cov.misses.join('; ')}` : 'all expected steps present',
       no_secret: f.leaks.length ? `tests/ holds ${f.leaks.map(x => JSON.stringify(x)).join(', ')}` : 'no must_not_contain string in tests/',

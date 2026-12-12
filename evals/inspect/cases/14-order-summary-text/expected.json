@@ -23,7 +23,10 @@
     {
       "stepType": "find",
       "match": "order #",
-      "note": "The order number."
+      "note": "The order number, as `Order #` and a four-digit pattern such as `\\d{4}`.",
+      "fields": {
+        "elementText": "(?:\\\\d|\\[0-9\\]|\\[\\\\d\\])(?:\\{4(?:,\\d*)?\\}|(?:\\\\d|\\[0-9\\]|\\[\\\\d\\]){3})"
+      }
     },
     {
       "stepType": "find",
