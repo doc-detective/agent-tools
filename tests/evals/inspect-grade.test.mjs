@@ -137,6 +137,9 @@ describe('inspect expected steps', () => {
     // A class of digits alone is a fixed number too.
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [5]$/' })) < 1);
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [56]$/' })) < 1);
+    // A lone digit in a class that starts with a non-digit still pins the number.
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [a5]$/' })) < 1);
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [a-z0-9]+$/' })), 1);
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0-9]{1,3}$/' })), 1);
     // A class that lists every digit is \d spelled out; one that misses a digit isn't.
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0123456789]+$/' })), 1);
@@ -221,12 +224,15 @@ describe('inspect makeShim', () => {
       try {
         // stdin stays open, as a session's pipe may: the shim must still exit once the child does.
         child = spawn(process.execPath, [join(shim.root, 'shim.mjs'), 'inspect', '--stdio'], { stdio: ['pipe', 'pipe', 'inherit'] });
-        child.stdout.pause();
-        await new Promise(r => setTimeout(r, 1000));
+        // Listen before pausing: Node drains an unlistened stdout when the child exits, and an
+        // 'exit' that fires during the pause would otherwise be missed.
         let got = 0;
+        const exited = new Promise(r => child.on('exit', r));
         const ended = new Promise(r => child.stdout.on('end', r));
-        child.stdout.on('data', d => { got += d.length; }).resume();
-        const [code] = await Promise.all([new Promise(r => child.on('exit', r)), ended]);
+        child.stdout.on('data', d => { got += d.length; }).pause();
+        await new Promise(r => setTimeout(r, 1000));
+        child.stdout.resume();
+        const [code] = await Promise.all([exited, ended]);
         assert.deepEqual([code, got], [3, SIZE]);
       } finally { child?.kill(); rmSync(shim.root, { recursive: true, force: true }); }
     } finally { rmSync(dir, { recursive: true, force: true }); }

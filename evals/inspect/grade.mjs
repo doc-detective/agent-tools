@@ -106,8 +106,13 @@ const args = process.argv.slice(2);
 const tee = args.includes('inspect') && args.includes('--stdio');
 const child = spawn(process.execPath, [BIN, ...args], { stdio: tee ? ['pipe', 'pipe', 'inherit'] : 'inherit' });
 // No process.exit(): it would drop stdout still queued for a slow reader. 'close' waits for the
-// child's stdout to end; then stop reading a stdin that may stay open, and let stdout drain.
-child.on('close', (code, sig) => { process.exitCode = code ?? (sig ? 1 : 0); if (tee) process.stdin.destroy(); });
+// child's stdout to end; then stop reading a stdin that may stay open, close the pipe to the
+// child (an open handle keeps the shim alive on POSIX), and let stdout drain.
+child.on('close', (code, sig) => {
+  process.exitCode = code ?? (sig ? 1 : 0);
+  // A write's callback runs once every earlier write has flushed; only then close the pipes.
+  if (tee) process.stdout.write('', () => { process.stdin.destroy(); child.stdin.destroy(); });
+});
 if (tee) {
   const sid = process.pid + '-' + Date.now();
   const log = (dir, line) => { try { appendFileSync(LOG, JSON.stringify({ sid, dir, line }) + '\\n'); } catch {} };
