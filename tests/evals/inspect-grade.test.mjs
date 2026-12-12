@@ -237,6 +237,29 @@ describe('inspect collect', () => {
 });
 
 describe('inspect makeShim', () => {
+  for (const cmd of ['inspect', 'record']) {
+    it(`logs each ${cmd} --stdio session's requests and replies, and no ${cmd} run without --stdio`, async function () {
+      this.timeout(20000);
+      const dir = mkdtempSync(join(tmpdir(), 'inspect-shim-'));
+      try {
+        const fake = join(dir, 'fake-dd.mjs');
+        writeFileSync(fake, `process.stdin.on('data', () => {}).on('end', () => console.log('{"ok":false}'));\n`);
+        const shim = makeShim({ expected: {} }, { dd: { bin: fake } });
+        try {
+          const run = args => new Promise(r => {
+            const child = spawn(process.execPath, [join(shim.root, 'shim.mjs'), ...args], { stdio: ['pipe', 'ignore', 'inherit'] });
+            child.on('exit', r);
+            child.stdin.end('{"op":"close"}\n');
+          });
+          await run([cmd, 'http://x']);
+          assert.equal(readFileSync(shim.log, 'utf8'), '');
+          await run([cmd, '--stdio']);
+          assert.deepEqual(countInspect(readFileSync(shim.log, 'utf8')), { sessions: 1, requests: 1, errors: 1 });
+        } finally { rmSync(shim.root, { recursive: true, force: true }); }
+      } finally { rmSync(dir, { recursive: true, force: true }); }
+    });
+  }
+
   it('forwards all of an inspect --stdio reply to a slow reader, then exits with the child status', async function () {
     this.timeout(20000);
     const dir = mkdtempSync(join(tmpdir(), 'inspect-shim-'));
@@ -291,6 +314,20 @@ describe('inspect isInspectStdio', () => {
       "printf '%s\\n' '{\"op\":\"close\"}' |\n  doc-detective inspect --stdio",
     ]) assert.ok(isInspectStdio(bash(cmd)), cmd);
     assert.ok(isInspectStdio({ name: 'PowerShell', input: { command: "Get-Content req.jsonl | doc-detective.cmd inspect --stdio" } }));
+  });
+
+  it('matches record --stdio, which replaces inspect --stdio with the same protocol', () => {
+    for (const cmd of [
+      'doc-detective record --stdio < req.jsonl',
+      'cat req.jsonl | npx doc-detective record http://localhost:8092 --stdio',
+      'node /c/dd/bin/doc-detective.js record --app x --stdio',
+    ]) assert.ok(isInspectStdio(bash(cmd)), cmd);
+    assert.ok(isInspectStdio({ name: 'PowerShell', input: { command: "Get-Content req.jsonl | doc-detective.cmd record --stdio" } }));
+    for (const cmd of [
+      'doc-detective record --help',
+      'doc-detective record http://x -o a.spec.json',
+      'echo doc-detective && echo record --stdio',
+    ]) assert.ok(!isInspectStdio(bash(cmd)), cmd);
   });
 
   it('ignores inspect without --stdio, other commands, and other tools', () => {

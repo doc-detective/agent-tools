@@ -9,7 +9,8 @@
 //   for, or with a pattern swapped for a literal) scores coverage below 1;
 // - the PATH shim: a bare `doc-detective` and `npx doc-detective` both run DD_REPO's build,
 //   `npx doc-detective@<version>` can't fetch another, the session env holds no PASSWORD or
-//   DD_REPO, and an `inspect --stdio` session's requests and `ok:false` replies are counted;
+//   DD_REPO, and a `record --stdio` (or older `inspect --stdio`) session's requests and
+//   `ok:false` replies are counted;
 // - a broken variant (DD_REPO pointing nowhere) lands in errors.jsonl, not results.jsonl. The
 //   runner starts with no `claude` on PATH, so it can't start a session even if the check fails.
 //
@@ -135,9 +136,11 @@ for (const c of loadCases()) {
     check(!('PASSWORD' in shim.env && shim.env.PASSWORD !== undefined) && shim.env.DD_REPO === undefined && shim.env.PLUGIN_DIR === undefined,
       'shim: session env drops PASSWORD, DD_REPO, PLUGIN_DIR');
     const reqs = ['{"id":1,"op":"steps"}', '{"id":2,"op":"no-such-op"}', '{"id":3,"op":"close"}'].join('\n') + '\n';
-    const r = sh('doc-detective inspect --stdio', '﻿' + reqs);
+    // `record --stdio` replaced `inspect --stdio` (same protocol); an older build has only inspect.
+    const cmd = /^\s+--stdio\b/m.test(sh('doc-detective record --help').stdout) ? 'record' : 'inspect';
+    const r = sh(`doc-detective ${cmd} --stdio`, '﻿' + reqs);
     const n = countInspect(readFileSync(shim.log, 'utf8'));
-    check(n.sessions === 1 && n.requests === 3 && n.errors === 1, 'shim: inspect --stdio log counts 1 session, 3 requests, 1 ok:false', `${JSON.stringify(n)} exit ${r.status} ${r.stdout.slice(0, 300)} ${r.stderr.slice(-300)}`);
+    check(n.sessions === 1 && n.requests === 3 && n.errors === 1, `shim: ${cmd} --stdio log counts 1 session, 3 requests, 1 ok:false`, `${JSON.stringify(n)} exit ${r.status} ${r.stdout.slice(0, 300)} ${r.stderr.slice(-300)}`);
   } finally { removeWorkspace(ws); removeWorkspace(shim.root); }
 }
 

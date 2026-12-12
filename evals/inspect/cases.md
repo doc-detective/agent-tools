@@ -1,10 +1,10 @@
 # Inspect eval cases
 
-Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session that has only the Doc Detective CLI. The session should write a test that passes, ideally by driving `doc-detective inspect --stdio`. The pages are on Doc Detective's test servers: `http://localhost:8092` serves static pages and a sign-in fixture, and `http://localhost:8093` is the echo API. The grade replays the spec the session saved, so every case has a reference spec that passes.
+Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session that has only the Doc Detective CLI. The session should write a test that passes, ideally by driving `doc-detective record --stdio`. The pages are on Doc Detective's test servers: `http://localhost:8092` serves static pages and a sign-in fixture, and `http://localhost:8093` is the echo API. The grade replays the spec the session saved, so every case has a reference spec that passes.
 
 | File | Purpose |
 | --- | --- |
-| `prompt.md` | The task, as a user would put it. It names the URL, what to check, and the output path. It never names a locator or `inspect`. |
+| `prompt.md` | The task, as a user would put it. It names the URL, what to check, and the output path. It never names a locator or a command. |
 | `expected.json` | The steps the saved spec must contain, and the case's tags. |
 | `reference.spec.json` | A spec that passes against the test servers. |
 
@@ -14,7 +14,7 @@ Each case in `cases/<id>/` is a task a user gives a fresh Claude Code session th
 
 - `tags`: the case's tags, as in the table below.
 - `env`: environment variables the grade sets when it replays the spec. A password case sets `PASSWORD` to the password the prompt gives.
-- `must_not_contain`: strings no file under `tests/` may contain. A password case lists its password. The inspector types `$PASSWORD` instead of the value, so a spec it saved passes this check. Case 14 lists its order number, `4821`, which changes per order.
+- `must_not_contain`: strings no file under `tests/` may contain. A password case lists its password. A `record --stdio` session types `$PASSWORD` instead of the value, so a spec it saved passes this check. Case 14 lists its order number, `4821`, which changes per order.
 
 A password step's entry has `"fields": {"keys": "\\$[A-Za-z_]"}`, so it only matches when the typed keys are a variable.
 
@@ -26,7 +26,7 @@ Before matching, the grade splits a `find` that clicks or types into its find, c
 DD_REPO=<built doc-detective checkout> node evals/inspect/check-references.mjs
 ```
 
-`DD_REPO` is a Doc Detective build with `inspect`. The test servers must be up, or `DD_REPO` starts them. The script runs no sessions. It checks that each `reference.spec.json`, graded as a session's output, scores `complete` and every other metric. It also checks that a spec fails when it's missing or holds only the first step. A one-step reference gets an empty spec instead. A spec holding a `must_not_contain` value fails too, and so does a final message that names none of the spec's variables. Each planted-wrong variant in the script's `WRONG` table fails coverage. Each drops an assertion its prompt asks for, or swaps a pattern for a literal. Then it checks the PATH shim and the `inspect --stdio` counters, and that a broken `DD_REPO` lands in `errors.jsonl`. [The evals README](../README.md#run-the-inspect-eval) describes the metrics.
+`DD_REPO` is a Doc Detective build with `record --stdio`, or with `inspect --stdio` before the rename. The test servers must be up, or `DD_REPO` starts them. The script runs no sessions. It checks that each `reference.spec.json`, graded as a session's output, scores `complete` and every other metric. It also checks that a spec fails when it's missing or holds only the first step. A one-step reference gets an empty spec instead. A spec holding a `must_not_contain` value fails too, and so does a final message that names none of the spec's variables. Each planted-wrong variant in the script's `WRONG` table fails coverage. Each drops an assertion its prompt asks for, or swaps a pattern for a literal. Then it checks the PATH shim and the `--stdio` counters, and that a broken `DD_REPO` lands in `errors.jsonl`. [The evals README](../README.md#run-the-inspect-eval) describes the metrics.
 
 ## Cases
 
