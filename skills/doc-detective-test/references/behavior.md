@@ -90,8 +90,8 @@ No flag selects platform, browser, or headless mode; those are contexts.
 
 - `--shard <i>/<n>` applies `--spec`/`--test` first, sorts the matching specs by `specId`, and deals them out in turn, so every shard computes the same split. A spec never splits across shards.
 - `beforeAll` and `afterAll` run on every shard that gets specs. A shard with no specs prints `Skipped: shard 4/4 got no specs, because the run has 3 specs for 4 shards.` and exits `0`; a run with no specs at all exits `2` on every shard.
-- Each shard writes its own results (`--output results/shard-<i>.json`). A shard's verdict covers its slice only, and every shard can pass while another never ran, so always follow the shards with `doc-detective merge <files or folder...> [--output <file>]`.
-- `merge` exits `0`/`1` from the merged tests, like a run, and `2` when a shard is missing or repeated, a spec ran twice, or the shards came from a different set of specs or config. Pass a folder (`merge results`), not `results/*.json`: Windows shells don't expand the glob. It also takes `--config`, `--output-dir`, `--reporters`, `--fail-on`, and `--no-exit-on-fail`.
+- Each shard writes its own results (`--output results/shard-<i>.json`). A shard's verdict covers its slice only, and every shard can pass while another never ran. Always collect every shard's file on one machine (in CI, through artifacts) and run `doc-detective merge <files or folder...> [--output <file>]`.
+- `merge` exits `0`/`1` from the merged tests, like a run. It exits `2` when a shard is missing or repeated, a spec ran twice, or the shards came from a different set of specs or config. Pass a folder (`merge results`), not `results/*.json`: Windows shells don't expand the glob. It also takes `--config`, `--output-dir`, `--reporters`, `--fail-on`, and `--no-exit-on-fail`.
 - In GitHub Actions, use the action's reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`, or its `shard` and `merge_shards` inputs (see `doc-detective-install-github-action`).
 
 ### `validate`

@@ -99,7 +99,9 @@ Set the inputs and permissions from the project and the options:
 | `--create-issue-on-fail` | Set `create_issue_on_fail: true`, add `issues: write` permission |
 | `--integrations` provided | Set the `issue_mentions` input to the comma-separated list. Don't use the deprecated `integrations` input. |
 | `--trigger schedule` | Use cron syntax; suggest `cron: '0 6 * * 1'` (Monday 6 AM UTC) and prompt for customization unless `--ci` |
-| `--shards` | Shard the run, and always merge it. By default, replace the job with a call to the reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`, passing `input`, `config`, and `shards`, and move `permissions:` onto the calling job. When the tests need a local server, secrets as environment variables, or a `working_directory`, or the workflow needs an OS matrix, use the action's building blocks instead: a `shard` matrix job with `fail-fast: false` and shards `1` to N (for `auto`, one per 10 specs, up to 8), then a `merge_shards: true` job with `needs:` on it and `if: always()`. Put issue inputs on the merge job. See [references/action-reference.md](references/action-reference.md#sharding). Never write shard jobs without the merge. |
+| `--shards` | Shard the run, and always merge it. Replace the job with a call to the reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`. Pass it `input`, `config`, `shards`, and `create_issue_on_fail`, and move `permissions:` onto the calling job. Never write shard jobs without the merge. |
+| `--shards` and a local server, secrets as environment variables, `working_directory`, an OS matrix, `--no-exit-on-fail`, or `--integrations` | Use the action's building blocks instead of `sharded.yml`, which has no inputs for these. Write a `shard` matrix job with `fail-fast: false` and shards `1` to N (for `auto`, one per 10 specs, up to 8). Then write a `merge_shards: true` job with `needs:` on it and `if: always()`. Put `exit_on_fail`, `create_issue_on_fail`, and `issue_mentions` on the merge job. See [references/action-reference.md](references/action-reference.md#sharding). |
+| `--shards` and `--create-pr-on-change` | Shard and merge jobs don't open PRs. Ask the user which to keep. With `--ci`, keep the PR and don't shard. |
 | The tests need a local server | Before the action, add steps that install the project's dependencies with its own package manager. Then start the server in the background, and wait until a page the tests open answers a GET request, with a time limit. A server started in the foreground never returns, so the job hangs. See the example below. |
 
 Create `.github/workflows/` when it doesn't exist, and write the file there.
@@ -117,7 +119,7 @@ Give the path of the workflow file and a summary of the configured features. The
 - Always: Confirm that GitHub Actions is enabled for the repository.
 - When the workflow triggers only on `pull_request`: GitHub makes the cache a `pull_request` run saves visible only to that pull request. Each new pull request's first run then installs Doc Detective, its runtime, and browsers again. Suggest adding a `push` trigger on the default branch, which saves a cache that every pull request can restore.
 - Run files: By default, Doc Detective takes a screenshot after each browser, app, or device step and records each such context. They go in the run folder, `.doc-detective/runs/<runId>/`, under the config's `outputDir`. The action keeps the run folder and reports out of git through `.git/info/exclude`. To keep them after the job, add an `actions/upload-artifact` step with `include-hidden-files: true`. Its `path` is the run folder relative to the repo root. With the config in `working_directory` and no `outputDir` set, that's `<working_directory>/.doc-detective/runs/`, for example `docs/.doc-detective/runs/`. See [references/action-reference.md](references/action-reference.md#run-files-and-secrets).
-- With `--shards`: Make the merge job the required status check, not the shard jobs. It gives the one verdict and fails when a shard is missing. `beforeAll` and `afterAll` run on every shard. Needs Doc Detective 5.14.0 or later.
+- With `--shards`: Make the merge job the required status check, not the shard jobs. It gives the one verdict and fails when a shard is missing. On a re-run, a shard that fails before it uploads leaves its earlier results, and the merge uses them, so check that every shard job passed before trusting a merged re-run. `beforeAll` and `afterAll` run on every shard that gets specs. Needs Doc Detective 5.14.0 or later.
 - Secrets: Pass secrets to the job as environment variables, and reference them as `$NAME` in specs. Doc Detective shows their values as `***NAME***` in logs, results, and the issues the action creates.
 
 ## Done when
@@ -248,10 +250,9 @@ jobs:
     uses: doc-detective/github-action/.github/workflows/sharded.yml@v2
     with:
       input: docs
-      shards: auto
 ```
 
-The reusable workflow plans the shards, runs each on its own runner, and merges their results into one result. For the building-block form, see [references/action-reference.md](references/action-reference.md#sharding).
+`shards` defaults to `auto`. The reusable workflow plans the shards, runs each on its own runner, and merges their results into one result. For the building-block form, see [references/action-reference.md](references/action-reference.md#sharding).
 
 ### Full-featured with custom config
 

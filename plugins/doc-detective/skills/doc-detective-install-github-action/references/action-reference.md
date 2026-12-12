@@ -42,7 +42,7 @@ Complete reference for `doc-detective/github-action@v2`. Use this to configure w
 | `results` | JSON string of Doc Detective test results |
 | `pull_request_url` | URL of the created or updated PR (if `create_pr_on_change` triggered) |
 | `issue_url` | URL of the created or updated issue (if `create_issue_on_fail` triggered) |
-| `comparison` | JSON comparison with the earlier run: the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared. |
+| `comparison` | JSON comparison with the earlier run, with the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared. |
 | `comment_url` | URL of the created or updated PR comment with the results. Set only on `pull_request` events when the token can write to pull requests. |
 
 ## Sharding
@@ -86,7 +86,7 @@ jobs:
 
 It outputs `results`, `comparison`, and `issue_url`. A called workflow gets only the permissions its calling job grants. It has no `working_directory` input, and secrets passed with `secrets: inherit` don't reach the tests as environment variables, so use the building blocks for either.
 
-### Custom setups: building blocks
+### Building blocks for custom setups
 
 To shard inside your own workflow, for example alongside an OS matrix, or with secrets as `env:`, run `shard` jobs and one `merge_shards` job with `if: always()`:
 
@@ -127,9 +127,9 @@ jobs:
 
 - Give the merge job the shards' `config`, `input`, and `working_directory`, on the same OS. With an OS matrix, give the merge job the same `os` matrix: each OS gets its own merge.
 - Put PR and issue inputs (`create_issue_on_fail`, `issue_*`) on the merge job. Shard and merge jobs skip `create_pr_on_change`.
-- `beforeAll` and `afterAll` run once per shard, not once per run. Setup that must happen exactly once belongs in a job before the shards.
+- `beforeAll` and `afterAll` run on every shard that gets specs, not once per run. Setup that must happen exactly once belongs in a job before the shards.
 - On a re-run, a shard that fails before it uploads leaves its previous attempt's results, and the merge uses them. Check that every shard job passed before you trust a merged re-run.
-- Outside the action, the same pattern is `npx doc-detective --shard <i>/<n> --output results/shard-<i>.json` per job, then `npx doc-detective merge results --output results.json` in a final `if: always()` job. `merge` exits `2` when a shard is missing.
+- Outside the action, each job runs `npx doc-detective --shard <i>/<n> --output results/shard-<i>.json` and uploads `results/` as an artifact with `if: always()`. A final `if: always()` job downloads every shard's artifact into `results/` and runs `npx doc-detective merge results --output results.json`. `merge` exits `2` when a shard is missing. The action's `shard` and `merge_shards` inputs, and `sharded.yml`, move the files for you.
 
 ## Running against a local build
 

@@ -179,7 +179,7 @@ Recordings don't need this: the `browser` engine records each context's own wind
 
 ### More than one machine
 
-When one machine isn't enough, split the run with `--shard <index>/<total>` (config `"shard": "2/4"`), one CI job per shard, each writing `--output results/shard-<index>.json`. Always merge the shards afterwards with `npx doc-detective merge results --output results.json` in a final job: it gives one verdict and exits `2` when a shard is missing. `beforeAll` and `afterAll` run on every shard. In GitHub Actions, use the action's `sharded.yml` reusable workflow (see `doc-detective-install-github-action`).
+When one machine isn't enough, split the run with `--shard <index>/<total>` (config `"shard": "2/4"`), one CI job per shard, each writing `--output results/shard-<index>.json` and uploading it as a CI artifact. Always merge the shards afterwards. A final job downloads every shard's file into `results/` and runs `npx doc-detective merge results --output results.json`. The merge gives one verdict and exits `2` when a shard is missing. `beforeAll` and `afterAll` run on every shard that gets specs. In GitHub Actions, use the action's `sharded.yml` reusable workflow, which moves the files for you (see `doc-detective-install-github-action`).
 
 ## Config By Project Type
 
