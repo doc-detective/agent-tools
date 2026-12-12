@@ -202,13 +202,13 @@ Set up the three variants once. Don't run `git worktree remove --force` on a wor
 
 ```bash
 # Doc Detective, baseline: the recorder merge plus the BOM fix, without the new `inspect --help` section.
-git -C <doc-detective> worktree add -b eval/inspect-baseline <dd-inspect-baseline> ced0e6e7e
-(cd <dd-inspect-baseline> && git cherry-pick 27cc1b3e4 && npm ci && npm run build)
-# Doc Detective, v1 and v2: feat/inspect-agent-help at 27cc1b3e4, built (npm ci && npm run build).
+git -C <doc-detective> worktree add -b eval/inspect-baseline <dd-inspect-baseline> 9f90746d1
+(cd <dd-inspect-baseline> && git cherry-pick b84aa695a && npm ci && npm run build)
+# Doc Detective, v1 and v2: feat/inspect-agent-help at b84aa695a, built (npm ci && npm run build).
 # Plugin, baseline and v1: agent-tools b08416642, detached, which predates the inspect skill.
 git -C <agent-tools> worktree add --detach <agent-tools>/.tmp/plugin-main b08416642
 (cd <agent-tools>/.tmp/plugin-main && npm ci && npm run build)
-# Plugin, v2: feat/inspect-skill at 0714388, built the same way in its own worktree.
+# Plugin, v2: feat/inspect-skill at 9d8762a, built the same way in its own worktree.
 # Each `cd` runs in a subshell, so the shell stays in the agent-tools checkout for the runner.
 ```
 
