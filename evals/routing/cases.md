@@ -1,6 +1,6 @@
 # Routing eval cases (156)
 
-Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions. Cases tagged `audit-set` cover questions about docs test coverage. They were added with the audit skill, after the recorded runs, and no recorded run includes them. Cases tagged `inspect-set` cover requests that need real locators from a live page, where the selectors or element ids aren't known. The `inspect-neg-*` cases, tagged `near-miss`, belong to another route. They ask for a spec from the doc alone, a run, an API-only test, or a spec with working selectors the user gave. They were added with the inspect skill, now `doc-detective-record`, and no recorded run includes them.
+Each case is one request sent to Claude Code with only this plugin loaded. `expected` is the one correct route (the headline score). Routes in `also accepted` count only toward the secondary lenient score. `none` means no skill and no Doc Detective agent should be invoked. Cases with source `real` keep the user's original wording, typos included, so don't correct them. Cases tagged `hard-set` target the ways routing went wrong in the first baseline. They include task requests phrased as questions, validity checks, and "why" questions. Others use indirect phrasing or two intents, or look like Doc Detective work but aren't. Cases tagged `hard-set-2` add requests in other languages, terse or misspelled requests, and run-versus-validate ambiguity. They also add questions about flags and results, and negatives that press on the wider descriptions. Cases tagged `audit-set` cover questions about docs test coverage. They were added with the audit skill, after the recorded runs, and no recorded run includes them. Cases tagged `record-set` cover requests that need real locators from a live page, where the selectors or element ids aren't known. The `inspect-neg-*` cases, tagged `near-miss`, belong to another route. They ask for a spec from the doc alone, a run, an API-only test, or a spec with working selectors the user gave. They were added with the inspect skill, now `doc-detective-record`, and no recorded run includes them.
 
 | id | expected | also accepted | workspace | source | difficulty |
 |---|---|---|---|---|---|
@@ -151,15 +151,15 @@ Each case is one request sent to Claude Code with only this plugin loaded. `expe
 | audit-false-positive | doc-detective-audit | - | docs-project | audit-set | hard |
 | audit-neg-unit-coverage | none | - | docs-project | audit-set | hard |
 | audit-neg-missing-topics | none | - | docs-project | audit-set | hard |
-| inspect-staging-selector | doc-detective-record | doc-detective-test | configured-project | inspect-set | easy |
-| inspect-checkout-no-ids | doc-detective-record | - | empty | inspect-set | easy |
-| inspect-made-up-locator | doc-detective-record | doc-detective-test | configured-project | inspect-set | hard |
-| inspect-doc-real-ids | doc-detective-record | doc-detective-generate | docs-project | inspect-set | hard |
-| inspect-no-id-button | doc-detective-record | agent:doc-detective-specialist | empty | inspect-set | hard |
-| inspect-neg-from-doc | doc-detective-generate | - | docs-project | inspect-set | hard |
-| inspect-neg-run | doc-detective-test | - | configured-project | inspect-set | hard |
-| inspect-neg-api-only | doc-detective-generate | - | docs-project | inspect-set | hard |
-| inspect-neg-selectors-given | doc-detective-generate | - | empty | inspect-set | hard |
+| inspect-staging-selector | doc-detective-record | doc-detective-test | configured-project | record-set | easy |
+| inspect-checkout-no-ids | doc-detective-record | - | empty | record-set | easy |
+| inspect-made-up-locator | doc-detective-record | doc-detective-test | configured-project | record-set | hard |
+| inspect-doc-real-ids | doc-detective-record | doc-detective-generate | docs-project | record-set | hard |
+| inspect-no-id-button | doc-detective-record | agent:doc-detective-specialist | empty | record-set | hard |
+| inspect-neg-from-doc | doc-detective-generate | - | docs-project | record-set | hard |
+| inspect-neg-run | doc-detective-test | - | configured-project | record-set | hard |
+| inspect-neg-api-only | doc-detective-generate | - | docs-project | record-set | hard |
+| inspect-neg-selectors-given | doc-detective-generate | - | empty | record-set | hard |
 
 ## Requests
 

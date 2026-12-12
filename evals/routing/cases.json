@@ -2265,7 +2265,7 @@
     ],
     "tags": [
       "inspect",
-      "inspect-set",
+      "record-set",
       "easy",
       "positive"
     ]
@@ -2280,7 +2280,7 @@
     ],
     "tags": [
       "inspect",
-      "inspect-set",
+      "record-set",
       "easy",
       "positive"
     ]
@@ -2296,7 +2296,7 @@
     ],
     "tags": [
       "inspect",
-      "inspect-set",
+      "record-set",
       "hard",
       "positive"
     ]
@@ -2312,7 +2312,7 @@
     ],
     "tags": [
       "inspect",
-      "inspect-set",
+      "record-set",
       "hard",
       "positive"
     ]
@@ -2328,7 +2328,7 @@
     ],
     "tags": [
       "inspect",
-      "inspect-set",
+      "record-set",
       "hard",
       "positive"
     ]
@@ -2343,7 +2343,7 @@
     ],
     "tags": [
       "generate",
-      "inspect-set",
+      "record-set",
       "near-miss",
       "hard",
       "positive"
@@ -2359,7 +2359,7 @@
     ],
     "tags": [
       "test",
-      "inspect-set",
+      "record-set",
       "near-miss",
       "hard",
       "positive"
@@ -2375,7 +2375,7 @@
     ],
     "tags": [
       "generate",
-      "inspect-set",
+      "record-set",
       "near-miss",
       "hard",
       "positive"
@@ -2391,7 +2391,7 @@
     ],
     "tags": [
       "generate",
-      "inspect-set",
+      "record-set",
       "near-miss",
       "hard",
       "positive"
