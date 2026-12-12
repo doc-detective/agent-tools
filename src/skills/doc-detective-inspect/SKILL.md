@@ -5,7 +5,7 @@ metadata:
   version: '3.5.1'
   organization: Doc Detective
   date: December 2026
-  abstract: Find elements on a live page or app with `doc-detective inspect --stdio`, try steps on them, and save the steps that pass as a spec, new or opened with `--input`.
+  abstract: Find elements on a live page or app with `doc-detective inspect --stdio`, and try steps on them. Save the steps that pass as a new spec, or into one opened with `--input`.
   references: https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
 ---
