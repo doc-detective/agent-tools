@@ -142,7 +142,8 @@ let servers = null;
 export async function ensureServers() {
   if (servers) return servers;
   // Both the main server (8092) and the API server (8093). start.js tolerates one already up.
-  const answers = port => fetch(`http://localhost:${port}`).then(() => true, () => false);
+  // A port that accepts but never answers would hold fetch for minutes; bound each probe.
+  const answers = port => fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
   const up = async () => (await answers(8092)) && (await answers(8093));
   if (await up()) return (servers = Promise.resolve('external'));
   const repo = process.env.DD_REPO;
@@ -150,7 +151,8 @@ export async function ensureServers() {
   const child = spawn(process.execPath, ['test/server/start.js'], { cwd: repo, stdio: 'ignore' });
   process.on('exit', () => child.kill());
   servers = (async () => {
-    for (let i = 0; i < 60; i++) { if (await up()) return 'started'; await new Promise(r => setTimeout(r, 500)); }
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) { if (await up()) return 'started'; await new Promise(r => setTimeout(r, 500)); }
     throw Object.assign(new Error('test servers did not come up on :8092 and :8093'), { failure_class: 'harness' });
   })();
   return servers;
