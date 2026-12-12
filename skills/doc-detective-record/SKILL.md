@@ -1,27 +1,27 @@
 ---
-name: doc-detective-inspect
-description: 'Find real locators for a Doc Detective test by driving `doc-detective inspect --stdio` against the live web page or app, and save the steps that pass as a spec. Use when writing or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
+name: doc-detective-record
+description: 'Build a Doc Detective test from a live web page or app by driving `doc-detective record --stdio`: find real locators, run each step, and save the steps that pass as a spec. Use when writing or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not for tests with no UI, such as runShell or httpRequest steps, or when the user already gave working selectors. To write a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
 metadata:
   version: '3.5.1'
   organization: Doc Detective
   date: December 2026
-  abstract: Find elements on a live page or app with doc-detective inspect, try steps on them, and save the steps that pass as a spec.
+  abstract: Find elements on a live page or app with `doc-detective record --stdio`, try steps on them, and save the steps that pass as a spec.
   references: https://github.com/doc-detective/doc-detective
   user-invocable: 'true'
 ---
 
-# Inspect a Page or App
+# Record a Test from a Page or App
 
-**Skill:** `doc-detective:doc-detective-inspect`
+**Skill:** `doc-detective:doc-detective-record`
 
 ## Goal
 
-Write test steps whose locators match the real page. `doc-detective inspect --stdio` opens the page or app, shows its elements, rates locators, and runs each step as you send it. It keeps the steps that pass and saves them as a spec. A guessed selector fails at the first run, so look before you write.
+Write test steps whose locators match the real page. `doc-detective record --stdio` opens the page or app, shows its elements, rates locators, and runs each step as you send it. It keeps the steps that pass and saves them as a spec. A guessed selector fails at the first run, so look before you write.
 
 ## Usage
 
 ```bash
-/doc-detective-inspect <url> [--output <file>]
+/doc-detective-record <url> [--output <file>]
 ```
 
 ## When not to use it
@@ -31,9 +31,9 @@ Write test steps whose locators match the real page. `doc-detective inspect --st
 
 ## The protocol
 
-Run `npx doc-detective inspect --help` first. Its "Agent protocol" section is the full reference for every op and field. If the command is unknown, the installed Doc Detective has no `inspect`. Say so, and write locators from the page source.
+Run `npx doc-detective record --help` first. Its "Agent protocol" section is the full reference for every op and field. If the help has no "Agent protocol" section, the installed Doc Detective can't run `record --stdio`. Say so, and write locators from the page source.
 
-- Start it with the page and the file to save: `npx doc-detective inspect <url> --stdio -o <file>`. The file must not exist yet. With no URL, open a surface with `{"op":"start","surface":{...}}`.
+- Start it with the page and the file to save: `npx doc-detective record <url> --stdio -o <file>`. The file must not exist yet. With no URL, open a surface with `{"op":"start","surface":{...}}`.
 - The first line out is `{"event":"ready"}`. Each request then gets one reply line, in order. `id` is optional and comes back as sent.
 - `{"ok":false,"message":"..."}` means the request failed. The session stays open.
 - A `ref` such as `e12` comes from `tree` or `query`. It goes stale after the next `do` or `start`, so query again.
@@ -53,7 +53,7 @@ Type the real password when the page needs one. The spec keeps a variable such a
 Lines starting with `>` are requests. The others are replies, shortened.
 
 ```text
-$ npx doc-detective inspect http://localhost:8092/enhanced-elements.html --stdio -o login.spec.json
+$ npx doc-detective record http://localhost:8092/enhanced-elements.html --stdio -o login.spec.json
 {"event":"ready"}
 > {"id":1,"op":"query","selector":"input"}
 {"id":1,"ok":true,"result":[...,{"ref":"e16","matches":5,"element":{"ref":"e16","role":"input","testId":"password-field",...}},...]}
@@ -77,29 +77,29 @@ The saved spec starts with the `goTo` step and types `"$PASSWORD"`, not `s3cret`
 
 ## Drive it from a shell
 
-`inspect` is a long-lived process, but each shell command you run ends. The skill ships a helper, `scripts/inspect-session.mjs`, that keeps one `inspect` open across commands. It needs only Node.js. Below, `<skill>` is the path to this skill's folder. Run the helper from the folder where the spec belongs.
+`record` is a long-lived process, but each shell command you run ends. The skill ships a helper, `scripts/record-session.mjs`, that keeps one `record` open across commands. It needs only Node.js. Below, `<skill>` is the path to this skill's folder. Run the helper from the folder where the spec belongs.
 
 ```bash
-node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
-node <skill>/scripts/inspect-session.mjs send <handle> '{"id":1,"op":"query","elementText":"Sign in"}'
-node <skill>/scripts/inspect-session.mjs close <handle>
+node <skill>/scripts/record-session.mjs start <url> -o test.spec.json
+node <skill>/scripts/record-session.mjs send <handle> '{"id":1,"op":"query","elementText":"Sign in"}'
+node <skill>/scripts/record-session.mjs close <handle>
 ```
 
-- `start` takes the same arguments as `inspect`, such as a URL or `--app`. It waits up to 60 seconds for `inspect` to be ready, then prints a handle such as `dd-inspect-session-a1B2c3`. Pass that handle to `send` and `close`.
+- `start` takes the same arguments as `record --stdio`, such as a URL or `--app`. It waits up to 60 seconds for `record` to be ready, then prints a handle such as `dd-record-session-a1B2c3`. Pass that handle to `send` and `close`.
 - `send` sends one request and prints its one reply line. It waits up to 30 seconds.
-- `close` sends `close`, stops `inspect` and the browser, and deletes the session's temp folder.
+- `close` sends `close`, stops `record` and the browser, and deletes the session's temp folder.
 - Add `--timeout-s <seconds>` to any command to change its wait.
-- A command that fails exits nonzero and prints `inspect`'s log, which says why. That covers `inspect` exiting, a missed deadline, and an `-o` file that already exists.
+- A command that fails exits nonzero and prints `record`'s log, which says why. That covers `record` exiting, a missed deadline, and an `-o` file that already exists.
 
-Requests go to `inspect` over a local socket, so a password in a request never reaches the disk. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason.
+Requests go to `record` over a local socket, so a password in a request never reaches the disk. The session's temp folder is readable only by you. It holds the socket's port and a random token, and it's deleted when the session ends for any reason.
 
-**PowerShell.** Windows PowerShell 5.1 strips the double quotes from a JSON argument. Pipe the request in, and pass `-` in its place. Set UTF-8 first so text outside ASCII reaches `inspect` intact.
+**PowerShell.** Windows PowerShell 5.1 strips the double quotes from a JSON argument. Pipe the request in, and pass `-` in its place. Set UTF-8 first so text outside ASCII reaches `record` intact.
 
 ```powershell
 $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
-$h = node <skill>/scripts/inspect-session.mjs start <url> -o test.spec.json
-'{"id":1,"op":"query","elementText":"Sign in"}' | node <skill>/scripts/inspect-session.mjs send $h -
-node <skill>/scripts/inspect-session.mjs close $h
+$h = node <skill>/scripts/record-session.mjs start <url> -o test.spec.json
+'{"id":1,"op":"query","elementText":"Sign in"}' | node <skill>/scripts/record-session.mjs send $h -
+node <skill>/scripts/record-session.mjs close $h
 ```
 
 To run a local build of Doc Detective instead of `npx doc-detective`, set `DOC_DETECTIVE_BIN` to its command or its `.js` entry point. On Windows, prefer the `.js` entry point to a `.cmd` wrapper. A `.cmd` runs through `cmd.exe`, which can expand a `%` in the URL.
@@ -116,7 +116,7 @@ In PowerShell, set `$env:PASSWORD` first. Report the result to the user, and tel
 
 ## Done when
 
-- Every step in the spec passed in `inspect`.
+- Every step in the spec passed in `record`.
 - `doc-detective run` passed the saved spec.
 - The user knows which environment variables to set.
 

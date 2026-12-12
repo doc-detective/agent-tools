@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Keep one `doc-detective inspect --stdio` session open across shell commands.
+// Keep one `doc-detective record --stdio` session open across shell commands.
 //
-//   node inspect-session.mjs start <url | --app ...> -o <file> [--timeout-s 60]
-//   node inspect-session.mjs send <handle> '<json request>' [--timeout-s 30]   (`-` reads it from stdin)
-//   node inspect-session.mjs close <handle> [--timeout-s 30]
+//   node record-session.mjs start <url | --app ...> -o <file> [--timeout-s 60]
+//   node record-session.mjs send <handle> '<json request>' [--timeout-s 30]   (`-` reads it from stdin)
+//   node record-session.mjs close <handle> [--timeout-s 30]
 //
-// `start` launches a detached server that owns inspect and prints a handle.
+// `start` launches a detached server that owns record and prints a handle.
 // `send` passes one request to it over a 127.0.0.1 socket guarded by a random
 // token, and prints the one reply line. Requests never touch the disk. The
 // server keeps its port and token in a private temp folder, and deletes the
@@ -23,7 +23,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const PREFIX = "dd-inspect-session-";
+const PREFIX = "dd-record-session-";
 const LOG_LIMIT = 64 * 1024;
 
 function fail(message, log) {
@@ -48,11 +48,11 @@ function sessionDir(handle) {
   return path.join(os.tmpdir(), handle);
 }
 
-function inspectCommand(args) {
+function recordCommand(args) {
   const bin = process.env.DOC_DETECTIVE_BIN;
-  if (bin && /\.[cm]?js$/.test(bin)) return { cmd: process.execPath, args: [bin, "inspect", ...args] };
+  if (bin && /\.[cm]?js$/.test(bin)) return { cmd: process.execPath, args: [bin, "record", ...args] };
   const [cmd, ...pre] = bin ? [bin] : ["npx", "doc-detective"];
-  return { cmd, args: [...pre, "inspect", ...args] };
+  return { cmd, args: [...pre, "record", ...args] };
 }
 
 function killTree(child) {
@@ -63,9 +63,9 @@ function killTree(child) {
   }
 }
 
-// ─── server (runs detached, owns inspect) ────────────────────
+// ─── server (runs detached, owns record) ────────────────────
 
-function serve(dir, timeoutS, inspectArgs) {
+function serve(dir, timeoutS, recordArgs) {
   const status = (value) => {
     process.stdout.write(JSON.stringify(value) + "\n");
     process.stdout.end();
@@ -74,10 +74,10 @@ function serve(dir, timeoutS, inspectArgs) {
   let log = "";
   let ready = false;
   let ended = false;
-  const pending = []; // FIFO of reply handlers; inspect replies in order
+  const pending = []; // FIFO of reply handlers; record replies in order
   const token = crypto.randomBytes(32).toString("hex");
 
-  let { cmd, args } = inspectCommand(inspectArgs);
+  let { cmd, args } = recordCommand(recordArgs);
   const win = process.platform === "win32";
   // npx is npx.cmd on Windows, and a .cmd needs cmd.exe, which expands `%` in a URL. Run npm's
   // npx-cli.js with node instead, so no shell sees the arguments.
@@ -99,14 +99,14 @@ function serve(dir, timeoutS, inspectArgs) {
     if (ended) return;
     ended = true;
     killTree(child);
-    while (pending.length) pending.shift()({ error: "Couldn't get a reply: inspect exited.", log, exited: true });
+    while (pending.length) pending.shift()({ error: "Couldn't get a reply: record exited.", log, exited: true });
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
     setTimeout(() => process.exit(code), 100).unref();
   }
 
   const startTimer = setTimeout(() => {
-    status({ ok: false, message: `Couldn't start inspect: it wasn't ready within ${timeoutS} s.`, log });
+    status({ ok: false, message: `Couldn't start record: it wasn't ready within ${timeoutS} s.`, log });
     end(1);
   }, timeoutS * 1000);
 
@@ -114,7 +114,7 @@ function serve(dir, timeoutS, inspectArgs) {
   child.on("exit", () => {
     if (!ready && !ended) {
       clearTimeout(startTimer);
-      status({ ok: false, message: "Couldn't start inspect: it exited before it was ready.", log });
+      status({ ok: false, message: "Couldn't start record: it exited before it was ready.", log });
     }
     end(ready ? 0 : 1);
   });
@@ -148,7 +148,7 @@ function serve(dir, timeoutS, inspectArgs) {
       const given = Buffer.from(String(msg.token));
       if (given.length !== token.length || !crypto.timingSafeEqual(given, Buffer.from(token)))
         return answer({ error: "Couldn't use the session: the token doesn't match." });
-      if (ended) return answer({ error: "Couldn't get a reply: inspect exited.", log });
+      if (ended) return answer({ error: "Couldn't get a reply: record exited.", log });
       let done = false;
       const timer = setTimeout(() => {
         done = true; // the late reply still arrives; its handler just drops it
@@ -186,7 +186,7 @@ async function start(args) {
   server.unref();
   const deadline = setTimeout(() => {
     fs.rmSync(dir, { recursive: true, force: true });
-    fail(`Couldn't start inspect: no answer within ${timeoutS} s.`);
+    fail(`Couldn't start record: no answer within ${timeoutS} s.`);
   }, (timeoutS + 10) * 1000);
   // Read the server's one status line. Don't wait for EOF: on Windows the pipe stays open.
   let out = "";
@@ -248,5 +248,5 @@ else if (command === "send" && rest.length >= 2) {
   const timeoutS = takeTimeout(rest, 30);
   talk(rest[0], JSON.stringify({ op: "close" }), timeoutS, true);
 } else {
-  fail("Usage: inspect-session.mjs start <url> -o <file> | send <handle> '<json>' | close <handle>. Add `--timeout-s <n>` to change the wait.");
+  fail("Usage: record-session.mjs start <url> -o <file> | send <handle> '<json>' | close <handle>. Add `--timeout-s <n>` to change the wait.");
 }

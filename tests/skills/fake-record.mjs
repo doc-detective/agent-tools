@@ -1,9 +1,14 @@
-// A stand-in for `doc-detective inspect --stdio`, so the helper's tests run without Chrome.
-// FAKE_INSPECT=exit: exit before ready. FAKE_INSPECT=hang: never get ready.
+// A stand-in for `doc-detective record --stdio`, so the helper's tests run without Chrome.
+// FAKE_RECORD=exit: exit before ready. FAKE_RECORD=hang: never get ready.
 // Requests: {"op":"slow"} replies after 2 s, {"op":"crash"} exits, {"op":"close"} replies and exits.
 import readline from "node:readline";
 
-const mode = process.env.FAKE_INSPECT;
+const mode = process.env.FAKE_RECORD;
+const [command, ...rest] = process.argv.slice(2);
+if (command !== "record" || !rest.includes("--stdio")) {
+  process.stderr.write(`Couldn't run: expected \`record ... --stdio\`, got \`${process.argv.slice(2).join(" ")}\`.\n`);
+  process.exit(2);
+}
 if (mode === "exit") {
   process.stderr.write("Couldn't open the page: fake failure.\n");
   process.exit(1);

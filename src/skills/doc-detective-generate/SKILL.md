@@ -161,4 +161,4 @@ Generated spec:
 - `/doc-detective-validate`: Validate an existing spec again.
 - `/doc-detective-test`: Run the spec.
 - `/doc-detective-audit`: Find procedures that no test covers.
-- `/doc-detective-inspect`: Find real locators on the live page or app.
+- `/doc-detective-record`: Find real locators on the live page or app.

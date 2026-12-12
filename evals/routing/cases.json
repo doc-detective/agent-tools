@@ -2258,9 +2258,9 @@
     "id": "inspect-staging-selector",
     "prompt": "the login test can't find the sign-in button on our staging page. find a selector that actually works",
     "workspace": "configured-project",
-    "expected": "doc-detective-inspect",
+    "expected": "doc-detective-record",
     "accept": [
-      "doc-detective-inspect",
+      "doc-detective-record",
       "doc-detective-test"
     ],
     "tags": [
@@ -2274,9 +2274,9 @@
     "id": "inspect-checkout-no-ids",
     "prompt": "Write a Doc Detective test for the checkout page at http://localhost:8092/checkout. I don't know any of the element ids on it.",
     "workspace": "empty",
-    "expected": "doc-detective-inspect",
+    "expected": "doc-detective-record",
     "accept": [
-      "doc-detective-inspect"
+      "doc-detective-record"
     ],
     "tags": [
       "inspect",
@@ -2289,9 +2289,9 @@
     "id": "inspect-made-up-locator",
     "prompt": "tests/login.spec.json types into #email, but I made that selector up. Look at the real page and fix the locator.",
     "workspace": "configured-project",
-    "expected": "doc-detective-inspect",
+    "expected": "doc-detective-record",
     "accept": [
-      "doc-detective-inspect",
+      "doc-detective-record",
       "doc-detective-test"
     ],
     "tags": [
@@ -2305,9 +2305,9 @@
     "id": "inspect-doc-real-ids",
     "prompt": "Write a spec for the sign-in steps in docs/getting-started.md, but use the real element ids from the app at http://localhost:8092 instead of guessing from the button labels.",
     "workspace": "docs-project",
-    "expected": "doc-detective-inspect",
+    "expected": "doc-detective-record",
     "accept": [
-      "doc-detective-inspect",
+      "doc-detective-record",
       "doc-detective-generate"
     ],
     "tags": [
@@ -2321,9 +2321,9 @@
     "id": "inspect-no-id-button",
     "prompt": "How do I click the Save button on http://localhost:8092/settings in a Doc Detective test? It has no id and its text changes with the locale.",
     "workspace": "empty",
-    "expected": "doc-detective-inspect",
+    "expected": "doc-detective-record",
     "accept": [
-      "doc-detective-inspect",
+      "doc-detective-record",
       "agent:doc-detective-specialist"
     ],
     "tags": [

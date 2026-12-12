@@ -1,4 +1,4 @@
-// Tests for src/skills/doc-detective-inspect/scripts/inspect-session.mjs against a fake inspect.
+// Tests for src/skills/doc-detective-record/scripts/record-session.mjs against a fake record.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -7,8 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const helper = path.join(here, "../../src/skills/doc-detective-inspect/scripts/inspect-session.mjs");
-const fake = path.join(here, "fake-inspect.mjs");
+const helper = path.join(here, "../../src/skills/doc-detective-record/scripts/record-session.mjs");
+const fake = path.join(here, "fake-record.mjs");
 
 function run(args, env = {}) {
   const started = Date.now();
@@ -25,14 +25,14 @@ const gone = async (handle) => {
   return !fs.existsSync(dirOf(handle));
 };
 
-describe("inspect-session.mjs", function () {
+describe("record-session.mjs", function () {
   this.timeout(30000);
 
   it("keeps one session across commands and cleans up on close", async () => {
     const start = run(["start", "http://localhost/x", "-o", "x.spec.json"]);
     assert.equal(start.code, 0, start.err);
     const handle = start.out;
-    assert.match(handle, /^dd-inspect-session-/);
+    assert.match(handle, /^dd-record-session-/);
     assert.ok(fs.existsSync(dirOf(handle)));
 
     const first = run(["send", handle, '{"id":1,"op":"query","elementText":"Café ✓"}']);
@@ -50,25 +50,25 @@ describe("inspect-session.mjs", function () {
     assert.equal(run(["send", handle, '{"op":"tree"}']).code, 1);
   });
 
-  it("exits nonzero with inspect's stderr when inspect exits before ready", () => {
-    const r = run(["start", "http://localhost/x"], { FAKE_INSPECT: "exit" });
+  it("exits nonzero with record's stderr when record exits before ready", () => {
+    const r = run(["start", "http://localhost/x"], { FAKE_RECORD: "exit" });
     assert.equal(r.code, 1);
     assert.match(r.err, /fake failure/);
     assert.match(r.err, /exited before it was ready/);
     assert.ok(r.ms < 10000);
   });
 
-  it("exits nonzero when inspect isn't ready by the deadline", () => {
-    const r = run(["start", "http://localhost/x", "--timeout-s", "1"], { FAKE_INSPECT: "hang" });
+  it("exits nonzero when record isn't ready by the deadline", () => {
+    const r = run(["start", "http://localhost/x", "--timeout-s", "1"], { FAKE_RECORD: "hang" });
     assert.equal(r.code, 1);
     assert.match(r.err, /wasn't ready within 1 s/);
   });
 
-  it("send exits nonzero fast after inspect exits, and the folder goes", async () => {
+  it("send exits nonzero fast after record exits, and the folder goes", async () => {
     const handle = run(["start", "http://localhost/x"]).out;
     const crash = run(["send", handle, '{"op":"crash"}']);
     assert.equal(crash.code, 1);
-    assert.match(crash.err, /inspect exited/);
+    assert.match(crash.err, /record exited/);
     assert.match(crash.err, /fake crash/);
     assert.ok(await gone(handle));
     const after = run(["send", handle, '{"op":"tree"}']);

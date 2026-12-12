@@ -12,8 +12,8 @@ Invoke these slash commands directly:
 - **`/doc-detective-generate`**: Interpret documentation procedures into Doc Detective test specifications without executing the tests. Parses docs, maps language to actions, validates the spec, and outputs the result.
 - **`/doc-detective-init`**: Initialize Doc Detective in a repository with documentation detection, config generation, test creation, and iterative fix loop. Supports interactive and CI modes.
 - **`/doc-detective-inline`**: Inject Doc Detective test specifications into documentation source files as inline comments, next to the content each step tests. Supports Markdown, MDX, HTML, AsciiDoc, reStructuredText, and XML/DITA.
-- **`/doc-detective-inspect`**: Find elements on a live page or app with doc-detective inspect, try steps on them, and save the steps that pass as a spec.
 - **`/doc-detective-install-github-action`**: Install and configure the Doc Detective GitHub Action workflow for automated documentation testing in CI. Detects project context, creates workflow file, and configures action inputs including PR creation, issue creation, and integrations.
+- **`/doc-detective-record`**: Find elements on a live page or app with `doc-detective record --stdio`, try steps on them, and save the steps that pass as a spec.
 - **`/doc-detective-test`**: Convert documentation procedures into executable Doc Detective test specifications, run them, fix failures, and verify the documentation matches actual behavior.
 - **`/doc-detective-validate`**: Validate Doc Detective test specifications or configuration files to ensure they are correctly structured.
 

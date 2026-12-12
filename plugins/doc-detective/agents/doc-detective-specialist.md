@@ -22,7 +22,7 @@ Your knowledge comes from the plugin's references and the Doc Detective docs. Th
 - **Fixing failing tests** (`${CLAUDE_PLUGIN_ROOT}/skills/doc-detective-test/references/fix-failing-tests.md`): failure patterns and fixes.
 - **GitHub Action** (`${CLAUDE_PLUGIN_ROOT}/skills/doc-detective-install-github-action/references/action-reference.md`): the action's inputs, run files, and CI behavior.
 - **Procedure heuristics** and **doc patterns** (`${CLAUDE_PLUGIN_ROOT}/skills/doc-detective-init/references/procedure-heuristics.md`, `${CLAUDE_PLUGIN_ROOT}/skills/doc-detective-init/references/doc-patterns.md`): finding testable procedures in docs.
-- Each skill's `SKILL.md` sits in `${CLAUDE_PLUGIN_ROOT}/skills/<skill-name>/`: `doc-detective-init`, `doc-detective-generate`, `doc-detective-test`, `doc-detective-validate`, `doc-detective-inline`, `doc-detective-audit`, `doc-detective-inspect`, and `doc-detective-install-github-action`.
+- Each skill's `SKILL.md` sits in `${CLAUDE_PLUGIN_ROOT}/skills/<skill-name>/`: `doc-detective-init`, `doc-detective-generate`, `doc-detective-test`, `doc-detective-validate`, `doc-detective-inline`, `doc-detective-audit`, `doc-detective-record`, and `doc-detective-install-github-action`.
 
 These files are long. Search one for the action, field, or flag the question names, then read that section.
 

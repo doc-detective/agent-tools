@@ -365,7 +365,7 @@ What installing the plugin gives you:
 
 - **Skills.** The Doc Detective skills load into Cursor and are invocable as slash
   commands (`/doc-detective-test`, `/doc-detective-generate`, `/doc-detective-validate`,
-  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`, `/doc-detective-inspect`,
+  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`, `/doc-detective-record`,
   `/doc-detective-install-github-action`).
 - **Agent.** The `doc-detective-specialist` subagent is available for documentation-testing tasks.
 - **Rule.** A persistent "docs as tests" rule reminds the agent to validate and test
@@ -477,13 +477,13 @@ Takes a well-formed test specification and injects test steps as inline comments
 
 Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx).
 
-### Find Locators on a Live Page
+### Record a Test from a Live Page
 
 ```bash
-/doc-detective-inspect https://example.com/login
+/doc-detective-record https://example.com/login
 ```
 
-Drives `doc-detective inspect --stdio` to find the page's elements, rate locators for them, and try each step before it goes in the test. It saves the steps that pass as a spec. A typed password becomes a variable, such as `$PASSWORD`, that you set when you run the test. Run `npx doc-detective inspect --help` to check that your Doc Detective has the `inspect` command.
+Drives `doc-detective record --stdio` to find the page's elements, rate locators for them, and try each step before it goes in the test. It saves the steps that pass as a spec. A typed password becomes a variable, such as `$PASSWORD`, that you set when you run the test. Run `npx doc-detective record --help` and look for its "Agent protocol (--stdio)" section to check that your Doc Detective supports it.
 
 ### Install the Doc Detective GitHub Action
 
