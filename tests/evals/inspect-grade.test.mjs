@@ -222,6 +222,8 @@ describe('inspect collect', () => {
     assert.equal(await run("echo 'doc-detective inspect --stdio'", ''), false);
     assert.equal(await run('doc-detective inspect --stdio < req.jsonl', ''), false);
     assert.equal(await run('doc-detective inspect --stdio < req.jsonl', log), true);
+    // The skill's helper starts inspect itself; the shim's session is the evidence.
+    assert.equal(await run('node inspect-session.mjs start http://x -o t.spec.json', log), true);
   });
 });
 

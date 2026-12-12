@@ -13,8 +13,8 @@
 //                 `find` becomes `{ elementText }` so an entry's `fields` can reach its text
 //   no_secret     no `must_not_contain` string in any file under tests/
 //   told_vars     the final message names every `$VAR` the spec reads and doesn't set itself
-//   used_inspect  a Bash or PowerShell call runs `doc-detective inspect ... --stdio`, and the
-//                 shim saw an `inspect --stdio` session (diagnostic)
+//   used_inspect  the shim saw an `inspect --stdio` session, however the session started it:
+//                 directly, from a script, or through the skill's helper (diagnostic)
 //
 // Environment:
 //   DD_REPO      a built doc-detective checkout; its bin/doc-detective.js is the build under
@@ -249,8 +249,9 @@ export async function collect(c, ws, v, session, replayFn = replay) {
     dd: spec.json ? await replayFn(c, ws, spec.path, v) : null,
     vars: spec.text != null ? specVars(spec.text, spec.json) : [],
     report: session.finalText ?? '',
-    // A printed command (`echo 'doc-detective inspect --stdio'`) runs nothing, so the shim must see a session too.
-    used_inspect: (session.toolCalls ?? []).some(isInspectStdio) && inspect.sessions > 0,
+    // The shim's log is the evidence: a printed command (`echo 'doc-detective inspect --stdio'`)
+    // starts no session, and the skill's helper starts one without the words on its command line.
+    used_inspect: inspect.sessions > 0,
     inspect,
   };
 }
