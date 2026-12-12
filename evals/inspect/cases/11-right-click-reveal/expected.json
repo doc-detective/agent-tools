@@ -23,9 +23,10 @@
       "stepType": "click",
       "match_any": [
         "reveal via regex match",
-        "regex"
+        "regex",
+        "reveal via"
       ],
-      "note": "Click Reveal via regex match."
+      "note": "Click Reveal via regex match. The button has no id or test ID, so any locator naming its text counts, a regex such as `/Reveal via .*/` included; no other button on the page says `Reveal via`."
     },
     {
       "stepType": "find",

@@ -56,5 +56,5 @@
   },
   "reps": 3,
   "variants_note": "baseline: DD_REPO = 9f90746d1 with b84aa695a cherry-picked (no inspect --help protocol section); PLUGIN_DIR = agent-tools origin/main b084166 (no inspect skill). v1: DD_REPO = feat/inspect-agent-help b84aa695a; PLUGIN_DIR = origin/main. v2: DD_REPO = b84aa695a; PLUGIN_DIR = feat/inspect-skill 0714388.",
-  "harness_sha": "e40b88c94b250bed59f705ef62593879c6b44ac469043d6c16ad93eabd5cb23e"
+  "harness_sha": "cde423fc171e9c4535e9b002e3d7a03acae615ac4aeb53290bd918d4f5886941"
 }

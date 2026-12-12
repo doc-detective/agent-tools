@@ -173,6 +173,13 @@ describe('inspect expected steps', () => {
     assert.ok(stdio('/^v22\\.1\\.0$/') < 1);
   });
 
+  it('case 11 accepts a regex on the button text for the left click, and rejects a click on another button', () => {
+    const id = '11-right-click-reveal';
+    assert.equal(cov(id, replace(id, 3, { click: { elementText: '/Reveal via .*/' } })), 1);
+    assert.equal(cov(id, replace(id, 3, { click: 'Reveal via regex match' })), 1);
+    assert.ok(cov(id, replace(id, 3, { click: 'Reveal by selector' })) < 1);
+  });
+
   it('case 20 needs the request body and response assertions on name and job', () => {
     const id = '20-api-create-user';
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.request; return h; }))) < 1);
