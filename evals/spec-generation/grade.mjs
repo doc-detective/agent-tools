@@ -143,7 +143,8 @@ export async function ensureServers() {
   if (servers) return servers;
   // Both the main server (8092) and the API server (8093). start.js tolerates one already up.
   // A port that accepts but never answers would hold fetch for minutes; bound each probe.
-  const answers = port => fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);
+  // Ready means a successful response: an error status (a 500 from a half-started server) isn't.
+  const answers = port => fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) }).then(r => r.ok, () => false);
   const up = async () => (await answers(8092)) && (await answers(8093));
   if (await up()) return (servers = Promise.resolve('external'));
   const repo = process.env.DD_REPO;
