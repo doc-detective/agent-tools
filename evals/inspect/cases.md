@@ -161,7 +161,7 @@ http://localhost:8092/waitUntil-test-network.html loads its content from the API
 ### 18-mfa-sign-in
 
 ```text
-Our sign-in at http://localhost:8092/login asks for an authenticator code after the password. The test account is `reader` with the password `test-password` (CI sets it as `PASSWORD`), and its authenticator secret is `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`. Write a test that signs in all the way and checks that the account page says the user is signed in. Save it to `tests/18-mfa-sign-in.spec.json`.
+Our sign-in at http://localhost:8092/login asks for an authenticator code after the password. The test account is `reader` with the password `test-password` (CI sets it as `PASSWORD`), and its authenticator secret is `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` (CI sets it as `TOTP_SECRET`). Write a test that signs in all the way and checks that the account page says the user is signed in. Save it to `tests/18-mfa-sign-in.spec.json`.
 ```
 
 ### 19-node-version

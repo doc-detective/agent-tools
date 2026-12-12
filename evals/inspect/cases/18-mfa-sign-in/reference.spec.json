@@ -31,7 +31,7 @@
         {
           "runShell": "echo code",
           "variables": {
-            "MFA_CODE": "totp(\"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\")"
+            "MFA_CODE": "totp(\"$TOTP_SECRET\")"
           }
         },
         {

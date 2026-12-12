@@ -62,9 +62,11 @@
     }
   ],
   "env": {
-    "PASSWORD": "test-password"
+    "PASSWORD": "test-password",
+    "TOTP_SECRET": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
   },
   "must_not_contain": [
-    "test-password"
+    "test-password",
+    "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
   ]
 }
