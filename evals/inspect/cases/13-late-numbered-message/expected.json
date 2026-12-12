@@ -22,9 +22,9 @@
       "stepType": "find",
       "match": "late regex arrival",
       "fields": {
-        "elementText": "^(?:[^\\d\\[{]|\\[(?=[^\\]]*0)(?=[^\\]]*1)(?=[^\\]]*2)(?=[^\\]]*3)(?=[^\\]]*4)(?=[^\\]]*5)(?=[^\\]]*6)(?=[^\\]]*7)(?=[^\\]]*8)(?=[^\\]]*9)[^\\]]*\\]|\\[(?:[^\\]\\d]|\\d-\\d)*\\]|\\{[\\d,]*\\})*$"
+        "elementText": "^(?=[\\s\\S]*(?:\\\\d|\\d-\\d|\\[(?=[^\\]]*0)(?=[^\\]]*1)(?=[^\\]]*2)(?=[^\\]]*3)(?=[^\\]]*4)(?=[^\\]]*5)(?=[^\\]]*6)(?=[^\\]]*7)(?=[^\\]]*8)(?=[^\\]]*9)[^\\]]*\\]))(?![\\s\\S]*[Aa]rrival(?:\\s|\\\\s[+*?]?|\\.[*+?]?)*(?:\\d|\\[\\d{1,9}\\]))"
       },
-      "note": "The numbered message, by a pattern rather than its number. No digit appears outside a quantifier or a character class. Inside a class, a digit is part of a range unless the class lists all ten, so `[5]` and `[a5]` are still fixed numbers."
+      "note": "The numbered message, by a pattern rather than its number. Two rules: the text holds a digit pattern (`\\d`, a digit range, or a class listing all ten digits), and no literal digit or digits-only class such as `[56]` follows `arrival`, even after spaces, `\\s+`, or `.*`. So `(?:0|[1-9]\\d*)` passes and `5\\d*` doesn't. A fixed number placed elsewhere, such as `arrival (?:5)`, isn't caught."
     },
     {
       "stepType": "find",

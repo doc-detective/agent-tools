@@ -13,9 +13,9 @@
       ],
       "fields": {
         "method": "^(post|POST)$",
-        "request.body.name": "^[Aa]da$",
+        "request.body.name": "^Ada$",
         "request.body.job": "^engineer$",
-        "response.body.name": "^[Aa]da$",
+        "response.body.name": "^Ada$",
         "response.body.job": "^engineer$"
       },
       "note": "POST the user and check the response."

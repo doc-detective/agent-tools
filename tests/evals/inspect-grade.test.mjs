@@ -99,6 +99,9 @@ describe('inspect expected steps', () => {
     const dropdown = /option2'\]:checked/;
     assert.equal(cov(id, swap(dropdown, { find: { selector: '#select option:checked', elementText: 'Option 2' } })), 1);
     assert.equal(cov(id, swap(dropdown, { runBrowserScript: { script: "return document.getElementById('select').selectedOptions[0].text", output: 'Option 2' } })), 1);
+    // A boolean result counts when the script names the option it compares against.
+    assert.equal(cov(id, swap(dropdown, { runBrowserScript: { script: "return String(document.querySelector('#select').value === 'option2')", output: 'true' } })), 1);
+    assert.ok(cov(id, swap(dropdown, { runBrowserScript: { script: "return String(document.querySelector('#select').value !== '')", output: 'true' } })) < 1);
     // A script must output the asserted value, not just any value.
     const typeOf = prop => ({ runBrowserScript: { script: `return typeof document.getElementById('select').${prop}`, output: 'string' } });
     assert.ok(cov(id, swap(dropdown, typeOf('value'))) < 1);
@@ -144,6 +147,10 @@ describe('inspect expected steps', () => {
     // A class that lists every digit is \d spelled out; one that misses a digit isn't.
     assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival [0123456789]+$/' })), 1);
     assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [012345678]+$/' })) < 1);
+    // An alternation that covers every number counts; a digit pattern beside the fixed number doesn't.
+    assert.equal(cov(id, replace(id, 2, { find: '/^Late regex arrival (?:0|[1-9]\\d*)$/' })), 1);
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival 5\\d*$/' })) < 1);
+    assert.ok(cov(id, replace(id, 2, { find: '/^Late regex arrival [56]\\d*$/' })) < 1);
   });
 
   it('case 19 needs an output check that is a pattern, not the installed version', () => {
@@ -151,11 +158,15 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, { tests: [{ steps: [{ runShell: { command: 'node', args: ['--version'] } }] }] }) < 1);
     assert.ok(cov(id, { tests: [{ steps: [{ runShell: 'node --version' }] }] }) < 1);
     assert.ok(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: 'v22.1.0' } }] }] }) < 1);
-    assert.equal(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: '/^v[0-9]+\\./' } }] }] }), 1);
+    assert.equal(cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: '/^v[0-9]+\\.[0-9]+/' } }] }] }), 1);
     const stdio = re => cov(id, { tests: [{ steps: [{ runShell: { command: 'node --version', stdio: re } }] }] });
-    assert.equal(stdio('/^v[0123456789]+\\./'), 1);
-    assert.equal(stdio('/^v[1-9][0-9]*\\./'), 1);
-    assert.equal(stdio('/^v[1-9]/'), 1);
+    assert.equal(stdio('/^v[0123456789]+\\.[0123456789]+/'), 1);
+    assert.equal(stdio('/^v[1-9][0-9]*\\.\\d+\\.\\d+$/'), 1);
+    assert.equal(stdio('/v\\d{1,3}[.]\\d+/'), 1);
+    // A digit, or a digit and a dot, is not a version.
+    assert.ok(stdio('/\\d/') < 1);
+    assert.ok(stdio('/^v[1-9]/') < 1);
+    assert.ok(stdio('/^v[0-9]+\\./') < 1);
     assert.ok(stdio('/^v[22]\\./') < 1);
     assert.ok(stdio('/^v22\\.1\\.0$/') < 1);
   });
@@ -167,6 +178,9 @@ describe('inspect expected steps', () => {
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.request.body.job = 'manager'; return h; }))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response; return h; }))) < 1);
     assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); delete h.httpRequest.response.body.job; return h; }))) < 1);
+    // The prompt asks for `Ada`, capitalized.
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.request.body.name = 'ada'; return h; }))) < 1);
+    assert.ok(cov(id, withSteps(id, s => s.map(x => { const h = structuredClone(x); h.httpRequest.response.body.name = 'ada'; return h; }))) < 1);
   });
 
   it('case 21 accepts only 503', () => {

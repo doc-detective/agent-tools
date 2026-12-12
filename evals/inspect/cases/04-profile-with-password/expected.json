@@ -83,9 +83,16 @@
           "fields": {
             "output": "option2|[Oo]ption 2"
           }
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "script": "option2|[Oo]ption 2",
+            "output": "^true$"
+          }
         }
       ],
-      "note": "Asserts Dropdown Option 2 is selected, by its value or its text. A script must output it."
+      "note": "Asserts Dropdown Option 2 is selected, by its value or its text. A script must output it, or output `true` from a comparison that names it."
     },
     {
       "stepType": [
