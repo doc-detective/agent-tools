@@ -1,0 +1,1 @@
+http://localhost:8092/multiple-matches.html has three buttons, First, Second, and Third, and each says which one was clicked. Write a test that clicks Second and then Third and checks that the page reports exactly those clicks, not First. Save it to `tests/12-same-label-buttons.spec.json`.

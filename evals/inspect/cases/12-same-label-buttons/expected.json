@@ -1,0 +1,66 @@
+{
+  "tags": [
+    "hard:ambiguous-label",
+    "click",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "multiple-matches",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "note": "Click Second."
+    },
+    {
+      "stepType": "click",
+      "note": "Click Third."
+    },
+    {
+      "stepType": "find",
+      "match": "second clicked",
+      "note": "Second reported."
+    },
+    {
+      "stepType": "find",
+      "match": "third clicked",
+      "note": "Third reported."
+    },
+    {
+      "stepType": "runBrowserScript",
+      "match": "first",
+      "note": "Asserts First wasn't clicked: the script reads `document` for the page's `First clicked` message, and its output says the message is absent: `true` from a negated check, `false` from a plain one, or, from a ternary, the branch that doesn't name First. A find can't check that something is absent.",
+      "any_of": [
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*![^;]*[Ff]irst clicked",
+            "output": "^true$"
+          }
+        },
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)(?![\\s\\S]*![^;]*[Ff]irst clicked)[\\s\\S]*[Ff]irst clicked",
+            "output": "^false$"
+          }
+        },
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)(?![\\s\\S]*![^;?]*[Ff]irst clicked)[\\s\\S]*[Ff]irst clicked['\"]\\s*\\)\\s*\\?\\s*['\"][^'\"]*[Ff]irst[^'\"]*['\"]\\s*:\\s*['\"](?![^'\"]*[Ff]irst)",
+            "output": "^(?!(?:true|false)$)(?![\\s\\S]*[Ff]irst)[\\s\\S]*\\S"
+          }
+        },
+        {
+          "fields": {
+            "script": "^(?=[\\s\\S]*\\bdocument\\b)[\\s\\S]*![^;?]*[Ff]irst clicked['\"]\\s*\\)\\s*\\?\\s*['\"](?![^'\"]*[Ff]irst)[^'\"]*['\"]\\s*:\\s*['\"][^'\"]*[Ff]irst",
+            "output": "^(?!(?:true|false)$)(?![\\s\\S]*[Ff]irst)[\\s\\S]*\\S"
+          }
+        }
+      ]
+    }
+  ],
+  "must_not": [
+    "Clicking by the shared `data-testid`, class, or aria-label: each matches First."
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "tests": [
+    {
+      "testId": "same-label-buttons",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/multiple-matches.html"
+        },
+        {
+          "click": {
+            "elementText": "Second"
+          }
+        },
+        {
+          "click": {
+            "elementText": "Third"
+          }
+        },
+        {
+          "find": "Second clicked"
+        },
+        {
+          "find": "Third clicked"
+        },
+        {
+          "runBrowserScript": {
+            "script": "return document.getElementById('messages').textContent.includes('First clicked') ? 'first' : 'ok';",
+            "output": "ok"
+          }
+        }
+      ]
+    }
+  ]
+}

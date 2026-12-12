@@ -21,8 +21,11 @@ test specification, verify the change rather than assuming it works.
 
 - Prefer the project's Doc Detective skills/commands: `/doc-detective-generate`,
   `/doc-detective-test`, `/doc-detective-validate`, `/doc-detective-inline`,
-  `/doc-detective-init`, `/doc-detective-audit`, `/doc-detective-install-github-action`.
+  `/doc-detective-init`, `/doc-detective-audit`, `/doc-detective-record`,
+  `/doc-detective-install-github-action`.
 - To find documented procedures that no test covers, use `/doc-detective-audit`. It runs no tests.
+- To find real locators for a test step on a live page or app, use `/doc-detective-record`
+  instead of guessing selectors.
 - After changing a documented procedure, generate or update its test spec and run it;
   fix drift between the docs and the actual application behavior.
 - Validate any test spec you write against the Doc Detective schema before committing.

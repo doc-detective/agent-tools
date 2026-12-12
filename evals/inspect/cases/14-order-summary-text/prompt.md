@@ -1,0 +1,1 @@
+Write a test for http://localhost:8092/find-text-matching.html that checks the page shows "Submit Order", a "Save changes" button, an order number (Order # and four digits, which differ per order), and the "Garden companion API" heading. Save it to `tests/14-order-summary-text.spec.json`.

@@ -1,0 +1,32 @@
+{
+  "tags": [
+    "wait",
+    "click",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "wait-delay",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "find",
+      "match": "loaded after 2 seconds",
+      "note": "The page message."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "trigger delayed action",
+        "click-trigger"
+      ],
+      "note": "Click the button."
+    },
+    {
+      "stepType": "find",
+      "match": "action complete",
+      "note": "The click message."
+    }
+  ]
+}

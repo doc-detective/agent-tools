@@ -1,0 +1,1 @@
+On http://localhost:8092/wait-delay.html a message appears a couple of seconds after the page opens, and the "Trigger delayed action" button shows another message a moment after you click it. Write a test that checks both messages. Save it to `tests/10-delayed-messages.spec.json`.

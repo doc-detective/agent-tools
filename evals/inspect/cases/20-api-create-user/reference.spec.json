@@ -1,0 +1,27 @@
+{
+  "tests": [
+    {
+      "testId": "api-create-user",
+      "steps": [
+        {
+          "httpRequest": {
+            "url": "http://localhost:8093/api/users",
+            "method": "post",
+            "request": {
+              "body": {
+                "name": "Ada",
+                "job": "engineer"
+              }
+            },
+            "response": {
+              "body": {
+                "name": "Ada",
+                "job": "engineer"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

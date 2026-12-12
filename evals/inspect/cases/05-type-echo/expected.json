@@ -1,0 +1,24 @@
+{
+  "tags": [
+    "form",
+    "type",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "type-echo",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "type",
+      "match": "docs as tests",
+      "note": "Type the text."
+    },
+    {
+      "stepType": "find",
+      "match": "docs as tests",
+      "note": "The echo line shows it."
+    }
+  ]
+}

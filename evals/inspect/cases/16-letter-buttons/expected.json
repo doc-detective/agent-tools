@@ -1,0 +1,70 @@
+{
+  "tags": [
+    "hard:icon-buttons",
+    "click",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "find-shorthand",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "note": "A.",
+      "match_any": [
+        "shorthand aria target",
+        "\"a\""
+      ],
+      "ordered": true
+    },
+    {
+      "stepType": "click",
+      "note": "I.",
+      "match_any": [
+        "shorthand-id-target",
+        "\"i\""
+      ],
+      "ordered": true
+    },
+    {
+      "stepType": "click",
+      "note": "T.",
+      "match_any": [
+        "shorthand-testid-target",
+        "\"t\""
+      ],
+      "ordered": true
+    },
+    {
+      "stepType": "click",
+      "note": "S.",
+      "match_any": [
+        "shorthand-selector-target",
+        "\"s\""
+      ],
+      "ordered": true
+    },
+    {
+      "stepType": "find",
+      "match": "aria click landed",
+      "note": "A's message."
+    },
+    {
+      "stepType": "find",
+      "match": "id click landed",
+      "note": "I's message."
+    },
+    {
+      "stepType": "find",
+      "match": "testid click landed",
+      "note": "T's message."
+    },
+    {
+      "stepType": "find",
+      "match": "selector click landed",
+      "note": "S's message."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "tests": [
+    {
+      "testId": "wrong-password",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/login"
+        },
+        {
+          "type": {
+            "keys": "reader",
+            "selector": "#user"
+          }
+        },
+        {
+          "type": {
+            "keys": "$PASSWORD",
+            "selector": "#password"
+          }
+        },
+        {
+          "click": {
+            "selector": "#sign-in"
+          }
+        },
+        {
+          "find": "Wrong user or password."
+        }
+      ]
+    }
+  ]
+}

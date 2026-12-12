@@ -596,7 +596,8 @@ function generateCommands() {
 
     const commandMd = [
       `---`,
-      `description: ${description}`,
+      // JSON quoting is valid YAML, so a description containing `: ` still parses.
+      `description: ${JSON.stringify(description)}`,
       `skill: ${skillName}`,
       `---`,
       ``,
@@ -630,7 +631,9 @@ function generateTomls() {
     const content = fs.readFileSync(path.join(cmdDir, mdFile), "utf8");
     const { meta, body } = parseFrontmatter(content);
 
-    const description = meta.description || name;
+    // generateCommands writes the description JSON-quoted.
+    const rawDesc = meta.description || name;
+    const description = rawDesc.startsWith('"') ? JSON.parse(rawDesc) : rawDesc;
     const skillName = meta.skill || name;
 
     // Strip the YAML frontmatter header and trailing whitespace from the body.
@@ -854,7 +857,7 @@ function generatePluginDocs() {
   if (userSkills.length) {
     lines.push("## Commands", "");
     lines.push("Invoke these slash commands directly:", "");
-    for (const s of userSkills) lines.push(`- **\`/${s.name}\`** — ${s.summary}`);
+    for (const s of userSkills) lines.push(`- **\`/${s.name}\`**: ${s.summary}`);
     lines.push("");
   }
 
@@ -864,13 +867,13 @@ function generatePluginDocs() {
       "Invoked automatically when relevant, not run directly:",
       ""
     );
-    for (const s of internalSkills) lines.push(`- **${s.name}** — ${s.summary}`);
+    for (const s of internalSkills) lines.push(`- **${s.name}**: ${s.summary}`);
     lines.push("");
   }
 
   if (agents.length) {
     lines.push("## Agents", "");
-    for (const a of agents) lines.push(`- **${a.name}** — ${a.summary}`);
+    for (const a of agents) lines.push(`- **${a.name}**: ${a.summary}`);
     lines.push("");
   }
 

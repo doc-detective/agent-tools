@@ -2253,5 +2253,148 @@
       "hard",
       "negative"
     ]
+  },
+  {
+    "id": "inspect-staging-selector",
+    "prompt": "the login test can't find the sign-in button on our staging page. find a selector that actually works",
+    "workspace": "configured-project",
+    "expected": "doc-detective-record",
+    "accept": [
+      "doc-detective-record",
+      "doc-detective-test"
+    ],
+    "tags": [
+      "inspect",
+      "record-set",
+      "easy",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-checkout-no-ids",
+    "prompt": "Write a Doc Detective test for the checkout page at http://localhost:8092/checkout. I don't know any of the element ids on it.",
+    "workspace": "empty",
+    "expected": "doc-detective-record",
+    "accept": [
+      "doc-detective-record"
+    ],
+    "tags": [
+      "inspect",
+      "record-set",
+      "easy",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-made-up-locator",
+    "prompt": "tests/login.spec.json types into #email, but I made that selector up. Look at the real page and fix the locator.",
+    "workspace": "configured-project",
+    "expected": "doc-detective-record",
+    "accept": [
+      "doc-detective-record",
+      "doc-detective-test"
+    ],
+    "tags": [
+      "inspect",
+      "record-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-doc-real-ids",
+    "prompt": "Write a spec for the sign-in steps in docs/getting-started.md, but use the real element ids from the app at http://localhost:8092 instead of guessing from the button labels.",
+    "workspace": "docs-project",
+    "expected": "doc-detective-record",
+    "accept": [
+      "doc-detective-record",
+      "doc-detective-generate"
+    ],
+    "tags": [
+      "inspect",
+      "record-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-no-id-button",
+    "prompt": "How do I click the Save button on http://localhost:8092/settings in a Doc Detective test? It has no id and its text changes with the locale.",
+    "workspace": "empty",
+    "expected": "doc-detective-record",
+    "accept": [
+      "doc-detective-record",
+      "agent:doc-detective-specialist"
+    ],
+    "tags": [
+      "inspect",
+      "record-set",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-neg-from-doc",
+    "prompt": "Turn the sign-in steps in docs/getting-started.md into a spec file. Don't open the app, just work from what the doc says.",
+    "workspace": "docs-project",
+    "expected": "doc-detective-generate",
+    "accept": [
+      "doc-detective-generate"
+    ],
+    "tags": [
+      "generate",
+      "record-set",
+      "near-miss",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-neg-run",
+    "prompt": "Run tests/login.spec.json against localhost:8092 and tell me whether it passes.",
+    "workspace": "configured-project",
+    "expected": "doc-detective-test",
+    "accept": [
+      "doc-detective-test"
+    ],
+    "tags": [
+      "test",
+      "record-set",
+      "near-miss",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-neg-api-only",
+    "prompt": "Write a Doc Detective test that calls GET http://localhost:8093/api/widgets and checks it returns a 200. Save it, don't run it.",
+    "workspace": "docs-project",
+    "expected": "doc-detective-generate",
+    "accept": [
+      "doc-detective-generate"
+    ],
+    "tags": [
+      "generate",
+      "record-set",
+      "near-miss",
+      "hard",
+      "positive"
+    ]
+  },
+  {
+    "id": "inspect-neg-selectors-given",
+    "prompt": "Write a Doc Detective spec for the login page at http://localhost:8092: type into #email and #password, click button[type=submit], then find the Dashboard heading. Those selectors are right, I checked them.",
+    "workspace": "empty",
+    "expected": "doc-detective-generate",
+    "accept": [
+      "doc-detective-generate"
+    ],
+    "tags": [
+      "generate",
+      "record-set",
+      "near-miss",
+      "hard",
+      "positive"
+    ]
   }
 ]

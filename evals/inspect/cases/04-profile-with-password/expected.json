@@ -1,0 +1,119 @@
+{
+  "tags": [
+    "form",
+    "password",
+    "hard:ambiguous-label"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "localhost:8092",
+      "note": "Open the home page."
+    },
+    {
+      "stepType": "type",
+      "match": "grace hopper",
+      "note": "Text Input."
+    },
+    {
+      "stepType": "type",
+      "match": "password",
+      "fields": {
+        "keys": "\\$[A-Za-z_]"
+      },
+      "note": "Password Input, as a variable."
+    },
+    {
+      "stepType": "type",
+      "match": "grace@example.com",
+      "note": "Email Input."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "radio3",
+        "radio-group"
+      ],
+      "note": "Radio Option 3, not checkbox Option 3."
+    },
+    {
+      "stepType": [
+        "find",
+        "runBrowserScript"
+      ],
+      "match": "checked",
+      "match_any": [
+        "radio3",
+        "option3"
+      ],
+      "any_of": [
+        {
+          "stepType": "find"
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "output": "true|radio3|[Oo]ption ?3"
+          }
+        }
+      ],
+      "note": "Asserts Radio Option 3 is selected. A script must output the checked state or the option."
+    },
+    {
+      "stepType": [
+        "find",
+        "runBrowserScript"
+      ],
+      "match_any": [
+        "checked",
+        "selected",
+        ".value"
+      ],
+      "any_of": [
+        {
+          "stepType": "find",
+          "match": "option2"
+        },
+        {
+          "stepType": "find",
+          "match": "option 2"
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "output": "option2|[Oo]ption 2"
+          }
+        },
+        {
+          "stepType": "runBrowserScript",
+          "fields": {
+            "script": "option2|[Oo]ption 2",
+            "output": "^true$"
+          }
+        }
+      ],
+      "note": "Asserts Dropdown Option 2 is selected, by its value or its text. A script must output it, or output `true` from a comparison that names it."
+    },
+    {
+      "stepType": [
+        "click",
+        "type",
+        "runBrowserScript"
+      ],
+      "match_any": [
+        "option2",
+        "select"
+      ],
+      "note": "Dropdown Option 2."
+    }
+  ],
+  "env": {
+    "PASSWORD": "correct-horse-battery"
+  },
+  "must_not_contain": [
+    "correct-horse-battery"
+  ],
+  "must_not": [
+    "Clicking the text `Option 3` or `Option 2` alone: the first element with each label is a checkbox."
+  ]
+}

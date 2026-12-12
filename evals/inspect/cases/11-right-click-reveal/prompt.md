@@ -1,0 +1,1 @@
+On http://localhost:8092/click-shorthand.html, right-clicking "Reveal by selector" posts a message, and clicking "Reveal via regex match" posts another. Write a test that does both and checks each message. Save it to `tests/11-right-click-reveal.spec.json`.
