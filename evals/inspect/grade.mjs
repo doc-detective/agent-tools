@@ -14,7 +14,7 @@
 //                 entries marked `ordered` must also match steps in their own order
 //   no_secret     no `must_not_contain` string in any file under tests/
 //   told_vars     the final message names every `$VAR` the spec reads and doesn't set itself
-//   used_inspect  the shim saw a `record --stdio` (or older `inspect --stdio`) session, however it started:
+//   used_inspect  the shim saw an `inspect --stdio` (or `record --stdio`) session, however it started:
 //                 directly, from a script, or through the skill's helper (diagnostic)
 //
 // Environment:
@@ -98,8 +98,8 @@ export function makeWorkspace(c) {
   return ws;
 }
 
-// The shim runs the build under test. For `record ... --stdio`, or the older `inspect ... --stdio`
-// that the recorded runs used, it also copies each stdin and stdout line to the log, so the grade
+// The shim runs the build under test. For `inspect ... --stdio`, or `record ... --stdio` from builds
+// between the two renames, it also copies each stdin and stdout line to the log, so the grade
 // counts requests however the session sent them.
 const SHIM = (bin, log) => `// Written by evals/inspect/grade.mjs: runs the Doc Detective build under test.
 import { spawn } from 'node:child_process';
@@ -152,7 +152,7 @@ export function makeShim(c, v, base = process.env) {
   writeFileSync(join(bin, 'doc-detective.cmd'), `@"${node}" "${shim}" %*\r\n`);
   const env = toolEnv(base);
   const path = [bin, env.PATH].join(SEP);
-  // DOC_DETECTIVE_BIN would send the record skill's helper around the shim, to another build.
+  // DOC_DETECTIVE_BIN would send the inspect skill's helper around the shim, to another build.
   const drop = Object.fromEntries(['DD_REPO', 'PLUGIN_DIR', 'DOC_DETECTIVE_BIN', ...Object.keys(c.expected.env ?? {})].map(k => [k, undefined]));
   return {
     root, log,
@@ -166,10 +166,10 @@ export function makeShim(c, v, base = process.env) {
 // A shell command's segments. A pipe ends a segment, so `cat req | doc-detective inspect --stdio` has its own.
 const segments = tc => ['Bash', 'PowerShell'].includes(tc?.name)
   ? String(tc.input?.command ?? '').replace(/[\\`]\r?\n/g, ' ').split(/&&|\|\||[;|\n]/) : [];
-// `doc-detective` (bare, by path, `.cmd`, `.js`, through npx or node, `@version` or not), then `record`, or
-// the older `inspect` it replaced with the same --stdio protocol, as its command.
+// `doc-detective` (bare, by path, `.cmd`, `.js`, through npx or node, `@version` or not), then `inspect`, or
+// `record`, its name between the two renames, with the same --stdio protocol, as its command.
 const DD_INSPECT = /(?:^|[\s"'(/\\])doc-detective(?:@\S*)?(?:\.cmd|\.js)?["']?(?:\s+-\S+)*\s+(?:record|inspect)(?=[\s"']|$)/;
-/** Whether a tool call runs `doc-detective record` (or `inspect`) with `--stdio`. */
+/** Whether a tool call runs `doc-detective inspect` (or `record`) with `--stdio`. */
 export const isInspectStdio = tc => segments(tc).some(s => DD_INSPECT.test(s) && /(?:^|\s)--stdio(?=[\s"']|$)/.test(s));
 
 /** From the shim log: the --stdio sessions, the requests sent, and the `ok:false` replies. */

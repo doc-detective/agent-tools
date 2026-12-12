@@ -437,12 +437,13 @@ describe('inspect isInspectStdio', () => {
       'cat req.jsonl | npx doc-detective inspect --stdio',
       'npx --yes doc-detective@latest inspect http://x --stdio',
       'node /c/dd/bin/doc-detective.js --debug inspect --stdio',
+      'npx doc-detective inspect --input tests/a.spec.json --test cart --stdio',
       "printf '%s\\n' '{\"op\":\"close\"}' |\n  doc-detective inspect --stdio",
     ]) assert.ok(isInspectStdio(bash(cmd)), cmd);
     assert.ok(isInspectStdio({ name: 'PowerShell', input: { command: "Get-Content req.jsonl | doc-detective.cmd inspect --stdio" } }));
   });
 
-  it('matches record --stdio, which replaces inspect --stdio with the same protocol', () => {
+  it('matches record --stdio, the name between the two renames, with the same protocol', () => {
     for (const cmd of [
       'doc-detective record --stdio < req.jsonl',
       'cat req.jsonl | npx doc-detective record http://localhost:8092 --stdio',
