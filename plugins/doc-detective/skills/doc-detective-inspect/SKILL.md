@@ -37,7 +37,7 @@ Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" sec
 
 - **A new test:** `npx doc-detective inspect <url> --stdio -o <file>`. The file must not exist yet. The URL becomes the test's first step, a `goTo`. With no URL, open a surface with `{"op":"start","surface":{...}}`.
 - **An existing spec:** `npx doc-detective inspect --input <spec> --stdio`, with `--test <testId>` to choose a test. `save` overwrites the `--input` file unless you pass `-o` with a file that doesn't exist yet. A URL or `--app` opens without adding a step, because the test has its own.
-- The first line out lists the tests and the chosen one: `{"event":"ready","tests":[{"testId":"cart","steps":5}],"test":"cart"}`. A test with no `testId` is `"Test N"`. `test` is null when the spec has several and you gave no `--test`. Send `{"op":"use","test":"cart"}` then. It runs nothing and returns the test's `steps`.
+- The first line out lists the tests and the chosen one: `{"event":"ready","tests":[{"testId":"cart","steps":5}],"test":"cart"}`. A test with no `testId` is `"Test N"`. `test` is null when the spec has several and you gave no `--test`. Send `{"op":"use","test":"cart"}` then. It runs nothing and returns the test's `steps`. With `--app`, a test that starts with its own `startSurface` for that app shows it passed: `ready` adds `"next":1,"results":{"0":"pass"}`.
 - Nothing runs on open, not even an opening `goTo`. You choose what runs.
 - Each request then gets one reply line, in order. `id` is optional and comes back as sent.
 - `{"ok":false,"message":"..."}` means the request failed. The session stays open.
@@ -53,6 +53,14 @@ Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" sec
 5. **Save and close.** `save` writes the spec and returns `output`, `steps`, `added`, and `variables`. `steps` returns the spec without writing it. `close` ends the session and deletes any `screenshot` files.
 
 Type the real password when the page needs one. The spec keeps a variable such as `$PASSWORD` instead of the value, and `do` and `save` list it in `variables`. Tell the user to set that environment variable before running the test.
+
+To check that something is *not* on the page, use `runBrowserScript`. A `find` only checks that something is there. Have the script return `true` when the thing is absent, and match that with `output`:
+
+```json
+{ "runBrowserScript": { "script": "return !document.body.innerText.includes('First clicked');", "output": "true" } }
+```
+
+Run it with `do` like any other step. Keep the check when the user asks that something didn't happen or isn't shown. Don't leave it out.
 
 ## Extend or fix an existing test
 
