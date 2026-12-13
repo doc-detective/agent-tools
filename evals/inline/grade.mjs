@@ -19,9 +19,8 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
 import YAML from 'yaml';
-import { tempWorkspace, removeWorkspace } from '../lib/claude-run.mjs';
+import { tempWorkspace, removeWorkspace, spawnTree, killTree } from '../lib/claude-run.mjs';
 import { DD_VERSION, toolEnv, coverage } from '../spec-generation/grade.mjs';
 
 const WIN = process.platform === 'win32';
@@ -82,11 +81,11 @@ export function dryRun(c, text) {
   const args = ['-y', `doc-detective@${DD_VERSION}`, '--dry-run', '-c', 'dd.json', '--input', file,
                 '--no-env-file', '--no-auto-update', '--no-telemetry', '--no-hints', '--no-input'];
   return new Promise(resolvePromise => {
-    const child = spawn(WIN ? 'npx.cmd' : 'npx', args, { cwd: dir, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawnTree(WIN ? 'npx.cmd' : 'npx', args, { cwd: dir, env: toolEnv(), shell: WIN, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { err += d; });
-    const timer = setTimeout(() => child.kill(), 120_000);
+    const timer = setTimeout(() => killTree(child), 120_000);
     const done = (code, tests, log) => { clearTimeout(timer); removeWorkspace(dir); resolvePromise({ code, tests, log }); };
     child.on('error', e => done(null, [], `Couldn't start Doc Detective: ${e.message}`));
     child.on('close', code => {
@@ -286,7 +285,8 @@ export function gradeRun(c, run) {
   const steps = tests.flatMap(t => t.steps.map(bare));
   const cov = c.spec ? specCoverage(c.spec, tests) : coverage(c.expected.steps, declared(tests).flatMap(t => t.steps.map(bare)));
   const place = placement(original, cmp, tests);
-  const comment_only = run.text != null && cmp.ok ? 1 : 0;
+  // An unusable reply leaves the original in place, which would otherwise pass as "only comments added".
+  const comment_only = run.text != null && !run.parse_error && cmp.ok ? 1 : 0;
   return {
     grade: {
       complete: comment_only && cov.score === 1 ? 1 : 0,
@@ -296,8 +296,8 @@ export function gradeRun(c, run) {
       detected: steps.length ? 1 : 0,
     },
     explanation: {
-      complete: !comment_only ? 'edits more than comments' : cov.score === 1 ? 'only comments, every expected step detected' : 'only comments, but misses expected steps',
-      comment_only: run.text == null ? 'doc file missing' : cmp.ok ? 'only comments added' : cmp.reason,
+      complete: run.parse_error ? `unusable reply: ${run.parse_error}` : !comment_only ? 'edits more than comments' : cov.score === 1 ? 'only comments, every expected step detected' : 'only comments, but misses expected steps',
+      comment_only: run.parse_error ? `unusable reply: ${run.parse_error}` : run.text == null ? 'doc file missing' : cmp.ok ? 'only comments added' : cmp.reason,
       coverage: cov.misses.length ? `missing: ${cov.misses.join('; ')}` : 'all expected steps detected',
       placement: place.misplaced.length ? `not after their text: ${place.misplaced.slice(0, 5).join('; ')}`
         : place.checkable ? 'every checkable step after its text' : "no added step's text is in the doc",
