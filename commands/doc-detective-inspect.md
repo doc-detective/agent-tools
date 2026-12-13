@@ -34,7 +34,7 @@ Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" sec
 - Each request then gets one reply line, in order. `id` is optional and comes back as sent.
 - `{"ok":false,"message":"..."}` means the request failed. The session stays open.
 - Step indexes start at 0.
-- A `ref` such as `e12` comes from `tree` or `query`. It lasts until the next `tree` or `query`, on any surface, or until a step runs or a surface starts. Use refs from your latest `tree` or `query` only.
+- A `ref` such as `e12` comes from `tree` or `query`. It lasts until the next `tree` or `query`, on any surface, or until a step runs, a surface starts, or you send `tab`. Use refs from your latest `tree` or `query` only.
 
 ## Build a new test
 
@@ -64,6 +64,14 @@ To check that something is *not* on the page, use `runBrowserScript`. A `find` o
 `textContent` includes hidden elements, which `innerText` skips. To check that something didn't happen, read where the page records it, such as its message container, so a hidden message still counts.
 
 Run it with `do` like any other step. Keep the check when the user asks that something didn't happen or isn't shown. Don't leave it out.
+
+### Iframes and new tabs
+
+Embedded checkouts and sign-in widgets sit in iframes, and some links open a new tab. On such pages, each step must say which iframe or tab its element is in. `suggest` adds that for you. Use its locators and steps as they are, without removing `frame` or `surface`. The saved steps replay with `doc-detective run`, locally or in CI, with no extra option.
+
+- **Iframes.** `tree` shows the elements inside iframes, and each one carries `frame`: the iframe's selector, or a list from the outermost iframe in. `suggest` keeps that `frame` in its locators and steps. A step without it searches the top page and doesn't find the element. To `query` inside an iframe, add `frame` as `tree` shows it, such as `{"op":"query","elementText":"Pay","frame":"#checkout"}`. Only `find`, `click`, `type`, and `upload` take `frame`. When a `frame` is a CSS path, such as `body > div:nth-child(2) > iframe`, tell the user it breaks when the page's layout changes, and suggest giving the iframe an `id`.
+- **New tabs.** `tree`, `query`, `suggest`, and `screenshot` read one tab, the active one. After a step that opens a tab, such as a click on a `target="_blank"` link, send `tabs`. It lists the tabs in the order they opened, with `active` on the one being read. Then send `tab` with the new tab's index from `tabs`, such as `{"op":"tab","tab":1}`, or `-1` for the newest. `tab` also takes `{"url":...}` or `{"title":...}`. It doesn't wait for a tab to open, so if `tabs` doesn't list the new tab yet, send `tabs` again. `tab` runs no step and keeps none. After `tab`, send `tree` or `query` again before you use a ref.
+- **Steps in another tab.** While more than one tab is open, `suggest` adds the tab's `surface` to its steps. For example, `"surface":{"browser":"chrome","tab":{"url":"http://localhost:8092/receipt.html"}}`, or `"tab":0` for the first tab. When another tab's URL matches too, the `tab` also has an `index`, such as `{"url":"http://localhost:8092/item","index":2}`. Keep the `surface` as it is, `index` included. Without it, the saved test runs the step in the tab the step before it used. When you write a step yourself in that tab, such as a `runBrowserScript` check, give it the same `surface`. A `do` whose step's `surface` picks a tab moves reads to that tab, and its reply adds `tab`.
 
 ## Extend or fix an existing test
 
