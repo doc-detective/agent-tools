@@ -54,7 +54,7 @@ Run `npx doc-detective inspect --help` first. Its "Agent protocol (--stdio)" sec
 
 Type the real password when the page needs one. The spec keeps a variable such as `$PASSWORD` instead of the value, and `do` and `save` list it in `variables`. Tell the user to set that environment variable before running the test.
 
-Never write a secret into the spec. Reference it as a variable, such as `$TOTP_SECRET`, and use the name the user gave when they said where it's set. If they didn't, pick a name, and tell them to set it, in CI as a secret, before the test can run. Keep values that aren't secret, such as a username, in the spec. For an authenticator code, add `"variables":{"CODE":"totp(\"$TOTP_SECRET\")"}` to the step that opens the code prompt, then type `$CODE`.
+Never write a secret into the spec. Reference it as a variable, such as `$TOTP_SECRET`, and use the name the user gave when they said where it's set. If they didn't, pick a name, and tell them to set it before the test can run. In CI, that's a repository secret passed to the job as an environment variable, as the `doc-detective-install-github-action` skill describes. Keep values that aren't secret, such as a username, in the spec. For an authenticator code, add `"variables":{"CODE":"totp(\"$TOTP_SECRET\")"}` to the step that opens the code prompt, then type `$CODE`.
 
 ### Cover every check
 
