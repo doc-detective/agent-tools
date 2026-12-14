@@ -1,0 +1,25 @@
+{
+  "tags": [
+    "wait",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "waituntil-test-late-element",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "find",
+      "match_any": [
+        "dashboard"
+      ],
+      "note": "The dashboard arrives."
+    },
+    {
+      "stepType": "find",
+      "match": "system operational",
+      "note": "The status line."
+    }
+  ]
+}

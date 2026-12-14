@@ -1,0 +1,1 @@
+On http://localhost:8092/multi-tab.html the "Open child in new tab" link opens a child page in a new tab. Write a test that opens it, checks the new tab is the linked child page, types `note one` in its Echo input and checks the echo, then checks the original tab still shows its home heading. Save it to `tests/06-child-tab-note.spec.json`.

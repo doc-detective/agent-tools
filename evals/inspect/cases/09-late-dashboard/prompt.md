@@ -1,0 +1,1 @@
+http://localhost:8092/waitUntil-test-late-element.html fills in a dashboard and a status line shortly after it loads. Write a test that checks both show up and that the status says the system is operational. Save it to `tests/09-late-dashboard.spec.json`.

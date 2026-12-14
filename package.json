@@ -21,6 +21,7 @@
     "validate:skills": "./scripts/doc-detective-validate-skills.sh",
     "test:lsp-plugin": "mocha tests/hooks/lsp-plugin.test.js --timeout 30000",
     "test:evals": "mocha tests/evals/*.test.mjs",
+    "test:skills": "mocha tests/skills/*.test.mjs",
     "test:plugins": "mocha tests/hooks/codex-plugin.test.js tests/hooks/cursor-plugin.test.js tests/hooks/opencode-plugin.test.js tests/hooks/plugin-docs.test.js --timeout 60000",
     "semantic-release": "semantic-release"
   },

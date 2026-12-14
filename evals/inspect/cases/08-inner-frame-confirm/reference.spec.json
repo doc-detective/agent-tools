@@ -1,0 +1,30 @@
+{
+  "tests": [
+    {
+      "testId": "inner-frame-confirm",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/iframe-parent.html"
+        },
+        {
+          "click": {
+            "elementText": "Confirm in the inner frame",
+            "frame": [
+              "#checkout",
+              "iframe[name=inner]"
+            ]
+          }
+        },
+        {
+          "find": {
+            "elementText": "Confirmed in the inner frame",
+            "frame": [
+              "#checkout",
+              "iframe[name=inner]"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

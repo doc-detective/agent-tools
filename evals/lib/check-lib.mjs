@@ -17,6 +17,8 @@ else assert.equal(rulePath('/home/x/.claude'), '//home/x/.claude/**');
 const deny = JSON.parse(denySettings({ CLAUDE_CONFIG_DIR: process.platform === 'win32' ? 'C:\\cfg' : '/cfg' })).permissions.deny;
 assert.ok(deny.includes(`Read(${process.platform === 'win32' ? '//c/cfg' : '//cfg'}/**)`));
 assert.ok(deny.includes(`Grep(${rulePath(REPO)})`));
+const extraDir = process.platform === 'win32' ? 'C:\\dd' : '/dd';
+assert.ok(JSON.parse(denySettings({}, [extraDir])).permissions.deny.includes(`Read(${rulePath(extraDir)})`));
 // A billed judge failure that names a rate limit in its text isn't retried; a retryable one is,
 // and the retried attempt's judge usage is kept.
 const { withBackoff } = await import('./runner.mjs');

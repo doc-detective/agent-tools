@@ -1,0 +1,48 @@
+{
+  "tags": [
+    "hard:text-transform",
+    "click",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "find-text-transform",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "get started",
+        "upper"
+      ],
+      "note": "First click."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "get started",
+        "upper"
+      ],
+      "note": "Second click."
+    },
+    {
+      "stepType": [
+        "find",
+        "runBrowserScript"
+      ],
+      "match": "xx",
+      "note": "Two marks."
+    },
+    {
+      "stepType": "find",
+      "match": "loud notice",
+      "note": "The lowercased notice."
+    },
+    {
+      "stepType": "find",
+      "match": "install the package",
+      "note": "The capitalized line."
+    }
+  ]
+}

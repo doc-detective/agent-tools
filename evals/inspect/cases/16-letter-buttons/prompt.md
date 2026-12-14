@@ -1,0 +1,1 @@
+http://localhost:8092/find-shorthand.html has four one-letter buttons: A, I, T, and S. Each posts its own message when clicked. Write a test that clicks all four, in that order, and checks each message. Save it to `tests/16-letter-buttons.spec.json`.

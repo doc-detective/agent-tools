@@ -141,15 +141,20 @@ export function makeWorkspace(c) {
 let servers = null;
 export async function ensureServers() {
   if (servers) return servers;
-  const up = async () => { try { return (await fetch('http://localhost:8092')).ok; } catch { return false; } };
+  // Both the main server (8092) and the API server (8093). start.js tolerates one already up.
+  // A port that accepts but never answers would hold fetch for minutes; bound each probe.
+  // Ready means a successful response: an error status (a 500 from a half-started server) isn't.
+  const answers = port => fetch(`http://localhost:${port}`, { signal: AbortSignal.timeout(2000) }).then(r => r.ok, () => false);
+  const up = async () => (await answers(8092)) && (await answers(8093));
   if (await up()) return (servers = Promise.resolve('external'));
   const repo = process.env.DD_REPO;
-  if (!repo) throw Object.assign(new Error('test server not running on :8092 and DD_REPO is not set'), { failure_class: 'harness' });
+  if (!repo) throw Object.assign(new Error('test servers not running on :8092 and :8093 and DD_REPO is not set'), { failure_class: 'harness' });
   const child = spawn(process.execPath, ['test/server/start.js'], { cwd: repo, stdio: 'ignore' });
   process.on('exit', () => child.kill());
   servers = (async () => {
-    for (let i = 0; i < 60; i++) { if (await up()) return 'started'; await new Promise(r => setTimeout(r, 500)); }
-    throw Object.assign(new Error('test server did not come up on :8092'), { failure_class: 'harness' });
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline) { if (await up()) return 'started'; await new Promise(r => setTimeout(r, 500)); }
+    throw Object.assign(new Error('test servers did not come up on :8092 and :8093'), { failure_class: 'harness' });
   })();
   return servers;
 }
@@ -271,12 +276,33 @@ function has(text, m) {
  * `fields` maps a dotted path inside the action's value, such as `request.body.role`, to a
  * case-sensitive regex the value there must match. A string is tested as is, anything else
  * as JSON, and a missing path fails.
+ *
+ * Or the path maps to `{ accepts, rejects }`: the value there is an output check as Doc Detective
+ * reads it, a regex between slashes or else a substring. It must match every `accepts` sample and
+ * no `rejects` one. That grades what a pattern does, not how it's spelled.
  */
 function fieldsMatch(fields, payload) {
   return Object.entries(fields ?? {}).every(([path, re]) => {
     const v = path.split('.').reduce((o, k) => (o != null && typeof o === 'object' ? o[k] : undefined), payload);
-    return v !== undefined && new RegExp(re).test(typeof v === 'string' ? v : JSON.stringify(v));
+    if (v === undefined) return false;
+    if (typeof re === 'object') return outputCheck(v, re);
+    return new RegExp(re).test(typeof v === 'string' ? v : JSON.stringify(v));
   });
+}
+
+function outputCheck(check, { accepts = [], rejects = [] }) {
+  if (typeof check !== 'string') return false;
+  let test = s => s.includes(check);
+  const slashed = check.length > 2 && check.startsWith('/') && check.endsWith('/');
+  if (slashed) {
+    try {
+      const rx = new RegExp(check.slice(1, -1));
+      test = s => rx.test(s);
+    } catch {
+      return false;
+    }
+  }
+  return accepts.every(test) && !rejects.some(test);
 }
 
 /**

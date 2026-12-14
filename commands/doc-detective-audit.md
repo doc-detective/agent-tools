@@ -1,5 +1,5 @@
 ---
-description: Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.
+description: "Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics."
 skill: doc-detective-audit
 ---
 

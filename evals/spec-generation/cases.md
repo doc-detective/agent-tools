@@ -31,6 +31,10 @@ test servers (`http://localhost:8092` static pages, `http://localhost:8093` echo
   `request.body.role`. Its value is a case-sensitive regex that the value at that path must
   match. A string is tested as is, anything else as JSON. Use it when a substring could match
   the wrong part of the step, such as an expected response instead of the request.
+  The value can instead be `{"accepts": [...], "rejects": [...]}`. Then the step's value is an
+  output check, read as Doc Detective reads it: a regex between slashes, or else a substring. It
+  must match every `accepts` sample and no `rejects` one, so the grade checks what a pattern
+  does rather than how it's written.
 - Matching strips backslashes first, so regex escapes in a step still match.
 - `may_share`: optional. When no unused step matches, this entry may reuse a step an
   earlier entry claimed: two facts one step can check together.

@@ -1,0 +1,24 @@
+{
+  "tests": [
+    {
+      "testId": "late-numbered-message",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/find-regex.html"
+        },
+        {
+          "click": "Start late regex"
+        },
+        {
+          "find": "/^Late regex arrival \\d+$/"
+        },
+        {
+          "find": "Fragmented regex heading"
+        },
+        {
+          "find": "SHOUTED REGEX TEXT"
+        }
+      ]
+    }
+  ]
+}

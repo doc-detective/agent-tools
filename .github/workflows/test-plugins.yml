@@ -17,6 +17,7 @@ on:
       - "build.js"
       - "tests/hooks/**"
       - "tests/evals/**"
+      - "tests/skills/**"
       - "evals/**"
       - "README.md"
       - "LICENSE"
@@ -34,6 +35,7 @@ on:
       - "build.js"
       - "tests/hooks/**"
       - "tests/evals/**"
+      - "tests/skills/**"
       - "evals/**"
       - "README.md"
       - "LICENSE"
@@ -64,3 +66,6 @@ jobs:
 
       - name: Run eval grader tests
         run: npm run test:evals
+
+      - name: Run skill script tests
+        run: npm run test:skills
