@@ -1,3 +1,9 @@
+## [3.6.0](https://github.com/doc-detective/agent-tools/compare/v3.5.1...v3.6.0) (2026-12-14)
+
+### Features
+
+* **skills:** add doc-detective-inspect to build and extend tests from a live page ([#159](https://github.com/doc-detective/agent-tools/issues/159)) ([080850a](https://github.com/doc-detective/agent-tools/commit/080850a403d31b918349cbc3581b528ef2c03d54)), closes [#160](https://github.com/doc-detective/agent-tools/issues/160)
+
 ## [3.5.1](https://github.com/doc-detective/agent-tools/compare/v3.5.0...v3.5.1) (2026-12-11)
 
 ### Bug Fixes
