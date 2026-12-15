@@ -745,6 +745,8 @@ To contribute improvements to this plugin, open an issue or pull request in the 
 
 ### Pull request titles
 
+The rules for reviewing a pull request are in [REVIEW.md](REVIEW.md). A pull request that touches a path in [.github/CODEOWNERS](.github/CODEOWNERS) needs a maintainer's approval. Any other pull request from a maintainer can merge on the Claude review's approval. Every pull request needs the `all-checks` check to pass.
+
 This repository squash-merges pull requests, so the pull request title becomes the commit message on `main`. A GitHub Actions check validates every title against the [Conventional Commits](https://www.conventionalcommits.org/) format, so start your title with one of the supported types, followed by a colon and a short description:
 
 ```
