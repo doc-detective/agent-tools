@@ -163,7 +163,7 @@ jobs:
 - **Always keep the scheduled full run.** A spec is skipped when its pages have citations and none of the cited code changed. Code that a test exercises but its page doesn't cite is missed, with no warning. Only the full run catches that.
 - A spec with an uncited page always runs, so this saves no time until pages cite their source code. Cite all the code each test exercises, or leave the page uncited.
 - `DOC_DETECTIVE_CONFIG` merges on top of the project's config and replaces only the keys it sets. So `{}` leaves the full run with the project's own config.
-- Don't set `changed` in the project's config file, because then the nightly run is narrowed too.
+- Don't set `changed` or `related` in the project's config file, because then the nightly run is narrowed too.
 - Without the base branch in the clone, every spec runs, with a warning.
 
 For the selection rules and how to write citations, see `behavior.md` in `doc-detective-test/references/`.

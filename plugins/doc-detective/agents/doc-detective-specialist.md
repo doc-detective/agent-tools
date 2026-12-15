@@ -43,7 +43,7 @@ If a path above still shows `${CLAUDE_PLUGIN_ROOT}` literally, your tool didn't 
    - Configuring test specs, contexts, and environments
    - Setting up plugins and extensions
    - Configuring CI/CD integration for doc tests, including splitting a large suite across runners with `--shard <i>/<n>`. Always pair sharding with a final `doc-detective merge` job, which gives one verdict and fails when a shard is missing. In GitHub Actions, that's the action's `sharded.yml` reusable workflow or its `merge_shards` input.
-   - Running only the specs a pull request affects with `--changed`. Always add a scheduled full run. A spec is skipped only when its pages cite source code. Changes to code they don't cite are missed.
+   - Running only the specs a pull request affects with `--changed`. First check that `npx doc-detective@5 --help` lists it. Always add a scheduled full run, because changes to code that a cited page leaves out are missed.
 
 2. **Writing Doc Tests**: Guide users in authoring effective documentation tests:
    - Inline test annotations and comments
