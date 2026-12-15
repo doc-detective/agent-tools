@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parse } from "yaml";
 const test = it; // mocha
 import { evaluate } from "../../scripts/all-checks.mjs";
-import { canApprove, openFindings, priorFindings, reviewEffort, reviewRound } from "../../scripts/review-context.mjs";
+import { canApprove, openFindings, priorFindings, reviewEffort, reviewRound, wasPosted } from "../../scripts/review-context.mjs";
 import { outcomeTally, roundsToApproval } from "../../scripts/review-metrics.mjs";
 
 // Every test runner here starts at the repo root.
@@ -69,6 +69,16 @@ test("review context counts rounds, lists earlier findings, and picks the effort
   assert.equal(reviewEffort(["README.md"]), "light");
   assert.equal(reviewEffort(["build-notes.txt"]), "standard");
   assert.equal(reviewEffort([]), "standard");
+});
+
+test("a review counts as posted only if this run submitted the right kind on the head commit", () => {
+  const want = { head: "h1", since: "2026-01-01T10:00:00Z", kind: "review" };
+  const posted = (over) => [{ user: bot, state: "COMMENTED", commit_id: "h1", submitted_at: "2026-01-01T10:05:00Z", body: "Nothing to fix", ...over }];
+  assert.equal(wasPosted(posted(), want), true);
+  assert.equal(wasPosted(posted({ body: "No security findings" }), { ...want, kind: "security" }), true);
+  for (const over of [{ commit_id: "h0" }, { submitted_at: "2026-01-01T09:00:00Z" }, { body: "1 Security finding" }, { state: "PENDING" }, { user: { login: "me" } }]) {
+    assert.equal(wasPosted(posted(over), want), false, JSON.stringify(over));
+  }
 });
 
 test("metrics count rounds to approval and the outcome on each finding", () => {
