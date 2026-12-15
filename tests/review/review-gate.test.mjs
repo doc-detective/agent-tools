@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parse } from "yaml";
 const test = it; // mocha
 import { evaluate } from "../../scripts/all-checks.mjs";
-import { canApprove, priorFindings, reviewEffort, reviewRound } from "../../scripts/review-context.mjs";
+import { canApprove, openFindings, priorFindings, reviewEffort, reviewRound } from "../../scripts/review-context.mjs";
 import { outcomeTally, roundsToApproval } from "../../scripts/review-metrics.mjs";
 
 // Every test runner here starts at the repo root.
@@ -27,24 +27,39 @@ test("all-checks passes only when every other check finished well", () => {
 test("all-checks ignores itself and the Claude reviews, and keeps a re-run's newest result", () => {
   const ignored = ["all-checks", "review", "security-review"].map((n) => run(n, "failure"));
   assert.equal(evaluate([run("a", "success"), ...ignored], []).state, "pass");
-  const rerun = [run("a", "failure", { started_at: "2026-01-01" }), run("a", "success", { started_at: "2026-01-02" })];
+  const rerun = [run("a", "failure", { id: 1, started_at: "2026-01-01" }), run("a", "success", { id: 2, started_at: "2026-01-02" })];
   assert.equal(evaluate(rerun, []).state, "pass");
 });
 
-test("the bot may approve only a maintainer's pull request", () => {
-  for (const author_association of ["OWNER", "MEMBER", "COLLABORATOR"]) {
-    assert.equal(canApprove({ user: { type: "User" }, author_association }), true, author_association);
-  }
-  assert.equal(canApprove({ user: { type: "User" }, author_association: "CONTRIBUTOR" }), false);
-  assert.equal(canApprove({ user: { type: "Bot" }, author_association: "MEMBER" }), false);
-  assert.equal(canApprove(undefined), false);
+test("all-checks can't miss a failure behind a shared name or a skipped re-run", () => {
+  const first = { id: 1, started_at: "2026-01-01" };
+  const later = { id: 2, started_at: "2026-01-02" };
+  const twoWorkflows = [run("lint", "failure", { ...first, workflow: 1 }), run("lint", "success", { ...later, workflow: 2 })];
+  assert.equal(evaluate(twoWorkflows, []).state, "fail");
+  assert.equal(evaluate([run("a", "failure", first), run("a", "skipped", later)], []).state, "fail");
+});
+
+test("the bot may approve only a pull request from someone who can push", () => {
+  const user = { type: "User" };
+  assert.equal(canApprove({ user }, "admin"), true);
+  assert.equal(canApprove({ user }, "write"), true);
+  assert.equal(canApprove({ user }, "read"), false);
+  assert.equal(canApprove({ user: { type: "Bot" } }, "admin"), false);
+  assert.equal(canApprove(undefined, "admin"), false);
+});
+
+test("open findings are the bot's unresolved Important and Security threads", () => {
+  const thread = (body, isResolved = false) => ({ isResolved, path: "a.js", line: 1, comments: { nodes: [{ body, author: { login: "claude" } }] } });
+  const threads = [thread("**Important**: x"), thread("**Security** y"), thread("**Nit** z"), thread("**Important** done", true)];
+  assert.deepEqual(openFindings(threads), ["- a.js:1 **Important**: x", "- a.js:1 **Security** y"]);
 });
 
 test("review context counts rounds, lists earlier findings, and picks the effort", () => {
   const reviews = [
     { user: bot, state: "COMMENTED", commit_id: "one", body: "1 Important" },
     { user: bot, state: "DISMISSED", commit_id: "two" },
-    { user: { login: "someone" }, state: "APPROVED", commit_id: "three" }
+    { user: bot, state: "COMMENTED", commit_id: "three", body: "No security findings" },
+    { user: { login: "someone" }, state: "APPROVED", commit_id: "four" }
   ];
   assert.deepEqual(reviewRound(reviews, bot.login), { round: 2, lastSha: "one" });
   const found = priorFindings([{ user: bot, path: "a.js", line: 3, body: "**Nit** x\nmore" }], bot.login, reviews);
@@ -78,6 +93,21 @@ test("the review workflow can't request changes, and dismisses an approval the c
   const guard = steps.find((s) => s.id === "approval-guard");
   assert.equal(guard.if, "always() && steps.ctx.outputs.approve_allowed != 'true'");
   assert.match(guard.run, /dismissals/);
+});
+
+test("both Claude jobs use the action's own tool names, run in order, and fail if nothing was posted", () => {
+  // The action starts github-mcp-server v0.17.1 as `github`. Calls to a newer
+  // release's names are refused, and the run still passes.
+  const tools = /^(get_pull_request(_diff|_review_comments)?|get_issue|(create|submit|delete)_pending_pull_request_review|add_comment_to_pending_review)$/;
+  const { jobs } = workflow("claude-pr-review.yml");
+  assert.equal(jobs.review.needs, "security-review");
+  for (const job of ["review", "security-review"]) {
+    const claude = jobs[job].steps.find((s) => s.id === "claude").with;
+    const named = (text) => [...text.matchAll(/mcp__github__(\w+)/g)].map((m) => m[1]);
+    for (const tool of named(claude.prompt + claude.claude_args)) assert.match(tool, tools, job);
+    for (const tool of named(claude.prompt)) assert.ok(named(claude.claude_args).includes(tool), `${job}: ${tool}`);
+    assert.ok(jobs[job].steps.some((s) => s.name === "Fail if no review was posted"), job);
+  }
 });
 
 test("CODEOWNERS covers the gate, has no catch-all, and names only paths that exist", () => {

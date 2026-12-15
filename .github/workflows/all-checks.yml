@@ -20,6 +20,8 @@ permissions:
   checks: read
   statuses: read
   contents: read
+  # To tell apart two workflows' checks that share a name.
+  actions: read
 
 # A newer push makes this run moot.
 concurrency:

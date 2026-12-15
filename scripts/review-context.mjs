@@ -5,18 +5,22 @@
 // .github/workflows/claude-pr-review.yml.
 //
 // CLI: node scripts/review-context.mjs <owner/repo> <pr> <findings-file>
-// Writes round, last_sha, effort, model, findings_file, approve_allowed to
-// $GITHUB_OUTPUT.
+// Writes round, last_sha, effort, model, findings_file, approve_allowed, and
+// open_findings to $GITHUB_OUTPUT.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const BOT = "claude[bot]";
 
+// The security pass posts as the same bot. Its body opens "No security
+// findings" or "2 Security findings".
+const isSecurityReview = (r) => /^\W*(no|\d+) security finding/i.test(r.body ?? "");
+
 // A review counts as a round once submitted. PENDING is the action's own
 // in-flight draft; DISMISSED was withdrawn.
 const submittedBy = (reviews, bot) =>
-  reviews.filter((r) => r.user?.login === bot && r.state !== "PENDING" && r.state !== "DISMISSED");
+  reviews.filter((r) => r.user?.login === bot && r.state !== "PENDING" && r.state !== "DISMISSED" && !isSecurityReview(r));
 
 function reviewRound(reviews, bot) {
   const mine = submittedBy(reviews, bot);
@@ -54,10 +58,22 @@ function priorFindings(comments, bot, reviews = []) {
   return inline.join("\n");
 }
 
+// The bot's unresolved Important and Security threads. GraphQL names the bot
+// without the "[bot]" suffix.
+function openFindings(threads, bot = BOT) {
+  const login = bot.replace("[bot]", "");
+  return threads
+    .map((t) => ({ ...t, first: t.comments?.nodes?.[0] }))
+    .filter((t) => !t.isResolved && t.first?.author?.login === login && /^\W*(Important|Security)\b/i.test(t.first.body))
+    .map((t) => `- ${t.line ? `${t.path}:${t.line}` : t.path} ${t.first.body.split("\n")[0].trim()}`);
+}
+
 // doc-detective ADR 01292: the bot may approve only a maintainer's PR. A bot author
 // (Promptless, an app-opened agent PR) or an outside contributor needs a person.
-const MAINTAINER = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const canApprove = (pr) => pr?.user?.type !== "Bot" && MAINTAINER.has(pr?.author_association);
+// This asks for the author's permission, not `author_association`, which reads
+// CONTRIBUTOR to a workflow token when the author's org membership is private.
+const canApprove = (pr, permission) =>
+  Boolean(pr?.user) && pr.user.type !== "Bot" && (permission === "admin" || permission === "write");
 
 // A stronger model for deep diffs only, as in doc-detective, where the
 // reviewer test set scores the difference.
@@ -66,6 +82,16 @@ const MODEL = { light: "claude-sonnet-4-6", standard: "claude-sonnet-4-6", deep:
 function ghPaged(path) {
   const out = execFileSync("gh", ["api", "--paginate", "--slurp", path], { encoding: "utf8", maxBuffer: 1 << 28 });
   return JSON.parse(out).flat();
+}
+
+const THREADS = `query($owner:String!,$name:String!,$pr:Int!,$endCursor:String){repository(owner:$owner,name:$name){pullRequest(number:$pr){
+  reviewThreads(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{isResolved path line comments(first:1){nodes{body author{login}}}}}}}}`;
+
+function reviewThreads(repo, pr) {
+  const [owner, name] = repo.split("/");
+  const args = ["api", "graphql", "--paginate", "--slurp", "-f", `query=${THREADS}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-F", `pr=${pr}`];
+  return JSON.parse(execFileSync("gh", args, { encoding: "utf8", maxBuffer: 1 << 28 }))
+    .flatMap((page) => page.data.repository.pullRequest.reviewThreads.nodes);
 }
 
 function main() {
@@ -84,15 +110,21 @@ function main() {
     console.error(`Couldn't list PR files, so reviewing at standard effort: ${err.message}`);
   }
   const effort = reviewEffort(files);
-  // Fail closed: if the PR can't be read, the bot doesn't approve.
+  // Fail closed: if the PR, the author's permission, or the open threads can't
+  // be read, the bot doesn't approve.
   let approveAllowed = false;
+  let open = [];
   try {
-    approveAllowed = canApprove(ghPaged(base)[0]);
+    open = openFindings(reviewThreads(repo, pr));
+    const pull = ghPaged(base)[0];
+    const { permission } = ghPaged(`repos/${repo}/collaborators/${pull.user.login}/permission`)[0];
+    approveAllowed = canApprove(pull, permission);
   } catch (err) {
-    console.error(`Couldn't read the PR, so the bot won't approve: ${err.message}`);
+    console.error(`Couldn't read the PR's author or threads, so the bot won't approve: ${err.message}`);
   }
-  fs.writeFileSync(findingsFile, priorFindings(ghPaged(`${base}/comments`), BOT, reviews) || "(none)\n");
-  const out = { round, last_sha: lastSha, effort, model: MODEL[effort], findings_file: findingsFile, approve_allowed: approveAllowed };
+  const earlier = priorFindings(ghPaged(`${base}/comments`), BOT, reviews) || "(none)";
+  fs.writeFileSync(findingsFile, `Still open (Important and Security threads):\n${open.join("\n") || "(none)"}\n\nAll earlier findings:\n${earlier}\n`);
+  const out = { round, last_sha: lastSha, effort, model: MODEL[effort], findings_file: findingsFile, approve_allowed: approveAllowed, open_findings: open.length };
   const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, lines);
   process.stdout.write(lines);
@@ -102,4 +134,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   main();
 }
 
-export { reviewRound, reviewEffort, priorFindings, canApprove };
+export { reviewRound, reviewEffort, priorFindings, openFindings, canApprove };
