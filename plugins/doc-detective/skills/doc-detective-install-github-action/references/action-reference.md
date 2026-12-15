@@ -131,6 +131,42 @@ jobs:
 - On a re-run, a shard that fails before it uploads leaves its previous attempt's results, and the merge uses them. Check that every shard job passed before you trust a merged re-run.
 - Outside the action, each job runs `npx doc-detective --shard <i>/<n> --output results/shard-<i>.json` and uploads `results/` as an artifact with `if: always()`. A final `if: always()` job downloads every shard's artifact into `results/` and runs `npx doc-detective merge results --output results.json`. `merge` exits `2` when a shard is missing. The action's `shard` and `merge_shards` inputs, and `sharded.yml`, move the files for you.
 
+## Run only affected tests
+
+`--changed` runs only the specs a pull request affects. It's off by default. Newer than Doc Detective 5.17.1: check that `npx doc-detective@5 --help` lists `--changed` first. Set it through the config, for pull requests only:
+
+```yaml
+on:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'   # full run every night
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doc-detective:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # --changed needs the base branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: doc-detective/github-action@v2
+        env:
+          DOC_DETECTIVE_CONFIG: ${{ github.event_name == 'pull_request' && '{"changed":true}' || '{}' }}
+```
+
+- **Always keep the scheduled full run.** A spec is skipped when its pages have citations and none of the cited code changed. Code that a test exercises but its page doesn't cite is missed, with no warning. Only the full run catches that.
+- A spec with an uncited page always runs, so this saves no time until pages cite their source code. Cite all the code each test exercises, or leave the page uncited.
+- Don't set `changed` in the project's config file, because then the nightly run is narrowed too.
+- Without the base branch in the clone, every spec runs, with a warning.
+
+For the selection rules and how to write citations, see `behavior.md` in `doc-detective-test/references/`.
+
 ## Running against a local build
 
 By default, `version` pins the package spec passed to npx (for example, `npx doc-detective@5`), so npx resolves Doc Detective from the npm registry. Set `version` to an empty string (`""`) to drop the `@version` suffix and run bare `npx doc-detective`, which lets npx use whatever `doc-detective` build is already available in the working directory. This is how a repository can dog-food the action against its own build under review instead of the published package.
