@@ -108,6 +108,8 @@ Newer than 5.17.1: check that `npx doc-detective@5 --help` lists `--changed` bef
 - Every spec runs when the config or project `.env` changed, or the change reaches a `beforeAll` or `afterAll` spec. Every spec also runs, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
 - When the change affects no spec, nothing runs and the exit code is `0`. A named ref that doesn't exist exits `2`. `--dry-run` shows the selection.
 - Citations use the manni format, in the page's frontmatter or a manifest that `manni.config.yaml` declares. Add one with `npx @hawkeyexl/manni cite add <page>:<line> <file>:<lines>`. A citation without lines matches any change to its file.
+- For a spec file with no page, put spec files in a collection of their own whose manifest owns `citations`, and add `--as markdown` to `cite add`. A bare `manni cite check` refuses that manifest, so check the page collections with `--collection <name>`.
+- Doc Detective installs manni the first time it reads citations. If manni can't install, or refuses the config or a manifest, every spec runs with a warning that gives the reason.
 - Results: `affected.specs` of `affected.runSpecs` ran. `affected.uncited` lists the specs that run commands or reach the app from uncited pages, and `changed: true` marks those this change touched.
 
 ### `validate`
