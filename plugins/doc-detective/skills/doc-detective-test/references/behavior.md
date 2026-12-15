@@ -101,11 +101,11 @@ Newer than 5.17.1: check that `npx doc-detective --help` lists `--changed` befor
 
 - **Off by default.** Without `changed` or `related` in the flags or config, every spec runs.
 - `--changed` compares with the pull request's target branch, or else the remote's default branch. `--changed <ref>` names the base. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed, and combines with `--changed`.
-- **A spec is skipped only when every page it tests has a citation and the change touches none of these:** the cited lines, the spec file or page, and the local files its steps name (`before`, `loadVariables`, reference images, OpenAPI descriptions, uploads, and so on). File references only add reasons to run.
+- **A spec is skipped only when every page it tests has a citation and the change touches none of these:** the cited lines, the spec file or page, and the local files it names. Those files include `before`, `loadVariables`, reference images, OpenAPI descriptions, and uploads. File references only add reasons to run.
 - **A spec with an uncited page always runs.** With no citations anywhere, nothing is skipped.
 - **One citation makes a page skippable, so a partly cited page can hide a break.** When a test exercises `a.ts` and `b.ts` and the page cites only `a.ts`, a change to `b.ts` skips the test with no warning. Cite all the code a test exercises, including scripts that only a `runShell` command names, or leave the page uncited.
 - **Always pair it with a scheduled full run**, without `--changed`, to catch what the citations miss.
-- Every spec runs when the config or project `.env` changed, when the change reaches a `beforeAll` or `afterAll` spec, or, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
+- Every spec runs when the config or project `.env` changed, or the change reaches a `beforeAll` or `afterAll` spec. Every spec also runs, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
 - When the change affects no spec, nothing runs and the exit code is `0`. A named ref that doesn't exist exits `2`. `--dry-run` shows the selection.
 - Citations use the manni format, in the page's frontmatter or a manifest that `manni.config.yaml` declares. Add one with `npx @hawkeyexl/manni cite add <page>:<line> <file>:<lines>`. A citation without lines matches any change to its file.
 - Results: `affected.specs` of `affected.runSpecs` ran. `affected.uncited` lists the specs that run commands or reach the app from uncited pages, and `changed: true` marks those this change touched.
