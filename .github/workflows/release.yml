@@ -81,9 +81,11 @@ jobs:
             exit 1
           fi
 
+      # The version commit goes straight to `main`, whose ruleset requires a pull
+      # request. The default token can't bypass that; this maintainer token can.
       - name: Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.DD_DEP_UPDATE_TOKEN }}
         run: npx semantic-release
 
       # Doc Detective CLI installs agent tools from the floating major tag

@@ -18,6 +18,9 @@ on:
       - "tests/hooks/**"
       - "tests/evals/**"
       - "tests/skills/**"
+      - "tests/review/**"
+      - "scripts/**"
+      - ".github/**"
       - "evals/**"
       - "README.md"
       - "LICENSE"
@@ -36,11 +39,16 @@ on:
       - "tests/hooks/**"
       - "tests/evals/**"
       - "tests/skills/**"
+      - "tests/review/**"
+      - "scripts/**"
+      - ".github/**"
       - "evals/**"
       - "README.md"
       - "LICENSE"
       - "package.json"
       - "package-lock.json"
+  # all-checks is required, and in the merge queue it waits for this.
+  merge_group:
   # release.yml runs this before every release, whatever changed.
   workflow_call:
 
@@ -69,3 +77,6 @@ jobs:
 
       - name: Run skill script tests
         run: npm run test:skills
+
+      - name: Run review gate tests
+        run: npm run test:review
