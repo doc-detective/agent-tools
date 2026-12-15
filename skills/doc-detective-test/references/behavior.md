@@ -31,7 +31,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 |---|---|
 | `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. Also a `--shard` that got no specs from a run that has some, or a `--changed`/`--related` run whose change affects no spec. |
 | `1` | At least one spec failed. |
-| `2` | Nothing valid was tested: no specs, a filter that matched nothing, every spec skipped, or an invalid spec. Or the CLI couldn't proceed: usage error, invalid config, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. Invalid flag values count as usage errors: `--browser-fallback nope`, `--concurrent-runners 0`, bare `--concurrent-runners`. A `--changed` or `--related` run that affects no spec exits `0` instead. |
+| `2` | Nothing valid was tested, because there were no specs, a filter matched nothing, every spec skipped, or a spec was invalid. Or the CLI couldn't proceed, because of a usage error, invalid config, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. Invalid flag values, such as `--browser-fallback nope`, `--concurrent-runners 0`, or a bare `--concurrent-runners`, count as usage errors. A `--changed` or `--related` run that affects no spec exits `0` instead. |
 | `130`, `143` | Interrupted by `SIGINT` / `SIGTERM`. |
 
 - `WARNING` never fails a run. `SKIPPED` doesn't either, unless every spec skipped (exit `2`). A repo whose only steps are detected code blocks exits `2` without `--allow-unsafe`.
