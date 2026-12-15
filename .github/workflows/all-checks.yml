@@ -11,7 +11,9 @@ name: All checks
 
 on:
   pull_request:
-    types: [opened, reopened, synchronize, ready_for_review]
+    # A title edit re-runs the title or commit lint on the same commit, so it
+    # re-runs this too.
+    types: [opened, reopened, synchronize, ready_for_review, edited]
   # Required, so it must report on the merge queue's commit too. There it waits
   # only for what runs in the queue.
   merge_group:

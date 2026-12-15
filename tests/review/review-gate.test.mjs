@@ -46,6 +46,7 @@ test("the bot may approve only a pull request from someone who can push", () => 
   assert.equal(canApprove({ user }, "read"), false);
   assert.equal(canApprove({ user: { type: "Bot" } }, "admin"), false);
   assert.equal(canApprove(undefined, "admin"), false);
+  assert.equal(canApprove({ user }, "admin", "failure"), false, "the security pass failed");
 });
 
 test("open findings are the bot's unresolved Important and Security threads", () => {
@@ -57,7 +58,8 @@ test("open findings are the bot's unresolved Important and Security threads", ()
 test("review context counts rounds, lists earlier findings, and picks the effort", () => {
   const reviews = [
     { user: bot, state: "COMMENTED", commit_id: "one", body: "1 Important" },
-    { user: bot, state: "DISMISSED", commit_id: "two" },
+    { user: bot, state: "DISMISSED", commit_id: "two", body: "x" },
+    { user: bot, state: "COMMENTED", commit_id: "two", body: "" },
     { user: bot, state: "COMMENTED", commit_id: "three", body: "No security findings" },
     { user: { login: "someone" }, state: "APPROVED", commit_id: "four" }
   ];
@@ -76,7 +78,7 @@ test("a review counts as posted only if this run submitted the right kind on the
   const posted = (over) => [{ user: bot, state: "COMMENTED", commit_id: "h1", submitted_at: "2026-01-01T10:05:00Z", body: "Nothing to fix", ...over }];
   assert.equal(wasPosted(posted(), want), true);
   assert.equal(wasPosted(posted({ body: "No security findings" }), { ...want, kind: "security" }), true);
-  for (const over of [{ commit_id: "h0" }, { submitted_at: "2026-01-01T09:00:00Z" }, { body: "1 Security finding" }, { state: "PENDING" }, { user: { login: "me" } }]) {
+  for (const over of [{ commit_id: "h0" }, { submitted_at: "2026-01-01T09:00:00Z" }, { body: "1 Security finding" }, { state: "PENDING" }, { body: "" }, { user: { login: "me" } }]) {
     assert.equal(wasPosted(posted(over), want), false, JSON.stringify(over));
   }
 });
@@ -107,13 +109,14 @@ test("the review workflow can't request changes, and dismisses an approval the c
 
 test("both Claude jobs use the action's own tool names, run in order, and fail if nothing was posted", () => {
   // The action starts github-mcp-server v0.17.1 as `github`. Calls to a newer
-  // release's names are refused, and the run still passes.
-  const tools = /^(get_pull_request(_diff|_review_comments)?|get_issue|(create|submit|delete)_pending_pull_request_review|add_comment_to_pending_review)$/;
+  // release's names are refused, and its pending-review tools fail from the
+  // bot's second review on a PR.
+  const tools = /^mcp__github(__get_(pull_request(_diff|_review_comments)?|issue)|__create_and_submit_pull_request_review|_inline_comment__create_inline_comment)$/;
   const { jobs } = workflow("claude-pr-review.yml");
   assert.equal(jobs.review.needs, "security-review");
   for (const job of ["review", "security-review"]) {
     const claude = jobs[job].steps.find((s) => s.id === "claude").with;
-    const named = (text) => [...text.matchAll(/mcp__github__(\w+)/g)].map((m) => m[1]);
+    const named = (text) => text.match(/mcp__github\w+/g) ?? [];
     for (const tool of named(claude.prompt + claude.claude_args)) assert.match(tool, tools, job);
     for (const tool of named(claude.prompt)) assert.ok(named(claude.claude_args).includes(tool), `${job}: ${tool}`);
     assert.ok(jobs[job].steps.some((s) => s.name === "Fail if no review was posted"), job);
