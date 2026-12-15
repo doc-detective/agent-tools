@@ -31,7 +31,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 |---|---|
 | `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. Also a `--shard` that got no specs from a run that has some, or a `--changed`/`--related` run whose change affects no spec. |
 | `1` | At least one spec failed. |
-| `2` | Nothing valid was tested, or the CLI couldn't proceed: usage error, invalid flag value (`--browser-fallback nope`, `--concurrent-runners 0`, bare `--concurrent-runners`), invalid config, no specs, a filter that matched nothing, every spec skipped, an invalid spec, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. |
+| `2` | Nothing valid was tested, or the CLI couldn't proceed: usage error, invalid flag value (`--browser-fallback nope`, `--concurrent-runners 0`, bare `--concurrent-runners`), invalid config, no specs, a filter that matched nothing, every spec skipped (not a `--changed` or `--related` run that affects no spec, which exits `0`), an invalid spec, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. |
 | `130`, `143` | Interrupted by `SIGINT` / `SIGTERM`. |
 
 - `WARNING` never fails a run. `SKIPPED` doesn't either, unless every spec skipped (exit `2`). A repo whose only steps are detected code blocks exits `2` without `--allow-unsafe`.
@@ -100,7 +100,7 @@ No flag selects platform, browser, or headless mode; those are contexts.
 Newer than 5.17.1: check that `npx doc-detective --help` lists `--changed` before you recommend it.
 
 - **Off by default.** Without `changed` or `related` in the flags or config, every spec runs.
-- `--changed` compares with the pull request's target branch, or else the remote's default branch. `--changed <ref>` names the base. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed, and combines with `--changed`.
+- `--changed` compares with the pull request's target branch, or else the remote's default branch. `--changed <ref>` names the base. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed. It works alone, where the list is the whole change, or adds to `--changed`.
 - **A spec is skipped only when every page it tests has a citation and the change doesn't reach it.** A change reaches it through the cited lines, the spec file or page, or the local files it names. Those files include `before`, `loadVariables`, reference images, OpenAPI descriptions, and uploads. File references only add reasons to run.
 - **A spec with an uncited page always runs.** With no citations anywhere, nothing is skipped.
 - **One citation makes a page skippable, so a partly cited page can hide a break.** When a test exercises `a.ts` and `b.ts` and the page cites only `a.ts`, a change to `b.ts` skips the test with no warning. Cite all the code a test exercises, including scripts that only a `runShell` command names, or leave the page uncited.
