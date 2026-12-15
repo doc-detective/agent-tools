@@ -58,15 +58,15 @@ test("open findings are the bot's unresolved Important and Security threads", ()
 test("review context counts rounds, lists earlier findings, and picks the effort", () => {
   const reviews = [
     { user: bot, state: "COMMENTED", commit_id: "one", body: "1 Important" },
-    { user: bot, state: "DISMISSED", commit_id: "two", body: "x" },
+    { user: bot, state: "DISMISSED", commit_id: "two", body: "1 Important, approved" },
     { user: bot, state: "COMMENTED", commit_id: "two", body: "" },
     { user: bot, state: "COMMENTED", commit_id: "three", body: "No security findings" },
     { user: { login: "someone" }, state: "APPROVED", commit_id: "four" }
   ];
-  assert.deepEqual(reviewRound(reviews, bot.login), { round: 2, lastSha: "one" });
+  assert.deepEqual(reviewRound(reviews, bot.login), { round: 3, lastSha: "two" });
   const found = priorFindings([{ user: bot, path: "a.js", line: 3, body: "**Nit** x\nmore" }], bot.login, reviews);
   assert.match(found, /a\.js:3 \*\*Nit\*\* x/);
-  assert.match(found, /1 Important/);
+  assert.match(found, /1 Important, approved/);
   assert.equal(reviewEffort(["src/hooks/scripts/a.js", "README.md"]), "deep");
   assert.equal(reviewEffort(["README.md"]), "light");
   assert.equal(reviewEffort(["build-notes.txt"]), "standard");
@@ -86,6 +86,7 @@ test("a review counts as posted only if this run submitted the right kind on the
 test("metrics count rounds to approval and the outcome on each finding", () => {
   const review = (state) => ({ user: bot, state });
   assert.equal(roundsToApproval([review("COMMENTED"), review("APPROVED"), review("APPROVED")]), 2);
+  assert.equal(roundsToApproval([review("COMMENTED"), review("DISMISSED"), review("APPROVED")]), 2);
   const { counts, wrong } = outcomeTally([
     { id: 1, user: bot, body: "**Important** a" },
     { id: 2, in_reply_to_id: 1, user: { login: "me" }, body: "outcome: wrong, it's handled" },
