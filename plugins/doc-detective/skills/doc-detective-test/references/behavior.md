@@ -101,7 +101,7 @@ Newer than 5.17.1: check that `npx doc-detective --help` lists `--changed` befor
 
 - **Off by default.** Without `changed` or `related` in the flags or config, every spec runs.
 - `--changed` compares with the pull request's target branch, or else the remote's default branch. `--changed <ref>` names the base. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed, and combines with `--changed`.
-- **A spec is skipped only when every page it tests has a citation and the change touches none of these:** the cited lines, the spec file or page, and the local files it names. Those files include `before`, `loadVariables`, reference images, OpenAPI descriptions, and uploads. File references only add reasons to run.
+- **A spec is skipped only when every page it tests has a citation and the change doesn't reach it.** A change reaches it through the cited lines, the spec file or page, or the local files it names. Those files include `before`, `loadVariables`, reference images, OpenAPI descriptions, and uploads. File references only add reasons to run.
 - **A spec with an uncited page always runs.** With no citations anywhere, nothing is skipped.
 - **One citation makes a page skippable, so a partly cited page can hide a break.** When a test exercises `a.ts` and `b.ts` and the page cites only `a.ts`, a change to `b.ts` skips the test with no warning. Cite all the code a test exercises, including scripts that only a `runShell` command names, or leave the page uncited.
 - **Always pair it with a scheduled full run**, without `--changed`, to catch what the citations miss.
