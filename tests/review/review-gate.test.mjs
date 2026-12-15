@@ -86,7 +86,7 @@ test("a review counts as posted only if this run submitted the right kind on the
 test("metrics count rounds to approval and the outcome on each finding", () => {
   const review = (state) => ({ user: bot, state });
   assert.equal(roundsToApproval([review("COMMENTED"), review("APPROVED"), review("APPROVED")]), 2);
-  assert.equal(roundsToApproval([review("COMMENTED"), review("DISMISSED"), review("APPROVED")]), 2);
+  assert.equal(roundsToApproval([review("COMMENTED"), review("DISMISSED"), review("COMMENTED"), review("APPROVED")]), 2);
   const { counts, wrong } = outcomeTally([
     { id: 1, user: bot, body: "**Important** a" },
     { id: 2, in_reply_to_id: 1, user: { login: "me" }, body: "outcome: wrong, it's handled" },
