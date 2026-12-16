@@ -40,7 +40,7 @@ function reviewRound(reviews, bot, passed = () => true) {
 }
 
 const PROSE = /\.(md|mdx)$/i;
-// The sensitive paths: deep reviews, on the stronger model. Every path in
+// The sensitive paths, which get deep reviews. Every path in
 // CODEOWNERS has to match.
 const DEEP = [
   /^src\/(hooks|lsp)\//, // run on every user's machine
@@ -63,7 +63,9 @@ function reviewEffort(files) {
   return "standard";
 }
 
-const reviewModel = (files) => (reviewEffort(files) === "deep" ? "claude-opus-5-5" : "claude-sonnet-5-5");
+// Every review uses the stronger model: Sonnet 5.5 found half as many of the eval's
+// bugs, and the bot's approval can merge a PR (doc-detective ADR 01291).
+const REVIEW_MODEL = "claude-opus-5-5";
 
 // Inline findings, plus the last summary: before doc-detective ADR 01290 the bot listed
 // findings only in its review body.
@@ -212,7 +214,7 @@ function main() {
   }
   const earlier = priorFindings(ghPaged(`${base}/comments`), BOT, reviews);
   fs.writeFileSync(findingsFile, contextFile(open, earlier));
-  const out = { started, round, last_sha: lastSha, effort, model: reviewModel(files), findings_file: findingsFile, approve_allowed: approveAllowed, open_findings: open ? open.length : "unknown" };
+  const out = { started, round, last_sha: lastSha, effort, model: REVIEW_MODEL, findings_file: findingsFile, approve_allowed: approveAllowed, open_findings: open ? open.length : "unknown" };
   const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, lines);
   process.stdout.write(lines);
@@ -222,4 +224,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   main();
 }
 
-export { reviewRound, reviewEffort, reviewModel, priorFindings, openFindings, contextFile, wasPosted, missingAgents, canApprove };
+export { reviewRound, reviewEffort, REVIEW_MODEL, priorFindings, openFindings, contextFile, wasPosted, missingAgents, canApprove };
