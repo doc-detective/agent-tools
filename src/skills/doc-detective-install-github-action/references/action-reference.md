@@ -133,7 +133,7 @@ jobs:
 
 ## Run only affected tests
 
-`--changed` runs only the specs a pull request affects. It's off by default. Newer than Doc Detective 5.17.1: check that `npx doc-detective@5 --help` lists `--changed` first. Set it through the config, for pull requests only:
+`--changed` runs only the specs a pull request affects. It's off by default. Needs Doc Detective 5.18.0 or later. Set it through the config, for pull requests only:
 
 ```yaml
 on:

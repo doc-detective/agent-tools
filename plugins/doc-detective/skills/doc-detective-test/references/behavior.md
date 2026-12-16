@@ -97,7 +97,7 @@ No flag selects platform, browser, or headless mode; those are contexts.
 
 ### `--changed` and `--related`
 
-Newer than 5.17.1: check that `npx doc-detective@5 --help` lists `--changed` before you recommend it. Use the same version in the check as in the run.
+Needs Doc Detective 5.18.0 or later.
 
 - **Off by default.** Without `changed` or `related` in the flags or config, every spec runs.
 - `--changed` compares with the pull request's target branch, or else the remote's default branch. `--changed <ref>` names the base. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed. It works alone, where the list is the whole change, or adds to `--changed`.
