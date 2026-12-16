@@ -422,7 +422,7 @@ Config < spec < test < the annotation's own `style`. Base properties apply to al
 
 ### Hosted runs (Doc Detective Online)
 
-The hosted runner sets `autoScreenshot: false` and `autoRecord: false` at the config level, overriding the repository config and job snapshot (alongside its own `outputDir`, `output`, `exitOnFail`). A spec or test set to `true` still captures. Authored `screenshot` and `record` steps are unaffected.
+The hosted runner sets `autoScreenshot: false` and `autoRecord: false` at the config level, overriding the repository config and job snapshot (alongside its own `outputDir`, `output`, `exitOnFail`). A spec or test set to `true` still captures. Authored `screenshot` and `record` steps are unaffected. For the files and config keys a GitHub-source project reads, see [GitHub-source projects (Doc Detective Online)](#github-source-projects-doc-detective-online).
 
 Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/test-docs/screenshot-visual-regression.mdx, docs/test-docs/automatic-screenshots.mdx, docs/test-docs/annotate-screenshots.mdx, docs/actions/annotate.mdx, docs/test-docs/narrate-recordings.mdx, docs/ci/secrets.mdx, docs/ci/upgrade-to-v5.mdx, schemas/screenshot_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01202-burn-live-annotate-blurs-into-screenshots.md, adrs/01204-center-crop-targets-before-capture.md, adrs/01205-compare-same-scale-screenshots-by-cropping.md
 
@@ -616,7 +616,28 @@ A `.ditamap` input runs DITA-OT (`dita` on `PATH`) and tests the resolved topics
 - Writes only on PASS; FAIL, SKIPPED, or WARNING leave the date to age. An unknown `check` warns only. Formats written: Markdown/MDX, HTML, AsciiDoc, DITA; never RST.
 - `badge: true` works only on an inline `test` statement (shields.io badge on the line above); on a spec-file test it warns and skips.
 
-Sources: docs/tests/inline.mdx, docs/tests/detected.mdx, docs/input-formats/overview.mdx, docs/input-formats/markdown.mdx, docs/input-formats/asciidoc.mdx, docs/input-formats/rst.mdx, docs/input-formats/html.mdx, docs/input-formats/dita.mdx, docs/input-formats/includes.mdx, docs/input-formats/custom.mdx, docs/test-docs/last-verified-on.mdx, docs/ci/github-action.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/config_v3.schema.json, schemas/test_v3.schema.json, src/common/src/detect/selectors.ts, src/common/src/detectTests.ts, src/core/tests/saveScreenshot.ts
+### GitHub-source projects (Doc Detective Online)
+
+Online resolves a GitHub-source project's tests itself and sends the runner those specs, not the repository. Some files and config keys that work in a local run or the GitHub Action do nothing on Online. The run shows no error for them.
+
+- Online reads files under the project's path prefix, or the whole repository without one. It reads `.md`, `.mdx`, `.html`, and `.htm` for detected and inline tests. It also reads standalone spec files named `*.spec.json`, `*.spec.yaml`, or `*.spec.yml` (any case). Every other file is ignored, including `tsconfig.spec.json` and a valid spec named outside the pattern. To run a spec file on Online, rename it to the pattern, such as `tests/login.json` to `tests/login.spec.json`.
+- A spec file is validated as written, without detection. A missing `specId` comes from its repo path. A matching file with no top-level `tests` key, such as an OpenAPI `api.spec.yaml`, has zero tests and no error.
+- A spec file that doesn't parse or fails the spec schema shows as a file error in a GitHub import. A project run drops it and runs the rest, with no warning. Online also doesn't check that a test's `before` and `after` files exist, which the CLI rejects a spec for. Before pushing, check spec files locally with [`validate`](#validate), which catches both.
+- Config keys with no effect on a GitHub-source run. Online's project editor flags them but keeps them in the config:
+
+  | Key | Why |
+  |---|---|
+  | `input` | Online reads the project's path prefix |
+  | `recursive` | Online always searches the whole path prefix |
+  | `fileTypes` | Online detects with the built-in file types only |
+  | `resolveIncludes` | Online detects each file on its own, so includes aren't inlined |
+  | `processDitaMaps` | Online doesn't process DITA maps |
+  | `relativePathBase`, `beforeAll`, `beforeAny`, `afterAll` | The runner has no repository files to resolve or run |
+  | `loadVariables` | The runner has no `.env` file; use project secrets |
+
+- `detectSteps` from the project config still applies; it's the only detection key Online reads. The hosted capture and output overrides also apply; see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
+
+Sources: docs/tests/inline.mdx, docs/tests/detected.mdx, docs/input-formats/overview.mdx, docs/input-formats/markdown.mdx, docs/input-formats/asciidoc.mdx, docs/input-formats/rst.mdx, docs/input-formats/html.mdx, docs/input-formats/dita.mdx, docs/input-formats/includes.mdx, docs/input-formats/custom.mdx, docs/test-docs/last-verified-on.mdx, docs/ci/github-action.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/config_v3.schema.json, schemas/test_v3.schema.json, src/common/src/detect/selectors.ts, src/common/src/detectTests.ts, src/core/tests/saveScreenshot.ts, doc-detective/online adrs/01013-warn-about-config-keys-github-runs-ignore.md, doc-detective/online adrs/01016-github-standalone-spec-files.md
 
 ## v5 changes that break v4 habits
 
