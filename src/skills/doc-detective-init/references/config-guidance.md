@@ -54,6 +54,7 @@ Only add fields when:
 | Running in CI | `runOn` for context |
 | Running test contexts in parallel | `concurrentRunners` |
 | Splitting a run across CI machines | `shard` (`"2/4"`), then `doc-detective merge` the shards' results |
+| Running only the specs a pull request affects | `--changed` on the pull request run, not `changed` in the config file, plus a scheduled full run. Needs Doc Detective 5.18.0 or later. |
 | Need relative URL resolution | `origin` |
 | Run **only** explicit inline/spec steps (no prose auto-detection) | `detectSteps: false` (default is `true`) |
 | Test each partial only as a standalone spec, not inside the pages that include it | `resolveIncludes: false` (default is `true`; changes which tests run) |
