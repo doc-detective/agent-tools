@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parse } from "yaml";
 const test = it; // mocha
 import { evaluate } from "../../scripts/all-checks.mjs";
-import { canApprove, openFindings, priorFindings, reviewEffort, reviewRound, wasPosted } from "../../scripts/review-context.mjs";
+import { canApprove, openFindings, priorFindings, reviewEffort, reviewModel, reviewRound, wasPosted } from "../../scripts/review-context.mjs";
 import { outcomeTally, roundsToApproval } from "../../scripts/review-metrics.mjs";
 
 // Every test runner here starts at the repo root.
@@ -71,6 +71,18 @@ test("review context counts rounds, lists earlier findings, and picks the effort
   assert.equal(reviewEffort(["README.md"]), "light");
   assert.equal(reviewEffort(["build-notes.txt"]), "standard");
   assert.equal(reviewEffort([]), "standard");
+});
+
+test("sensitive paths, and every path that needs a code owner, get Opus", () => {
+  const owned = read(".github/CODEOWNERS").match(/^\/\S+/gm);
+  assert.ok(owned.length > 3);
+  for (const p of owned) {
+    const file = p.slice(1).replace(/\*/g, "x").replace(/\/$/, "/x");
+    assert.equal(reviewEffort([file]), "deep", file);
+  }
+  assert.equal(reviewModel(["README.md", "src/skills/a/scripts/b.mjs"]), "claude-opus-5-5");
+  for (const files of [["agents/doc-detective-specialist.md", "README.md"], ["scripts/validate-skills.sh"], []]) assert.equal(reviewModel(files), "claude-sonnet-5-5");
+  assert.equal(read(".github/workflows/claude-pr-review.yml").match(/--model \$\{\{ steps\.ctx\.outputs\.model \}\}/g).length, 2);
 });
 
 test("a review counts as posted only if this run submitted the right kind on the head commit", () => {
