@@ -5,7 +5,7 @@
 // .github/workflows/claude-pr-review.yml.
 //
 // CLI: node scripts/review-context.mjs <owner/repo> <pr> <findings-file>
-// Writes started, round, last_sha, effort, findings_file,
+// Writes started, round, last_sha, effort, model, findings_file,
 // approve_allowed, and open_findings to $GITHUB_OUTPUT.
 //
 // CLI: node scripts/review-context.mjs posted <owner/repo> <pr> <head> <since> <review|security>
@@ -34,12 +34,19 @@ function reviewRound(reviews, bot) {
 }
 
 const PROSE = /\.(md|mdx)$/i;
+// The sensitive paths: deep reviews, on the stronger model. Every path in
+// CODEOWNERS has to match.
 const DEEP = [
-  /^src\/hooks\//,
-  /^src\/lsp\//,
+  /^src\/(hooks|lsp)\//, // run on every user's machine
+  /^src\/(lsp|mcp)-servers\.json$/,
   /^src\/skills\/[^/]+\/scripts\//,
-  /^\.github\/workflows\//,
   /^build\.js$/,
+  // The copies that ship, in case a PR edits one directly.
+  /^hooks\//,
+  /^plugins\/doc-detective\/(hooks\/|lsp\/|\.mcp\.json$|opencode-plugin\.mjs$)/,
+  /^\.github\/(workflows\/|CODEOWNERS$)/,
+  /^\.releaserc\.json$/,
+  /^scripts\/(all-checks|review-context)\.mjs$/ // the merge gate
 ];
 
 // Empty means the file list couldn't be read: review at the default effort
@@ -49,6 +56,8 @@ function reviewEffort(files) {
   if (files.length > 0 && files.every((f) => PROSE.test(f))) return "light";
   return "standard";
 }
+
+const reviewModel = (files) => (reviewEffort(files) === "deep" ? "claude-opus-5-5" : "claude-sonnet-5-5");
 
 // Inline findings, plus the last summary: before doc-detective ADR 01290 the bot listed
 // findings only in its review body.
@@ -158,7 +167,7 @@ function main() {
   }
   const earlier = priorFindings(ghPaged(`${base}/comments`), BOT, reviews);
   fs.writeFileSync(findingsFile, contextFile(open, earlier));
-  const out = { started, round, last_sha: lastSha, effort, findings_file: findingsFile, approve_allowed: approveAllowed, open_findings: open ? open.length : "unknown" };
+  const out = { started, round, last_sha: lastSha, effort, model: reviewModel(files), findings_file: findingsFile, approve_allowed: approveAllowed, open_findings: open ? open.length : "unknown" };
   const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`).join("\n") + "\n";
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, lines);
   process.stdout.write(lines);
@@ -168,4 +177,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   main();
 }
 
-export { reviewRound, reviewEffort, priorFindings, openFindings, contextFile, wasPosted, canApprove };
+export { reviewRound, reviewEffort, reviewModel, priorFindings, openFindings, contextFile, wasPosted, canApprove };
