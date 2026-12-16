@@ -5,7 +5,7 @@ import fs from "node:fs";
 import { parse } from "yaml";
 const test = it; // mocha
 import { evaluate } from "../../scripts/all-checks.mjs";
-import { canApprove, openFindings, priorFindings, reviewEffort, reviewModel, reviewRound, wasPosted } from "../../scripts/review-context.mjs";
+import { canApprove, missingAgents, openFindings, priorFindings, reviewEffort, reviewModel, reviewRound, wasPosted } from "../../scripts/review-context.mjs";
 import { outcomeTally, roundsToApproval } from "../../scripts/review-metrics.mjs";
 
 // Every test runner here starts at the repo root.
@@ -64,6 +64,9 @@ test("review context counts rounds, lists earlier findings, and picks the effort
     { user: { login: "someone" }, state: "APPROVED", commit_id: "four" }
   ];
   assert.deepEqual(reviewRound(reviews, bot.login), { round: 3, lastSha: "two" });
+  // A rejected review doesn't cover its commit, so a re-run starts further back.
+  assert.deepEqual(reviewRound(reviews, bot.login, (sha) => sha === "one"), { round: 3, lastSha: "one" });
+  assert.deepEqual(reviewRound(reviews, bot.login, () => false), { round: 3, lastSha: "" });
   const found = priorFindings([{ user: bot, path: "a.js", line: 3, body: "**Nit** x\nmore" }], bot.login, reviews);
   assert.match(found, /a\.js:3 \*\*Nit\*\* x/);
   assert.match(found, /1 Important, approved/);
@@ -116,7 +119,13 @@ test("the review workflow can't request changes, and dismisses an approval the c
   assert.match(prompt, /steps\.ctx\.outputs\.approve_allowed/);
   assert.doesNotMatch(prompt, /event\s*=\s*REQUEST_CHANGES/);
   const guard = steps.find((s) => s.id === "approval-guard");
-  assert.equal(guard.if, "always() && steps.ctx.outputs.approve_allowed != 'true'");
+  assert.equal(guard.if, "always() && (steps.ctx.outputs.approve_allowed != 'true' || steps.agents.outcome != 'success')");
+  // all-checks ignores this job, so failing it alone wouldn't stop the approval.
+  const agents = steps.find((s) => s.id === "agents");
+  assert.equal(agents.if, "${{ !cancelled() && steps.claude.outputs.execution_file != '' }}");
+  assert.match(agents.run, /review-context\.mjs" agents "\$LOG" "\$EFFORT"/);
+  assert.ok(steps.indexOf(agents) > steps.findIndex((s) => s.id === "claude") && steps.indexOf(guard) > steps.indexOf(agents));
+  assert.equal(workflow("claude-pr-review.yml").jobs.review.permissions.checks, "read");
   assert.match(guard.run, /dismissals/);
 });
 
@@ -152,4 +161,23 @@ test("all-checks and every test workflow it waits for run in the merge queue", (
   for (const file of ["all-checks.yml","test-hooks.yml","test-lsp.yml","test-plugins.yml","validate-skills.yml"]) {
     assert.ok("merge_group" in workflow(file).on, file);
   }
+});
+
+test("a review has to run its finders, and its verifiers once it has a finding", () => {
+  const use = (name, id = "x") => ({ type: "assistant", parent_tool_use_id: null, message: { content: [{ type: "tool_use", id, name }] } });
+  const agents = (n, is_error = false, parent_tool_use_id = null) =>
+    Array.from({ length: n }, (_, i) => [
+      { ...use(i % 2 ? "Task" : "Agent", `t${i}`), parent_tool_use_id },
+      { type: "user", parent_tool_use_id, message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, is_error }] } }
+    ]).flat();
+  const finding = use("mcp__github_inline_comment__create_inline_comment");
+  assert.equal(missingAgents([], "standard"), 3);
+  assert.equal(missingAgents(agents(3), "standard"), 0);
+  assert.equal(missingAgents([...agents(3), finding], "standard"), 1);
+  assert.equal(missingAgents(agents(4), "deep"), 0);
+  assert.equal(missingAgents([...agents(4), finding], "deep"), 3);
+  assert.equal(missingAgents([finding], "light"), 0);
+  assert.equal(missingAgents(agents(3, true), "standard"), 3, "a launch that failed ran nothing");
+  assert.equal(missingAgents(agents(3, false, "toolu_1"), "standard"), 3, "nested launches don't count");
+  assert.equal(missingAgents([], ""), 3, "an unknown effort counts as standard");
 });
