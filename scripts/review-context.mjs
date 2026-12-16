@@ -11,6 +11,10 @@
 // CLI: node scripts/review-context.mjs posted <owner/repo> <pr> <head> <since> <review|security>
 // Runs after the action. Exits 1 if the bot submitted no such review on <head>
 // since <since>.
+//
+// CLI: node scripts/review-context.mjs agents <execution-file> <effort>
+// Runs after the action. Exits 1 if the reviewer launched fewer subagents than
+// its effort needs.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -28,9 +32,11 @@ const isSecurityReview = (r) => /^\W*(no|\d+) security finding/i.test(r.body ?? 
 const submittedBy = (reviews, bot) =>
   reviews.filter((r) => r.user?.login === bot && r.state !== "PENDING" && r.body && !isSecurityReview(r));
 
-function reviewRound(reviews, bot) {
+// `passed` says whether a commit's review job passed. A rejected review doesn't
+// cover its commit, so the next one starts from the last commit that passed.
+function reviewRound(reviews, bot, passed = () => true) {
   const mine = submittedBy(reviews, bot);
-  return { round: mine.length + 1, lastSha: mine.at(-1)?.commit_id ?? "" };
+  return { round: mine.length + 1, lastSha: mine.findLast((r) => passed(r.commit_id))?.commit_id ?? "" };
 }
 
 const PROSE = /\.(md|mdx)$/i;
@@ -102,6 +108,25 @@ const wasPosted = (reviews, { head, since, kind }) =>
       isSecurityReview(r) === (kind === "security")
   );
 
+// How many more subagents the review had to launch (doc-detective ADR 01294). `messages` is the
+// action's execution file. The verifiers are needed only once there's a finding
+// to verify. An unknown effort counts as standard.
+// ponytail: counts launches, not roles, so a relaunched finder can pass for a
+// verifier. Match on agent names if that happens.
+const AGENTS = { light: [0, 0], standard: [3, 1], deep: [4, 3] };
+function missingAgents(messages, effort) {
+  const blocks = messages
+    .filter((m) => !m.parent_tool_use_id && Array.isArray(m.message?.content))
+    .flatMap((m) => m.message.content);
+  const calls = blocks.filter((c) => c.type === "tool_use");
+  // A refused or failed call has an error result, and never ran a subagent.
+  const returned = new Set(blocks.filter((c) => c.type === "tool_result" && !c.is_error).map((c) => c.tool_use_id));
+  const launched = calls.filter((c) => (c.name === "Task" || c.name === "Agent") && returned.has(c.id)).length;
+  const found = calls.filter((c) => c.name === "mcp__github_inline_comment__create_inline_comment").length;
+  const [finders, verifiers] = AGENTS[effort] ?? AGENTS.standard;
+  return Math.max(0, finders + (found ? verifiers : 0) - launched);
+}
+
 // doc-detective ADR 01292: the bot may approve only a maintainer's PR. A bot author
 // (Promptless, an app-opened agent PR) or an outside contributor needs a person.
 // This asks for the author's permission, not `author_association`, which reads
@@ -113,6 +138,18 @@ const canApprove = (pr, permission, security = "success") =>
 function ghPaged(path) {
   const out = execFileSync("gh", ["api", "--paginate", "--slurp", path], { encoding: "utf8", maxBuffer: 1 << 28 });
   return JSON.parse(out).flat();
+}
+
+// If the lookup fails, the commit counts as not reviewed: a wider diff is safe.
+function reviewPassed(repo, sha) {
+  try {
+    return ghPaged(`repos/${repo}/commits/${sha}/check-runs?check_name=review`)
+      .flatMap((page) => page.check_runs)
+      .some((r) => r.conclusion === "success");
+  } catch (err) {
+    console.error(`Couldn't read the review job on ${sha}, so counting it as not reviewed: ${err.message}`);
+    return false;
+  }
 }
 
 const THREADS = `query($owner:String!,$name:String!,$pr:Int!,$endCursor:String){repository(owner:$owner,name:$name){pullRequest(number:$pr){
@@ -135,7 +172,15 @@ function checkPosted([repo, pr, head, since, kind]) {
   process.exit(1);
 }
 
+function checkAgents([log, effort]) {
+  const missing = missingAgents(JSON.parse(fs.readFileSync(log, "utf8")), effort);
+  if (!missing) return;
+  console.error(`::error::The review skipped its method: ${missing} too few subagents ran for ${effort} effort. Re-run it.`);
+  process.exit(1);
+}
+
 function main() {
+  if (process.argv[2] === "agents") return checkAgents(process.argv.slice(3));
   if (process.argv[2] === "posted") return checkPosted(process.argv.slice(3));
   const started = new Date().toISOString();
   const [repo, pr, findingsFile] = process.argv.slice(2);
@@ -145,7 +190,7 @@ function main() {
   }
   const base = `repos/${repo}/pulls/${pr}`;
   const reviews = ghPaged(`${base}/reviews`);
-  const { round, lastSha } = reviewRound(reviews, BOT);
+  const { round, lastSha } = reviewRound(reviews, BOT, (sha) => reviewPassed(repo, sha));
   let files = [];
   try {
     files = ghPaged(`${base}/files`).map((f) => f.filename);
@@ -177,4 +222,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   main();
 }
 
-export { reviewRound, reviewEffort, reviewModel, priorFindings, openFindings, contextFile, wasPosted, canApprove };
+export { reviewRound, reviewEffort, reviewModel, priorFindings, openFindings, contextFile, wasPosted, missingAgents, canApprove };
