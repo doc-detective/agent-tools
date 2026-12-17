@@ -509,6 +509,8 @@ Installs a Doc Detective GitHub Actions workflow for automated documentation tes
 | `--shards <auto\|N>` | (none) | For large suites, split the run across runners, then merge the shards into one result. Make the merge job the required check, not the shard jobs. `N` sets the shard count, and `auto` picks one shard per 10 specs, up to 8. Needs Doc Detective 5.14.0 or later. |
 | `--ci` | false | Non-interactive; use defaults, no prompts |
 
+To make pull requests run only the tests their changes affect, ask for it, such as "run only affected tests on pull requests." The skill sets this up with Doc Detective's `--changed` option only when you ask, and always adds a scheduled run of every test. A pull request run can skip a test once every page it tests [cites source code](https://docs.doc-detective.com/docs/ci/citations). It skips the test when the change touches none of the cited code and none of the test's own files. So a change to code that the test exercises but its pages don't cite goes untested until the full run. Needs Doc Detective 5.18.0 or later. See [Run only the tests a pull request affects](https://docs.doc-detective.com/docs/ci/github-action#run-only-the-tests-a-pull-request-affects).
+
 ## Doc Detective Actions Reference
 
 The plugin includes complete documentation for Doc Detective actions:
