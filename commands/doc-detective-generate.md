@@ -70,6 +70,7 @@ To build tests by hand, read the source file, or use the pasted doc text, and fi
 | Screenshot/capture | `screenshot` | `{ "screenshot": "page.png" }` |
 | Wait/pause/delay | `wait` | `{ "wait": 2000 }` |
 | Check link/verify URL | `checkLink` | `{ "checkLink": "https://example.com" }` |
+| Download/export a file, or check a file a command writes | `checkFile` | `{ "checkFile": { "download": "*.csv" } }` after the click that starts it; `{ "checkFile": "out/report.txt" }` |
 | Load environment vars | `loadVariables` | `{ "loadVariables": ".env" }` |
 | Repeat steps that an existing shared spec already holds, such as signing in. Confirm the file and its `testId` exist: a wrong one makes the whole spec invalid | `includeSteps` | `{ "includeSteps": { "path": "shared/auth.spec.json", "testId": "sign-in" } }` |
 
