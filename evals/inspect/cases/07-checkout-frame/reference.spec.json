@@ -1,0 +1,41 @@
+{
+  "tests": [
+    {
+      "testId": "checkout-frame",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/iframe-parent.html"
+        },
+        {
+          "click": {
+            "elementText": "Pay in the frame",
+            "frame": "#checkout"
+          }
+        },
+        {
+          "find": {
+            "elementText": "Paid in the frame",
+            "frame": "#checkout"
+          }
+        },
+        {
+          "type": {
+            "keys": "4242",
+            "selector": "#card",
+            "frame": "#checkout"
+          }
+        },
+        {
+          "find": {
+            "selector": "#card-echo",
+            "elementText": "Card 4242",
+            "frame": "#checkout"
+          }
+        },
+        {
+          "find": "Top page not paid"
+        }
+      ]
+    }
+  ]
+}

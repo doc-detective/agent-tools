@@ -2,7 +2,9 @@
 language: "en-US"
 early_access: false
 reviews:
-  request_changes_workflow: true
+  # CodeRabbit comments only. An approval from it would count as the one that
+  # `main` requires, which has to come from the Claude review or a maintainer.
+  request_changes_workflow: false
   high_level_summary: true
   poem: true
   review_status: true
@@ -11,8 +13,6 @@ reviews:
     enabled: true
     drafts: false
     auto_pause_after_reviewed_commits: 0
-    auto_approve:
-      enabled: true
   path_filters:
     - "!.claude/**"
     - "!agents/**"

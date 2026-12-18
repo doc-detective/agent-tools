@@ -1,5 +1,5 @@
 ---
-description: Put Doc Detective tests into documentation source files as inline comments, either from an existing spec or by writing the tests for that doc first. Previews by default and writes only with --apply. To get a standalone spec file instead, use doc-detective-generate. To run the tests, use doc-detective-test.
+description: "Put Doc Detective tests into documentation source files as inline comments, either from an existing spec or by writing the tests for that doc first. Previews by default and writes only with --apply. To get a standalone spec file instead, use doc-detective-generate. To run the tests, use doc-detective-test."
 skill: doc-detective-inline
 ---
 

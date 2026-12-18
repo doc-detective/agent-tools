@@ -1,0 +1,55 @@
+{
+  "tests": [
+    {
+      "testId": "child-tab-note",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/multi-tab.html"
+        },
+        {
+          "click": {
+            "selector": "#open-link"
+          }
+        },
+        {
+          "find": {
+            "elementText": "PAGE linked",
+            "surface": {
+              "browser": "chrome",
+              "tab": 1
+            }
+          }
+        },
+        {
+          "type": {
+            "keys": "note one",
+            "selector": "#echo-input",
+            "surface": {
+              "browser": "chrome",
+              "tab": 1
+            }
+          }
+        },
+        {
+          "find": {
+            "selector": "#echo-out",
+            "elementText": "note one",
+            "surface": {
+              "browser": "chrome",
+              "tab": 1
+            }
+          }
+        },
+        {
+          "find": {
+            "elementText": "MULTI-TAB HOME",
+            "surface": {
+              "browser": "chrome",
+              "tab": 0
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

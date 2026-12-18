@@ -1,0 +1,1 @@
+http://localhost:8092/type-echo.html repeats whatever you type under the field. Write a test that types `Docs as tests` and checks that the page shows it back. Save it to `tests/05-type-echo.spec.json`.

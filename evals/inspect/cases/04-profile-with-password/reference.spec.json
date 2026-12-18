@@ -1,0 +1,51 @@
+{
+  "tests": [
+    {
+      "testId": "profile-with-password",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/"
+        },
+        {
+          "type": {
+            "keys": "Grace Hopper",
+            "selector": "#text-input"
+          }
+        },
+        {
+          "type": {
+            "keys": "$PASSWORD",
+            "selector": "#password-input"
+          }
+        },
+        {
+          "type": {
+            "keys": "grace@example.com",
+            "selector": "#email-input"
+          }
+        },
+        {
+          "click": "#radio3"
+        },
+        {
+          "find": "#radio3:checked"
+        },
+        {
+          "click": "#select"
+        },
+        {
+          "click": "#select option[value='option2']"
+        },
+        {
+          "find": "#select option[value='option2']:checked"
+        },
+        {
+          "runBrowserScript": {
+            "script": "return [document.getElementById('checkbox2').checked, document.getElementById('checkbox3').checked].join('|');",
+            "output": "false|false"
+          }
+        }
+      ]
+    }
+  ]
+}

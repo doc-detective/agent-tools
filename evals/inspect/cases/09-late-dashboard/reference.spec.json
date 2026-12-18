@@ -1,0 +1,21 @@
+{
+  "tests": [
+    {
+      "testId": "late-dashboard",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/waitUntil-test-late-element.html"
+        },
+        {
+          "find": {
+            "elementTestId": "dashboard-loaded",
+            "elementText": "Dashboard"
+          }
+        },
+        {
+          "find": "System operational"
+        }
+      ]
+    }
+  ]
+}

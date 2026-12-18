@@ -1,0 +1,44 @@
+# One required check that means "every check on this commit passed". Most test
+# workflows here are path-filtered, so requiring them by name would block the PRs
+# they skip. A Low- or Medium-tier PR merges on the Claude bot's approval alone,
+# so this is what holds it to all of CI. The decision lives in
+# scripts/all-checks.mjs.
+#
+# If a check fails and a re-run turns it green, re-run this one too: it has
+# already reported its failure.
+
+name: All checks
+
+on:
+  pull_request:
+    # A title edit re-runs the title or commit lint on the same commit, so it
+    # re-runs this too.
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+  # Required, so it must report on the merge queue's commit too. There it waits
+  # only for what runs in the queue.
+  merge_group:
+
+permissions:
+  checks: read
+  statuses: read
+  contents: read
+  # To tell apart two workflows' checks that share a name.
+  actions: read
+
+# A newer push makes this run moot.
+concurrency:
+  group: all-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  all-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait for every other check to pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/all-checks.mjs "${{ github.repository }}" "${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}"

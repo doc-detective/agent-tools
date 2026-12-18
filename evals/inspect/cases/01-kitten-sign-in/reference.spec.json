@@ -1,0 +1,41 @@
+{
+  "tests": [
+    {
+      "testId": "kitten-sign-in",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/enhanced-elements.html"
+        },
+        {
+          "type": {
+            "keys": "kittens",
+            "selector": "[data-testid=username-field]"
+          }
+        },
+        {
+          "type": {
+            "keys": "$PASSWORD",
+            "selector": "[data-testid=password-field]"
+          }
+        },
+        {
+          "type": {
+            "keys": "you@example.com",
+            "selector": "#contact-email"
+          }
+        },
+        {
+          "runBrowserScript": {
+            "script": "return [document.querySelector('[data-testid=username-field]').value, document.getElementById('contact-email').value, String(document.querySelector('[data-testid=password-field]').value.length > 0)].join('|');",
+            "output": "kittens|you@example.com|true"
+          }
+        },
+        {
+          "click": {
+            "selector": "[data-testid=login-form-submit]"
+          }
+        }
+      ]
+    }
+  ]
+}

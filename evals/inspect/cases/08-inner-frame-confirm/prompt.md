@@ -1,0 +1,1 @@
+The checkout on http://localhost:8092/iframe-parent.html has a small inner panel with a confirm button. Write a test that confirms there and checks the panel says it was confirmed. Save it to `tests/08-inner-frame-confirm.spec.json`.

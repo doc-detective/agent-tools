@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -131,6 +131,43 @@ jobs:
 - On a re-run, a shard that fails before it uploads leaves its previous attempt's results, and the merge uses them. Check that every shard job passed before you trust a merged re-run.
 - Outside the action, each job runs `npx doc-detective --shard <i>/<n> --output results/shard-<i>.json` and uploads `results/` as an artifact with `if: always()`. A final `if: always()` job downloads every shard's artifact into `results/` and runs `npx doc-detective merge results --output results.json`. `merge` exits `2` when a shard is missing. The action's `shard` and `merge_shards` inputs, and `sharded.yml`, move the files for you.
 
+## Run only affected tests
+
+`--changed` runs only the specs a pull request affects. It's off by default. Needs Doc Detective 5.18.0 or later. Set it through the config, for pull requests only:
+
+```yaml
+on:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'   # full run every night
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doc-detective:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # --changed needs the base branch
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: doc-detective/github-action@v2
+        env:
+          DOC_DETECTIVE_CONFIG: ${{ github.event_name == 'pull_request' && '{"changed":true}' || '{}' }}
+```
+
+- **Always keep the scheduled full run.** A spec is skipped when its pages have citations and none of the cited code changed. Code that a test exercises but its page doesn't cite is missed, with no warning. Only the full run catches that.
+- A spec with an uncited page always runs, so this saves no time until pages cite their source code. Cite all the code each test exercises, or leave the page uncited.
+- `DOC_DETECTIVE_CONFIG` merges on top of the project's config and replaces only the keys it sets. So `{}` leaves the full run with the project's own config.
+- Don't set `changed` or `related` in the project's config file, because then the nightly run is narrowed too.
+- Without the base branch in the clone, every spec runs, with a warning.
+
+For the selection rules and how to write citations, see `behavior.md` in `doc-detective-test/references/`.
+
 ## Running against a local build
 
 By default, `version` pins the package spec passed to npx (for example, `npx doc-detective@5`), so npx resolves Doc Detective from the npm registry. Set `version` to an empty string (`""`) to drop the `@version` suffix and run bare `npx doc-detective`, which lets npx use whatever `doc-detective` build is already available in the working directory. This is how a repository can dog-food the action against its own build under review instead of the published package.
@@ -141,7 +178,7 @@ The action does not install or link a local build for you. Make `doc-detective` 
 - uses: actions/checkout@v4
 - uses: actions/setup-node@v4
   with:
-    node-version: 24
+    node-version: 26
 - name: Build and link a local doc-detective
   run: |
     npm ci
@@ -192,7 +229,7 @@ permissions:
 
 ## Platform Limitations
 
-- **Node.js 24.22.1 or later on the 24 line, or 26.12.1 or later.** Node.js 25 and 26.0 through 26.12.0 aren't supported. `npx` runs Doc Detective 5 on the job's Node.js, not the action's own runtime. Add `actions/setup-node` with `node-version: 24` before the action, as every template below does. Below Node.js 24.15, the action logs a warning and runs anyway. On other unsupported versions, the action doesn't warn, and npm prints only an `EBADENGINE` warning during install.
+- **Node.js 24.22.1 or later on the 24 line, or 26.12.1 or later.** Node.js 25 and 26.0 through 26.12.0 aren't supported. `npx` runs Doc Detective 5 on the job's Node.js, not the action's own runtime. Add `actions/setup-node` with `node-version: 26` before the action, as every template below does. Below Node.js 24.15, the action logs a warning and runs anyway. On other unsupported versions, the action doesn't warn, and npm prints only an `EBADENGINE` warning during install.
 - **Headless browsers on Ubuntu.** Ubuntu runners have no display, so Chrome and Firefox run headless. Doc Detective can record headless Chrome, but not headless Firefox. To run headed or record Firefox, install Xvfb, or use a `macos-latest` or `windows-latest` runner.
 - **Android emulator tests are Linux-only.** The `android` input enables KVM only on Linux runners. macOS and Windows runners can't accelerate the hosted emulator, so `android` contexts don't run there. See [Android emulator tests](#android-emulator-tests).
 - **iOS tests are macOS-only.** iOS simulators run only on macOS runners, so `ios` platform contexts don't run on Linux or Windows. The action caches the WebDriverAgent build between runs. See [iOS tests](#ios-tests).
@@ -285,7 +322,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -309,7 +346,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -337,7 +374,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_issue_on_fail: true
@@ -367,7 +404,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -397,7 +434,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           working_directory: docs
@@ -422,7 +459,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           android: auto   # default; scans specs/config and enables KVM if an android platform is found
@@ -450,7 +487,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -484,7 +521,7 @@ jobs:
             dd-cache-${{ runner.os }}-
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - run: npx doc-detective@5.5.0 install ios --yes   # builds WebDriverAgent into the cache folder
       - uses: doc-detective/github-action@v2
         with:
@@ -515,7 +552,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         id: doc-detective
         with:

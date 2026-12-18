@@ -27,7 +27,7 @@
       "replace": [
         {
           "file": ".github/workflows/doc-detective.yml",
-          "from": "node-version: 24",
+          "from": "node-version: 26",
           "to": "node-version-file: .nvmrc"
         }
       ]

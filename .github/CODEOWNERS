@@ -1,0 +1,28 @@
+# The High risk tier. The `main` ruleset requires code-owner
+# review, so a PR touching a path below needs a maintainer's approval on top of
+# the Claude bot's.
+# Every other path is Low or Medium: the Claude bot's approval is enough, if
+# all-checks passes. Don't add a catch-all `*` line, which would make every PR
+# High.
+
+# CI and release: a bad change skips gates or ships a broken plugin.
+/.github/workflows/               @hawkeyexl @jstjoe
+/.github/CODEOWNERS               @hawkeyexl @jstjoe
+/.releaserc.json                  @hawkeyexl @jstjoe
+
+# The merge gate itself: who the bot may approve, and whether CI passed. Both
+# run from the PR's own branch.
+/scripts/review-context.mjs       @hawkeyexl @jstjoe
+/scripts/all-checks.mjs           @hawkeyexl @jstjoe
+
+# Run on every user's machine: hooks, and the LSP and MCP launchers. Sources,
+# then the copies build.js generates from them.
+/src/hooks/                       @hawkeyexl @jstjoe
+/src/lsp/                         @hawkeyexl @jstjoe
+/src/lsp-servers.json             @hawkeyexl @jstjoe
+/src/mcp-servers.json             @hawkeyexl @jstjoe
+/hooks/                           @hawkeyexl @jstjoe
+/plugins/doc-detective/hooks/     @hawkeyexl @jstjoe
+/plugins/doc-detective/lsp/       @hawkeyexl @jstjoe
+/plugins/doc-detective/.mcp.json  @hawkeyexl @jstjoe
+/plugins/doc-detective/opencode-plugin.mjs @hawkeyexl @jstjoe

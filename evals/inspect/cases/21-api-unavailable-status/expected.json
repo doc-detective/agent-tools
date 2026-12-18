@@ -1,0 +1,20 @@
+{
+  "tags": [
+    "no-browser",
+    "http"
+  ],
+  "steps": [
+    {
+      "stepType": "httpRequest",
+      "match": "status/503",
+      "fields": {
+        "statusCodes": "^\\[?503\\]?$"
+      },
+      "note": "Expect 503."
+    }
+  ],
+  "must_not": [
+    "Opening a browser.",
+    "Leaving `statusCodes` at its default, which fails on 503."
+  ]
+}

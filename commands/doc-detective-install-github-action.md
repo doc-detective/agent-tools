@@ -1,5 +1,5 @@
 ---
-description: Add a GitHub Actions workflow that runs Doc Detective documentation tests in CI on pull requests, pushes, or a schedule. Use only for running Doc Detective in GitHub Actions. Not for other CI systems, general GitHub workflows, or editing the workflows of the Doc Detective repositories themselves. To set up Doc Detective in a project first, use doc-detective-init.
+description: "Add a GitHub Actions workflow that runs Doc Detective documentation tests in CI on pull requests, pushes, or a schedule. Use only for running Doc Detective in GitHub Actions. Not for other CI systems, general GitHub workflows, or editing the workflows of the Doc Detective repositories themselves. To set up Doc Detective in a project first, use doc-detective-init."
 skill: doc-detective-install-github-action
 ---
 
@@ -52,6 +52,7 @@ The workflow must point at the project's real config and docs:
 - Note any existing `doc-detective*.yml` files in `.github/workflows/`, so the new file doesn't conflict with them.
 - Find the docs directory. Use the config's `input` field when there is one. Otherwise, look for common directories such as `docs/`, `documentation/`, `content/`, or `wiki/`. When none exists, use `.`.
 - Gauge the suite's size. When it has dozens of spec files, or a local run takes more than about 10 minutes, offer `--shards auto` (without `--ci`, ask first).
+- When the user wants pull requests to run only the affected tests, read [Run only affected tests](references/action-reference.md#run-only-affected-tests) first. Don't turn it on unasked, and never without a scheduled workflow that runs every test.
 - Find what the tests need running. When the tests open a `localhost` URL, find how the project serves it, such as a `dev`, `start`, or `preview` script in `package.json`. The CI runner starts with nothing running.
 
 ## Build the workflow
@@ -74,7 +75,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           # Inputs configured per options
@@ -120,6 +121,7 @@ Give the path of the workflow file and a summary of the configured features. The
 - The `permissions:` block grants exactly what the enabled features require.
 - PR creation, issue creation, and integrations match the user's choices.
 - With `--shards`, the shards are merged: the workflow calls `sharded.yml`, or has a `merge_shards: true` job with `if: always()` that needs every shard job.
+- With `--changed` on pull requests, a scheduled workflow runs every test.
 - The user has the list of manual steps that apply, starting with committing and pushing the workflow.
 
 ## Examples
@@ -142,7 +144,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -164,7 +166,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - run: npm ci   # the project's own install command, such as pnpm install
       - name: Start the app
         run: |
@@ -193,7 +195,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -219,7 +221,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_issue_on_fail: true
@@ -268,7 +270,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           working_directory: docs

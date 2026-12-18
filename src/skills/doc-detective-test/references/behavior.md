@@ -29,9 +29,9 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 
 | Code | Meaning |
 |---|---|
-| `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. Also a `--shard` that got no specs from a run that has some. |
+| `0` | No spec failed, and at least one passed or warned. Skipped specs alongside them are fine. Also a `--shard` that got no specs from a run that has some, or a `--changed`/`--related` run whose change affects no spec. |
 | `1` | At least one spec failed. |
-| `2` | Nothing valid was tested, or the CLI couldn't proceed: usage error, invalid flag value (`--browser-fallback nope`, `--concurrent-runners 0`, bare `--concurrent-runners`), invalid config, no specs, a filter that matched nothing, every spec skipped, an invalid spec, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. |
+| `2` | Nothing valid was tested, because there were no specs, a filter matched nothing, every spec skipped, or a spec was invalid. Or the CLI couldn't proceed, because of a usage error, invalid config, an unreadable `apiKeyFile`/`apiTokenFile`, a declined install, or a crash. Invalid flag values, such as `--browser-fallback nope`, `--concurrent-runners 0`, or a bare `--concurrent-runners`, count as usage errors. A `--changed` or `--related` run that affects no spec exits `0` instead. |
 | `130`, `143` | Interrupted by `SIGINT` / `SIGTERM`. |
 
 - `WARNING` never fails a run. `SKIPPED` doesn't either, unless every spec skipped (exit `2`). A repo whose only steps are detected code blocks exits `2` without `--allow-unsafe`.
@@ -72,6 +72,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 | `--allow-unsafe` | off | Runs `unsafe` steps. Config `allowUnsafeSteps`. `--no-allow-unsafe` overrides config. |
 | `--concurrent-runners <n>` | `1` | Contexts run concurrently. `auto`/`true` = CPU cores, max 4. Cross-context variables are unsupported above `1`. |
 | `--shard <i>/<n>` | off | Runs one slice of the specs, to split a run across machines. Config `shard` (`"2/4"`); the flag wins. Always merge the shards afterwards. See [`--shard` and `merge`](#--shard-and-merge). |
+| `--changed [ref]`, `--related [files]` | off | Runs only the specs a change affects. Config `changed` (`true` or a ref) and `related` (`true` or a list of files); the flags win. See [`--changed` and `--related`](#--changed-and---related). |
 | `--browser-fallback` | `auto` | `auto`, `explicit`, `off`. See [`browserFallback`](#browserfallback). |
 | `--shell` | `bash` | Default `runShell` shell: `bash`, `cmd`, `powershell` (last two Windows only). On Windows, `bash` is Git Bash, installed if missing. |
 | `--verification` | `existing` | Write-back mode `existing`, `true`, `false`. See ["Last verified" write-back](#last-verified-write-back). |
@@ -93,6 +94,23 @@ No flag selects platform, browser, or headless mode; those are contexts.
 - Each shard writes its own results (`--output results/shard-<i>.json`). A shard's verdict covers its slice only, and every shard can pass while another never ran. Always collect every shard's file on one machine (in CI, through artifacts) and run `doc-detective merge <files or folder...> [--output <file>]`.
 - `merge` exits `0`/`1` from the merged tests, like a run. It exits `2` when a shard is missing or repeated, a spec ran twice, or the shards came from a different set of specs or config. Pass a folder (`merge results`), not `results/*.json`: Windows shells don't expand the glob. It also takes `--config`, `--output-dir`, `--reporters`, `--fail-on`, and `--no-exit-on-fail`.
 - In GitHub Actions, use the action's reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`, or its `shard` and `merge_shards` inputs (see `doc-detective-install-github-action`).
+
+### `--changed` and `--related`
+
+Needs Doc Detective 5.18.0 or later.
+
+- **Off by default.** Without `changed` or `related` in the flags or config, every spec runs.
+- `--changed` compares with the pull request's target branch, or else the remote's default branch. If the clone doesn't record that branch (`origin/HEAD` is unset), only uncommitted changes count, with no warning. So outside a pull request, name the base: `--changed <ref>`, such as `--changed origin/main`. Uncommitted files count. `--related a.ts,docs/b.md` treats the listed files as changed. It works alone, where the list is the whole change, or adds to `--changed`.
+- **A spec is skipped only when every page it tests has a citation and the change doesn't reach it.** A change reaches it through the cited lines, the spec file or page, or the local files it names. Those files include `before`, `loadVariables`, reference images, OpenAPI descriptions, and uploads. File references only add reasons to run.
+- **A spec with an uncited page always runs.** With no citations anywhere, nothing is skipped.
+- **One citation makes a page skippable, so a partly cited page can hide a break.** When a test exercises `a.ts` and `b.ts` and the page cites only `a.ts`, a change to `b.ts` skips the test with no warning. Cite all the code a test exercises, including scripts that only a `runShell` command names, or leave the page uncited.
+- **Always pair it with a scheduled full run** to catch what the citations miss. Leave `changed` and `related` out of its flags, its project config, and `DOC_DETECTIVE_CONFIG`.
+- Every spec runs when the config or project `.env` changed, or the change reaches a `beforeAll` or `afterAll` spec. Every spec also runs, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
+- When the change affects no spec, nothing runs and the exit code is `0`. A named ref that doesn't exist exits `2`. `--dry-run` shows the selection.
+- Citations use the manni format, in the page's frontmatter or a manifest that `manni.config.yaml` declares. Add one with `npx @hawkeyexl/manni cite add <page>:<line> <file>:<lines>`. A citation without lines matches any change to its file.
+- For a spec file with no page, put spec files in a collection of their own whose manifest owns `citations`, and add `--as markdown` to `cite add`. A bare `manni cite check` refuses that manifest, so check the page collections with `--collection <name>`.
+- Doc Detective installs manni the first time it reads citations. If manni can't install, or refuses the config or a manifest, every spec runs with a warning that gives the reason.
+- Results: `affected.specs` of `affected.runSpecs` ran. `affected.uncited` lists the specs that run commands or reach the app from uncited pages, and `changed: true` marks those this change touched.
 
 ### `validate`
 

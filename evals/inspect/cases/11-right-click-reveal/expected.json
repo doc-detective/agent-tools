@@ -1,0 +1,37 @@
+{
+  "tags": [
+    "click-options",
+    "find"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "click-shorthand",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "click",
+      "match": "right",
+      "note": "Right-click Reveal by selector."
+    },
+    {
+      "stepType": "find",
+      "match": "right-click landed",
+      "note": "Its message."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "reveal via regex match",
+        "regex",
+        "reveal via"
+      ],
+      "note": "Click Reveal via regex match. The button has no id or test ID, so any locator naming its text counts, a regex such as `/Reveal via .*/` included; no other button on the page says `Reveal via`."
+    },
+    {
+      "stepType": "find",
+      "match": "regex click landed",
+      "note": "Its message."
+    }
+  ]
+}

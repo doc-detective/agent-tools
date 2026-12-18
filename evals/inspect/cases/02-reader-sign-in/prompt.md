@@ -1,0 +1,1 @@
+Our sign-in page is at http://localhost:8092/login. Write a test that signs in as `reader` with the password `test-password` and checks that it moves on to the verification code step. CI provides the password in the `PASSWORD` environment variable. Save it to `tests/02-reader-sign-in.spec.json`.

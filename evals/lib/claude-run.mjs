@@ -27,34 +27,35 @@ import { fileURLToPath } from 'node:url';
 export const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 export const PLUGIN_DIR = join(REPO, 'plugins', 'doc-detective');
 
-let pluginCopy;
+// One copy per source plugin dir: this repo's build, or a prebuilt one an eval names.
+const pluginCopies = new Map();
 /** Rebuild plugins/doc-detective from src/ so hillclimb edits to src/ take effect. */
 export function buildPlugin() {
   execFileSync(process.execPath, ['build.js', '--no-scripts'], { cwd: REPO, stdio: 'ignore' });
-  pluginCopy = undefined;
+  pluginCopies.delete(PLUGIN_DIR);
 }
 
-/** A copy of the built plugin outside the repo, made once per build. */
-function isolatedPluginDir() {
-  if (!pluginCopy) {
+/** A copy of a built plugin outside the repo, made once per build. */
+function isolatedPluginDir(src = PLUGIN_DIR) {
+  if (!pluginCopies.has(src)) {
     const dir = mkdtempSync(join(tmpdir(), 'dd-eval-plugin-'));
-    try { cpSync(PLUGIN_DIR, join(dir, 'doc-detective'), { recursive: true }); }
+    try { cpSync(src, join(dir, 'doc-detective'), { recursive: true }); }
     catch (e) { removeWorkspace(dir); throw e; }
     process.once('exit', () => removeWorkspace(dir));
-    pluginCopy = join(dir, 'doc-detective');
+    pluginCopies.set(src, join(dir, 'doc-detective'));
   }
-  return pluginCopy;
+  return pluginCopies.get(src);
 }
 
 /** A permission-rule path for an absolute directory: `//c/Users/x/.claude/**`, `//home/x/.claude/**`. */
 export const rulePath = dir => '/' + resolve(dir).replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => '/' + d.toLowerCase()) + '/**';
 
-/** `--settings` JSON that denies the file tools on the Claude config dir and the repo. */
-export function denySettings(base = process.env) {
+/** `--settings` JSON that denies the file tools on the Claude config dir, the repo, and any `extra` dirs. */
+export function denySettings(base = process.env, extra = []) {
   // In a git worktree, the main checkout holds the same cases.
   let main = REPO;
   try { main = dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: REPO, encoding: 'utf8' }).trim()); } catch {}
-  const dirs = [...new Set([base.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), REPO, main].map(d => resolve(d)))];
+  const dirs = [...new Set([base.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), REPO, main, ...extra].map(d => resolve(d)))];
   const deny = dirs.flatMap(d => ['Read', 'Edit', 'Glob', 'Grep'].map(t => `${t}(${rulePath(d)})`));
   return JSON.stringify({ permissions: { deny } });
 }
@@ -74,9 +75,11 @@ export const removeWorkspace = dir => rmSync(dir, { recursive: true, force: true
  * @param {number} [o.maxTurns]
  * @param {object} [o.env]      extra environment for the session
  * @param {string} [o.agent]    run the whole session as this agent (`--agent`), such as a plugin's `<plugin>:<agent>`
+ * @param {string} [o.pluginDir] a prebuilt plugin dir to load instead of this repo's build
+ * @param {string[]} [o.denyDirs] more dirs the file tools may not read, such as a tool's source checkout
  */
-export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, maxTurns, env, agent }) {
-  const pluginDir = isolatedPluginDir();
+export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, maxTurns, env, agent, pluginDir: pluginSrc, denyDirs = [] }) {
+  const pluginDir = isolatedPluginDir(pluginSrc);
   const scratch = process.platform === 'win32' ? mkdtempSync(join(tmpdir(), 'dd-eval-home-')) : null;
   const sessionEnv = { ...process.env, ...env, ...(scratch && { HOME: scratch }) };
   const args = [
@@ -85,7 +88,7 @@ export function runClaude({ prompt, cwd, model, disallowedTools = [], stopWhen, 
     '--model', model,
     '--setting-sources', '',
     '--plugin-dir', pluginDir,
-    '--settings', denySettings(sessionEnv),
+    '--settings', denySettings(sessionEnv, denyDirs),
     '--strict-mcp-config',
     '--no-session-persistence',
     '--permission-mode', 'bypassPermissions',

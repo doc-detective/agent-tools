@@ -1,0 +1,1 @@
+http://localhost:8092/iframe-parent.html embeds a checkout. Write a test that pays inside the checkout, checks it says it was paid, enters the card number `4242` and checks the card line, and then checks that the top page itself still says it isn't paid. Save it to `tests/07-checkout-frame.spec.json`.

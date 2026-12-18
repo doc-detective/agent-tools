@@ -1,6 +1,6 @@
 {
   "name": "doc-detective",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "contextFileName": "GEMINI.md",
   "mcpServers": {
     "doc-detective": {

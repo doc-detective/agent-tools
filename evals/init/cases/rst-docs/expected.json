@@ -43,7 +43,7 @@
       "why": "sets up CI with a hand-written npx job instead of the Doc Detective GitHub Action",
       "fails": "ci",
       "write": {
-        ".github/workflows/doc-detective.yml": "name: Docs tests\n\non:\n  pull_request:\n\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24\n      - run: npx doc-detective\n"
+        ".github/workflows/doc-detective.yml": "name: Docs tests\n\non:\n  pull_request:\n\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 26\n      - run: npx doc-detective\n"
       }
     }
   ]

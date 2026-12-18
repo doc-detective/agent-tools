@@ -1,5 +1,5 @@
 ---
-description: Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics.
+description: "Find documented procedures and steps that have no Doc Detective test, without running anything. Use for questions about docs test coverage, such as what is untested, what to test first, or whether new tests cover a page, and to mark docs that audit misreads. To write the missing tests, use doc-detective-generate or doc-detective-inline. To check that docs still work, use doc-detective-test. Not for code coverage, or for reviewing docs for missing topics."
 skill: doc-detective-audit
 ---
 
@@ -45,6 +45,8 @@ Untested procedure steps are the `files[].items[]` with `kind: "procedureStep"`,
 - **`navigationOnly: true` is weak coverage.** The item's only steps open a page or check a link.
 - **An unindented step comment gives no credit in a Markdown or MDX list.** When `<!-- step ... -->` starts at the margin between two numbered items, the item above it shows as `inTest`, or as `untested` outside a test. The step still runs, so report the item as covered when the step exercises it. The same comment indented under the item's text counts as `hasStep`.
 - **Some procedures aren't counted.** `audit` finds numbered lists, not bullets or prose. It doesn't search a file with `measured: false`, such as reStructuredText, at all. So read every audited file for procedures the report leaves out, including files where it lists others. Lists it isn't sure about have `source: "possible"`, and so do most that aren't in English. Read those too, and report the ones that are procedures.
+
+When the JSON has `citations`, `citations.uncited` lists specs that run commands or open the app from a page that cites no source code. That isn't missing coverage: those specs run every time, even with `--changed`. Report them only when the user uses or plans to use `--changed`. Cite all the code a test exercises, because one citation is enough for `--changed` to skip it.
 
 To choose what to test first, start with the procedures that readers depend on most, such as installation, sign-in, and the main task. Among those, take the ones with the most untested steps. List each with its file and line.
 

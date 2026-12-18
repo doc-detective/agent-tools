@@ -365,7 +365,7 @@ What installing the plugin gives you:
 
 - **Skills.** The Doc Detective skills load into Cursor and are invocable as slash
   commands (`/doc-detective-test`, `/doc-detective-generate`, `/doc-detective-validate`,
-  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`,
+  `/doc-detective-inline`, `/doc-detective-init`, `/doc-detective-audit`, `/doc-detective-inspect`,
   `/doc-detective-install-github-action`).
 - **Agent.** The `doc-detective-specialist` subagent is available for documentation-testing tasks.
 - **Rule.** A persistent "docs as tests" rule reminds the agent to validate and test
@@ -477,6 +477,15 @@ Takes a well-formed test specification and injects test steps as inline comments
 
 Reports which procedures in your docs no test covers, and which to test first. It runs `doc-detective audit`, which needs Doc Detective 5.10.0 or later and runs no tests. See [Audit test coverage](https://github.com/doc-detective/doc-detective/blob/main/docs/fern/pages/docs/test-docs/audit-test-coverage.mdx).
 
+### Build or Extend a Test on a Live Page
+
+```bash
+/doc-detective-inspect https://example.com/login
+/doc-detective-inspect --input tests/checkout.spec.json
+```
+
+Drives `doc-detective inspect --stdio` to find the page's elements, rate locators for them, and try each step before it goes in the test. It saves the steps that pass as a spec. With `--input`, it opens an existing spec, runs it to where new steps belong, and adds them there, or fixes a step that fails. A typed password becomes a variable, such as `$PASSWORD`, that you set when you run the test. Run `npx doc-detective inspect --help` and look for its "Agent protocol (--stdio)" section to check that your Doc Detective supports it.
+
 ### Install the Doc Detective GitHub Action
 
 ```bash
@@ -497,6 +506,7 @@ Installs a Doc Detective GitHub Actions workflow for automated documentation tes
 | `--create-pr-on-change` | false | Open a PR when files change during test execution |
 | `--create-issue-on-fail` | false | Create a GitHub issue when tests fail |
 | `--integrations <list>` | (none) | Comma-separated integrations to mention in issues |
+| `--shards <auto\|N>` | (none) | For large suites, split the run across runners, then merge the shards into one result. Make the merge job the required check, not the shard jobs. `N` sets the shard count, and `auto` picks one shard per 10 specs, up to 8. Needs Doc Detective 5.14.0 or later. |
 | `--ci` | false | Non-interactive; use defaults, no prompts |
 
 ## Doc Detective Actions Reference
@@ -734,6 +744,8 @@ AGPL3
 To contribute improvements to this plugin, open an issue or pull request in the repository.
 
 ### Pull request titles
+
+The rules for reviewing a pull request are in [REVIEW.md](REVIEW.md). A pull request that touches a path in [.github/CODEOWNERS](.github/CODEOWNERS) needs a maintainer's approval. Any other pull request from a maintainer can merge on the Claude review's approval. Every pull request needs the `all-checks` check to pass.
 
 This repository squash-merges pull requests, so the pull request title becomes the commit message on `main`. A GitHub Actions check validates every title against the [Conventional Commits](https://www.conventionalcommits.org/) format, so start your title with one of the supported types, followed by a colon and a short description:
 

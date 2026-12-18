@@ -1,0 +1,30 @@
+{
+  "tests": [
+    {
+      "testId": "get-started-clicks",
+      "steps": [
+        {
+          "goTo": "http://localhost:8092/find-text-transform.html"
+        },
+        {
+          "click": "GET STARTED"
+        },
+        {
+          "click": "Get started"
+        },
+        {
+          "find": {
+            "elementId": "clicks",
+            "elementText": "xx"
+          }
+        },
+        {
+          "find": "loud notice"
+        },
+        {
+          "find": "Install The Package"
+        }
+      ]
+    }
+  ]
+}

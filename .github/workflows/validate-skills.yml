@@ -27,6 +27,8 @@ on:
       - "build.js"
       - "package.json"
       - "package-lock.json"
+  # all-checks is required, and in the merge queue it waits for this.
+  merge_group:
   # release.yml runs this before every release, whatever changed.
   workflow_call:
 

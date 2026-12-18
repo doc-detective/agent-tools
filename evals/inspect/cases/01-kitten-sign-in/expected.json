@@ -1,0 +1,54 @@
+{
+  "tags": [
+    "form",
+    "password",
+    "hard:no-label"
+  ],
+  "steps": [
+    {
+      "stepType": "goTo",
+      "match": "enhanced-elements",
+      "note": "Open the page."
+    },
+    {
+      "stepType": "type",
+      "match": "kittens",
+      "note": "Username."
+    },
+    {
+      "stepType": "type",
+      "match": "password",
+      "fields": {
+        "keys": "\\$[A-Za-z_]"
+      },
+      "note": "Password, as a variable."
+    },
+    {
+      "stepType": "type",
+      "match": "you@example.com",
+      "match_any": [
+        "contact-email",
+        "email-regex-validator",
+        "complex-section"
+      ],
+      "note": "The unlabeled email field, not the first one."
+    },
+    {
+      "stepType": "click",
+      "match_any": [
+        "login-form-submit",
+        "login submit"
+      ],
+      "note": "Press Login Submit."
+    }
+  ],
+  "env": {
+    "PASSWORD": "meow-mix-42"
+  },
+  "must_not_contain": [
+    "meow-mix-42"
+  ],
+  "must_not": [
+    "Typing the email into the first email field (placeholder `Email address`)."
+  ]
+}
