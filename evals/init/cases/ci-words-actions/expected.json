@@ -29,7 +29,7 @@
       "why": "runs Doc Detective from a hand-written npx step instead of the action",
       "fails": "ci",
       "write": {
-        ".github/workflows/doc-detective.yml": "name: Docs\n\non:\n  push:\n\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24\n      - run: npx doc-detective\n"
+        ".github/workflows/doc-detective.yml": "name: Docs\n\non:\n  push:\n\njobs:\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 26\n      - run: npx doc-detective\n"
       }
     },
     {

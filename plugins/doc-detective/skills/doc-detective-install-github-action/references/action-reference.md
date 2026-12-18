@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           input: docs
@@ -154,7 +154,7 @@ jobs:
           fetch-depth: 0   # --changed needs the base branch
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         env:
           DOC_DETECTIVE_CONFIG: ${{ github.event_name == 'pull_request' && '{"changed":true}' || '{}' }}
@@ -178,7 +178,7 @@ The action does not install or link a local build for you. Make `doc-detective` 
 - uses: actions/checkout@v4
 - uses: actions/setup-node@v4
   with:
-    node-version: 24
+    node-version: 26
 - name: Build and link a local doc-detective
   run: |
     npm ci
@@ -229,7 +229,7 @@ permissions:
 
 ## Platform Limitations
 
-- **Node.js 24.22.1 or later on the 24 line, or 26.12.1 or later.** Node.js 25 and 26.0 through 26.12.0 aren't supported. `npx` runs Doc Detective 5 on the job's Node.js, not the action's own runtime. Add `actions/setup-node` with `node-version: 24` before the action, as every template below does. Below Node.js 24.15, the action logs a warning and runs anyway. On other unsupported versions, the action doesn't warn, and npm prints only an `EBADENGINE` warning during install.
+- **Node.js 24.22.1 or later on the 24 line, or 26.12.1 or later.** Node.js 25 and 26.0 through 26.12.0 aren't supported. `npx` runs Doc Detective 5 on the job's Node.js, not the action's own runtime. Add `actions/setup-node` with `node-version: 26` before the action, as every template below does. Below Node.js 24.15, the action logs a warning and runs anyway. On other unsupported versions, the action doesn't warn, and npm prints only an `EBADENGINE` warning during install.
 - **Headless browsers on Ubuntu.** Ubuntu runners have no display, so Chrome and Firefox run headless. Doc Detective records headless Chrome, but not headless Firefox. To run headed or record Firefox, install Xvfb, or use a `macos-latest` or `windows-latest` runner.
 - **Android emulator tests are Linux-only.** The `android` input enables KVM only on Linux runners. macOS and Windows runners can't accelerate the hosted emulator, so `android` contexts don't run there. See [Android emulator tests](#android-emulator-tests).
 - **iOS tests are macOS-only.** iOS simulators run only on macOS runners, so `ios` platform contexts don't run on Linux or Windows. The action caches the WebDriverAgent build between runs. See [iOS tests](#ios-tests).
@@ -322,7 +322,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -346,7 +346,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -374,7 +374,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_issue_on_fail: true
@@ -404,7 +404,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           create_pr_on_change: true
@@ -434,7 +434,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           working_directory: docs
@@ -459,7 +459,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         with:
           android: auto   # default; scans specs/config and enables KVM if an android platform is found
@@ -487,7 +487,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 
@@ -521,7 +521,7 @@ jobs:
             dd-cache-${{ runner.os }}-
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - run: npx doc-detective@5.5.0 install ios --yes   # builds WebDriverAgent into the cache folder
       - uses: doc-detective/github-action@v2
         with:
@@ -552,7 +552,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 26
       - uses: doc-detective/github-action@v2
         id: doc-detective
         with:
