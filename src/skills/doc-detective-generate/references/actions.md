@@ -123,7 +123,7 @@ On macOS, launch by bundle ID or by `.app` path:
 - `args`: Launch arguments. On macOS they pass to the app as a real argument array. On Windows they join into a single shell-style string, so an argument that contains spaces must carry its own quotes (for example, `"\"My File.txt\""`).
 - `workingDirectory`: Windows only, and only when `app` is an executable path. The folder to start the app in.
   - Omit it and the app starts in the app driver's folder, not the spec's. Set `"."` to start it in the spec's folder. A relative path resolves against the spec file's directory.
-  - The step fails before the app starts if the path doesn't exist, isn't a folder, or contains `[` or `]`. The error starts with ``Couldn't start the app:`` and names the problem. For `[` or `]`, rename the folder or launch the app with `runShell`.
+  - The step fails before the app starts if the path doesn't exist, isn't a folder, or contains `[`, `]`, or a `%NAME%` sequence. The error starts with ``Couldn't start the app:`` and names the problem. For `[`, `]`, or `%NAME%`, rename the folder or launch the app with `runShell`.
   - An AppUserModelID app, or any app on macOS, Android, or iOS, fails the step. The error reads ``startSurface.workingDirectory is not supported by the <platform> app driver.`` To start one of those apps in a folder, launch it with `runShell` and set `workingDirectory` there.
 - `env`: Extra environment variables for the launched app. Supported on macOS. On Windows, any value fails the step with guidance. Set the variables in the shell that launches Doc Detective, or launch through `runShell` instead.
 - `waitUntil`: Startup readiness gate: `{ delayMs?: number, find?: object }`. `delayMs` waits a fixed time; `find` waits for an element to appear.
