@@ -121,7 +121,10 @@ On macOS, launch by bundle ID or by `.app` path:
 - `app`: Required. The app to launch. On Windows, an executable path, package name, or UWP AppUserModelID. On macOS, a `.app` path or a bundle ID (`com.apple.TextEdit`). The kind is inferred from the value's syntax; there is no separate type field.
 - `name`: The surface name later steps reference in `surface`. Defaults to the executable's basename (without extension) or the final segment of an ID.
 - `args`: Launch arguments. On macOS they pass to the app as a real argument array. On Windows they join into a single shell-style string, so an argument that contains spaces must carry its own quotes (for example, `"\"My File.txt\""`).
-- `workingDirectory`: Not an app field. No app driver supports it, so validation rejects it. Launch through `runShell` if the working directory matters.
+- `workingDirectory`: Windows only, and only when `app` is an executable path. The folder to start the app in.
+  - Omit it and the app starts in the app driver's folder, not the spec's. Set `"."` to start it in the spec's folder. A relative path resolves against the spec file's directory.
+  - A folder that doesn't exist fails the step before the app starts: ``Couldn't start the app: the `workingDirectory` folder `<path>` doesn't exist.``
+  - An AppUserModelID app, or any app on macOS, Android, or iOS, fails the step: ``startSurface.workingDirectory is not supported by the <platform> app driver.`` To start one of those apps in a folder, launch it with `runShell` and set `workingDirectory` there.
 - `env`: Extra environment variables for the launched app. Supported on macOS. On Windows, any value fails the step with guidance. Set the variables in the shell that launches Doc Detective, or launch through `runShell` instead.
 - `waitUntil`: Startup readiness gate: `{ delayMs?: number, find?: object }`. `delayMs` waits a fixed time; `find` waits for an element to appear.
 - `timeout`: Maximum time in ms to wait for startup (default `60000`). The first macOS launch builds the driver's helper app and can take a few minutes, so allow extra time there.
