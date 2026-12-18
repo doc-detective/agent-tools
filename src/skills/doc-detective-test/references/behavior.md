@@ -432,7 +432,9 @@ After the tests, the runner uploads the files in its output folder to the run. A
 - Limits: 100 MB per file, and 500 files and 500 MB per run. They apply in upload order, so videos are dropped first. The run log has a `Skipped:` line for each limit hit.
 - Uploads stop 15 seconds before the run's timeout, with a `Skipped:` line. A canceled run uploads nothing more. A failed upload logs a `Couldn't upload artifact` line and doesn't change the run's status or exit code.
 
-Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/test-docs/screenshot-visual-regression.mdx, docs/test-docs/automatic-screenshots.mdx, docs/test-docs/annotate-screenshots.mdx, docs/actions/annotate.mdx, docs/test-docs/narrate-recordings.mdx, docs/ci/secrets.mdx, docs/ci/upgrade-to-v5.mdx, schemas/screenshot_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01306-hosted-runs-upload-artifacts.md, adrs/01202-burn-live-annotate-blurs-into-screenshots.md, adrs/01204-center-crop-targets-before-capture.md, adrs/01205-compare-same-scale-screenshots-by-cropping.md
+This section's sources are `adrs/01306-hosted-runs-upload-artifacts.md` and `bin/runner-entrypoint.js`.
+
+Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/test-docs/screenshot-visual-regression.mdx, docs/test-docs/automatic-screenshots.mdx, docs/test-docs/annotate-screenshots.mdx, docs/actions/annotate.mdx, docs/test-docs/narrate-recordings.mdx, docs/ci/secrets.mdx, docs/ci/upgrade-to-v5.mdx, schemas/screenshot_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01202-burn-live-annotate-blurs-into-screenshots.md, adrs/01204-center-crop-targets-before-capture.md, adrs/01205-compare-same-scale-screenshots-by-cropping.md
 
 ## Recording
 
@@ -542,7 +544,7 @@ Recordings have no audio. To narrate, use `annotate`: annotations persist across
 
 Hosted runs turn `autoRecord` off unless the Online project's config sets it: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
-Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01306-hosted-runs-upload-artifacts.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
 
 ## Inline and detected tests
 
