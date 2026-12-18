@@ -273,7 +273,12 @@ export function checkFit(doc, c, files) {
   if (!PINNED.test(ref ?? '')) p.push(`the action's ref \`${ref ?? '(none)'}\` isn't pinned to v2 or a commit`);
   const before = job.steps.slice(0, idx), after = job.steps.slice(idx + 1);
   if (!before.some(s => /^actions\/checkout@/.test(str(s?.uses)))) p.push('no actions/checkout step before the action');
-  const node = before.find(s => /^actions\/setup-node@/.test(str(s?.uses)));
+  const nodes = before.filter(s => /^actions\/setup-node@/.test(str(s?.uses)));
+  const node = nodes.at(-1); // the one in effect when the action runs
+  if (f.project_node) {
+    const w = Object.entries(nodes[0]?.with ?? {}).map(([k, v]) => `${k}: ${v}`).join('\n');
+    if (!new RegExp(f.project_node, 'm').test(w)) p.push(`the first setup-node doesn't set up the project's Node.js (${f.project_node})`);
+  }
   if (!node) p.push('no actions/setup-node step before the action');
   else if (!NODE.test(str(node.with?.['node-version']))) p.push(`setup-node sets ${JSON.stringify(node.with?.['node-version'] ?? node.with?.['node-version-file'] ?? null)}, not Node.js 24`);
   if (f.runs_on && !new RegExp(f.runs_on).test(str(job['runs-on']))) p.push(`runs on ${JSON.stringify(job['runs-on'])}, want ${f.runs_on}`);

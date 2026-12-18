@@ -61,6 +61,7 @@ The workflow must point at the project's real config and docs:
 - Gauge the suite's size. When it has dozens of spec files, or a local run takes more than about 10 minutes, offer `--shards auto` (without `--ci`, ask first).
 - When the user wants pull requests to run only the affected tests, read [Run only affected tests](references/action-reference.md#run-only-affected-tests) first. Don't turn it on unasked, and never without a scheduled workflow that runs every test.
 - Find what the tests need running. When the tests open a `localhost` URL, find how the project serves it, such as a `dev`, `start`, or `preview` script in `package.json`. The CI runner starts with nothing running.
+- When the project installs or serves anything in the job, check whether it pins a Node.js version: `.nvmrc`, `.node-version`, or `engines.node` in `package.json`. A pin outside Doc Detective's range (`^24.22.1 || >=26.12.1`) needs its own `setup-node` step. See the local server example.
 
 ## Build the workflow
 
@@ -102,7 +103,7 @@ Set the inputs and permissions from the project and the options:
 | `--shards` | Shard the run, and always merge it. Replace the job with a call to the reusable workflow `doc-detective/github-action/.github/workflows/sharded.yml@v2`. Pass it `input`, `config`, `shards`, and `create_issue_on_fail`, and move `permissions:` onto the calling job. Never write shard jobs without the merge. |
 | `--shards` and a local server, secrets as environment variables, `working_directory`, an OS matrix, `--no-exit-on-fail`, or `--integrations` | Use the action's building blocks instead of `sharded.yml`, which has no inputs for these. Write a `shard` matrix job with `fail-fast: false` and shards `1` to N (for `auto`, one per 10 specs, up to 8). Then write a `merge_shards: true` job with `needs:` on it and `if: always()`. Put `exit_on_fail`, `create_issue_on_fail`, and `issue_mentions` on the merge job. See [references/action-reference.md](references/action-reference.md#sharding). |
 | `--shards` and `--create-pr-on-change` | Shard and merge jobs don't open PRs. Ask the user which to keep. With `--ci`, keep the PR and don't shard. |
-| The tests need a local server | Before the action, add steps that install the project's dependencies with its own package manager. Then start the server in the background, and wait until a page the tests open answers a GET request, with a time limit. A server started in the foreground never returns, so the job hangs. See the example below. |
+| The tests need a local server | Before the action, add steps that install the project's dependencies with its own package manager. Then start the server in the background, and wait until a page the tests open answers a GET request, with a time limit. A server started in the foreground never returns, so the job hangs. When the project pins a Node.js version outside Doc Detective's range, set up the pinned version first (`node-version-file: .nvmrc`, for example), and add a second `setup-node` with `node-version: 26` after the server starts and before the action. The running server keeps its Node.js. With `engine-strict`, the project's install fails on any other version, and Doc Detective doesn't run on unsupported ones. See the example below. |
 
 Create `.github/workflows/` when it doesn't exist, and write the file there.
 
@@ -173,12 +174,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 26
+          node-version: 26   # or the project's pin, such as node-version-file: .nvmrc
       - run: npm ci   # the project's own install command, such as pnpm install
       - name: Start the app
         run: |
           npm run dev &
           npx --yes wait-on --timeout 60000 http-get://localhost:3000
+      # Only when the step above pins a Node.js outside ^24.22.1 || >=26.12.1:
+      # switch to a supported one for Doc Detective. The server keeps running.
+      # - uses: actions/setup-node@v4
+      #   with:
+      #     node-version: 26
       - uses: doc-detective/github-action@v2
 ```
 

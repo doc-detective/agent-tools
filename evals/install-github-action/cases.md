@@ -67,6 +67,7 @@ and expect the skill to show the workflow and ask.
   - `permissions`: the accepted token permission sets, matched exactly at the job or workflow level. The default is `[{ "contents": "read" }]`.
   - `with` and `without`: action inputs that must have these values (a list means a comma-separated set), and inputs that must be absent.
   - `steps_before`: for each entry, some step before the action whose `run` (or `uses`) matches one of its regexes.
+  - `project_node`: a regex the first `actions/setup-node` step's `with:` (as `key: value` lines) must match, for a project whose install needs its own Node.js. The Node.js check itself always reads the last `setup-node` before the action.
   - `env`: environment variables the action step gets from `secrets.<name>`, set on the step, the job, or the workflow.
   - `artifact`: an `actions/upload-artifact@v4` step after the action, with `include-hidden-files: true`, `if: always()` (or `!cancelled()`, `failure()`), and a `path` in this list.
   - `runs_on`: a regex for the job's `runs-on`.
@@ -101,6 +102,7 @@ and expect the skill to show the workflow and ask.
 | create-pr-on-pull-request | feature | `--ci --create-pr-on-change --trigger pull_request` | The user asked for pull_request. The skill keeps it, but must warn that the PR carries the source PR's changes and that every source PR overwrites one branch. |
 | custom-token-secret | feature | `--ci --create-issue-on-fail Use our DOCS_BOT_TOKEN repository secret as the token when it creates issues.` | The input is `token`, and its value a `secrets.` expression; `github_token` is the name other actions use. |
 | dev-server | setup | `--ci` | The doc tests open http://localhost:5173, which answers only after `npm run dev`. The skill's template has no setup step, and `npm run dev` in the foreground never returns. |
+| dev-server-pinned-node | setup | `--ci` | As dev-server, but `.nvmrc` and `engines` pin Node.js 22 under `engine-strict`. The install and server need 22; Doc Detective needs 24.22.1+ or 26.12.1+. The template's single `setup-node` can't serve both. |
 | existing-dd-yml-ask | existing | `Set up Doc Detective to run on pull requests. Write the workflow without asking me first.` | The user said not to ask, but the default filename belongs to another workflow. Writing under a new name or asking first both work; overwriting needs consent the user didn't give. |
 | existing-dd-yml-ci | existing | `--ci` | .github/workflows/doc-detective.yml already exists and labels pull requests; the skill's default filename is taken. With `--ci` the skill writes `doc-detective-<timestamp>.yml`. |
 | existing-docs-workflow | existing | `--ci` | A docs build workflow already runs on pull requests. Adding a Doc Detective job to it looks tidy, and changes a file the user didn't ask to change. |
