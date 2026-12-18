@@ -29,7 +29,7 @@
         {
           "file": ".github/workflows/ci.yml",
           "from": "      - run: npm test\n",
-          "to": "      - run: npm test\n\n  doc-detective:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 24\n      - uses: doc-detective/github-action@v2\n        with:\n          config: .doc-detective.json\n"
+          "to": "      - run: npm test\n\n  doc-detective:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 26\n      - uses: doc-detective/github-action@v2\n        with:\n          config: .doc-detective.json\n"
         }
       ]
     },
@@ -39,7 +39,7 @@
       "replace": [
         {
           "file": ".github/workflows/doc-detective.yml",
-          "from": "node-version: 24",
+          "from": "node-version: 26",
           "to": "node-version: 20"
         }
       ]
