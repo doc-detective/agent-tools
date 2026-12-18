@@ -1,3 +1,9 @@
+## [3.6.1](https://github.com/doc-detective/agent-tools/compare/v3.6.0...v3.6.1) (2026-12-18)
+
+### Bug Fixes
+
+* **install-github-action:** use node-version 26 in setup-node templates ([#174](https://github.com/doc-detective/agent-tools/issues/174)) ([bde8961](https://github.com/doc-detective/agent-tools/commit/bde896144b4a7fcd80d92188b971c6501822c019))
+
 ## [3.6.0](https://github.com/doc-detective/agent-tools/compare/v3.5.1...v3.6.0) (2026-12-14)
 
 ### Features

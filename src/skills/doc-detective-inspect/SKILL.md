@@ -2,7 +2,7 @@
 name: doc-detective-inspect
 description: 'Build or extend a Doc Detective test on a live web page or app by driving `doc-detective inspect --stdio`: find real locators, run each step, and save the steps that pass as a spec. It also opens an existing spec, runs it to where new steps belong, adds them there, and fixes a step that fails. Use when writing, extending, or fixing a test that finds, clicks, or types into elements and the selectors, test IDs, or element text are not known. Not when the user already gave working selectors. For a test with no UI, such as runShell or httpRequest steps, or a spec from docs alone, use doc-detective-generate. To run tests, use doc-detective-test.'
 metadata:
-  version: '3.6.0'
+  version: '3.6.1'
   organization: Doc Detective
   date: December 2026
   abstract: Find elements on a live page or app with `doc-detective inspect --stdio`, and try steps on them. Save the steps that pass as a new spec, or into one opened with `--input`.
