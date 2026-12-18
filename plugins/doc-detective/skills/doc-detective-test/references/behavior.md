@@ -422,9 +422,17 @@ Config < spec < test < the annotation's own `style`. Base properties apply to al
 
 ### Hosted runs (Doc Detective Online)
 
-The hosted runner sets `autoScreenshot: false` and `autoRecord: false` at the config level, overriding the repository config and job snapshot (alongside its own `outputDir`, `output`, `exitOnFail`). A spec or test set to `true` still captures. Authored `screenshot` and `record` steps are unaffected.
+The hosted runner passes the Online project config (the job snapshot), with its own overrides, in `DOC_DETECTIVE_CONFIG`, which takes precedence over a repository's `.doc-detective.*` file. It sets its own `outputDir`, `output`, and `exitOnFail`, and makes sure `reporters` includes `json` and `runFolder`. `autoScreenshot` and `autoRecord` keep the Online project config's `true` or `false`, and are `false` when it doesn't set them. A value in the repository's `.doc-detective.*` file has no effect. A spec or test value still wins. Authored `screenshot` and `record` steps are unaffected.
 
-Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/test-docs/screenshot-visual-regression.mdx, docs/test-docs/automatic-screenshots.mdx, docs/test-docs/annotate-screenshots.mdx, docs/actions/annotate.mdx, docs/test-docs/narrate-recordings.mdx, docs/ci/secrets.mdx, docs/ci/upgrade-to-v5.mdx, schemas/screenshot_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01202-burn-live-annotate-blurs-into-screenshots.md, adrs/01204-center-crop-targets-before-capture.md, adrs/01205-compare-same-scale-screenshots-by-cropping.md
+After the tests, the runner uploads the files in its output folder to the run. A report, screenshot, or video missing from the Online run either wasn't in the output folder or was skipped:
+
+- Only reporters the run lists write reports. For an HTML report, add `html` to `reporters` in the Online project config.
+- A `screenshot` or `record` step that sets `path` saves relative to its spec file, outside the output folder, so that file doesn't upload.
+- Reports (`.json`, `.html`, `.htm`, `.xml`, `.md`) upload first, then screenshots (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`), then videos (`.mp4`, `.webm`, `.mov`, `.mkv`). Files with other extensions don't upload.
+- Limits: 100 MB per file, and 500 files and 500 MB per run. They apply in upload order, so videos are dropped first. The run log has a `Skipped:` line for each limit hit.
+- Uploads stop 15 seconds before the run's timeout, with a `Skipped:` line. A canceled run uploads nothing more. A failed upload logs a `Couldn't upload artifact` line and doesn't change the run's status or exit code.
+
+Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/test-docs/screenshot-visual-regression.mdx, docs/test-docs/automatic-screenshots.mdx, docs/test-docs/annotate-screenshots.mdx, docs/actions/annotate.mdx, docs/test-docs/narrate-recordings.mdx, docs/ci/secrets.mdx, docs/ci/upgrade-to-v5.mdx, schemas/screenshot_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01306-hosted-runs-upload-artifacts.md, adrs/01202-burn-live-annotate-blurs-into-screenshots.md, adrs/01204-center-crop-targets-before-capture.md, adrs/01205-compare-same-scale-screenshots-by-cropping.md
 
 ## Recording
 
@@ -532,9 +540,9 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 
 Recordings have no audio. To narrate, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
 
-Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
+Hosted runs turn `autoRecord` off unless the Online project's config sets it: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
-Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01306-hosted-runs-upload-artifacts.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
 
 ## Inline and detected tests
 
