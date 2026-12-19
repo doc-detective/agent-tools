@@ -44,6 +44,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
 - stdout carries results only. Logs, warnings, hints, notices, progress, and report-path lines go to stderr.
 - Default logs label only warnings and errors (`Warning:`, `Error:`); `-d` labels every line (`(INFO)`) and adds timestamps. `-q` shows only errors and the one-line verdict. `-l silent` prints nothing, summary included. Log levels: `silent`, `error`, `warning`, `info` (default), `debug`.
 - Report-path lines (`Results:`, `Run report:`, `Run summary:`, `Run results:`, `HTML report:`, `JUnit report:`, `Markdown summary:`) are info-level absolute paths; `-l warning` hides them.
+- With a CLI release after 5.20.0, the results' `files` object (older releases have none) names each file the run wrote, at any log level. Each path is absolute. `runDir`, `runResults`, `runReport`, and `runSummary` name the run folder and its files. `output` names the `--output` file. `json`, `html`, `junit`, `markdown`, and `cucumber` name the standalone reporters' files. A key is present only when its file was written. Only the `--output` file and `--json` stdout carry `files`. The `json` reporter's file and the run folder's `testResults.json` are written before `files` exists.
 - Hints print one tip only in an interactive terminal at `info` level; `--no-hints` turns them off.
 
 ### Output modes and refused combinations

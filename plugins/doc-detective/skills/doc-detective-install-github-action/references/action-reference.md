@@ -40,10 +40,14 @@ Complete reference for `doc-detective/github-action@v2`. Use this to configure w
 | Output | Description |
 |---|---|
 | `results` | JSON string of Doc Detective test results |
+| `results_path` | Absolute path of the results JSON file that sets `results`. In a `shard` job, the shard's results. In a `merge_shards` job, the merged results. |
+| `summary_path` | Absolute path of the run folder's Markdown summary, `testResults.md`. In a `shard` job, the shard's summary. In a `merge_shards` job, the merged run's summary. Empty when Doc Detective wrote no summary, such as when `reporters` leaves out `runFolder` and automatic screenshots and recordings are off. |
 | `pull_request_url` | URL of the created or updated PR (if `create_pr_on_change` triggered) |
 | `issue_url` | URL of the created or updated issue (if `create_issue_on_fail` triggered) |
 | `comparison` | JSON comparison with the earlier run, with the run compared against and counts of `new`, `existing`, and `fixed` failures. Empty when the run wasn't compared. |
 | `comment_url` | URL of the created or updated PR comment with the results. Set only on `pull_request` events when the token can write to pull requests. |
+
+The action sets `results`, `comparison`, `results_path`, and `summary_path` only after Doc Detective finishes, including when tests fail. They're empty when the action fails before then, such as on a failed install. Before a step reads `results_path` or `summary_path`, check that the value isn't empty.
 
 ## Sharding
 
@@ -84,7 +88,7 @@ jobs:
 | `fail_on` | `any` | Passed to the action's `fail_on`. |
 | `compare_to` | `previous` | Passed to the action's `compare_to`. |
 
-It outputs `results`, `comparison`, and `issue_url`. A called workflow gets only the permissions its calling job grants. It has no `working_directory` input, and secrets passed with `secrets: inherit` don't reach the tests as environment variables, so use the building blocks for either.
+It outputs `results`, `comparison`, and `issue_url`, but not `results_path` or `summary_path`, because those paths exist only on the merge job's runner. A called workflow gets only the permissions its calling job grants. It has no `working_directory` input, and secrets passed with `secrets: inherit` don't reach the tests as environment variables, so use the building blocks for either.
 
 ### Building blocks for custom setups
 
