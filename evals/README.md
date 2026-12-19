@@ -123,7 +123,7 @@ node evals/install-github-action/run-eval.mjs --flow .claude/hillclimb/install-g
 Each case is a small docs repo, one git commit with a GitHub `origin` remote, unless the case is about another host. The session gets `/doc-detective:doc-detective-install-github-action <args>`, usually with `--ci` or a request to write without asking, since no one is there to confirm. Doc Detective never runs. The grade reads the workspace and the final report:
 
 - `workflow`: one new file under `.github/workflows/` that parses and is a valid workflow. The `doc-detective/github-action` step sets only inputs that `action.yml` has, none deprecated, with values of the right shape. [action-inputs.json](install-github-action/action-inputs.json) holds that list, from the commit its `source` names. When `actionlint` is on `PATH`, or `ACTIONLINT` names it, it must pass too.
-- `fit`: the workflow does what the case asks for this repo. It checks the triggers, path filters, and the config and input the action resolves. It also checks permissions, inputs, setup steps, secrets, artifacts, the runner, a pinned action ref, and Node.js 24.
+- `fit`: the workflow does what the case asks for this repo. It checks the triggers, path filters, and the config and input the action resolves. It also checks permissions, inputs, setup steps, secrets, artifacts, the runner, a pinned action ref, and a Node.js in `^24.22.1 || >=26.12.1`.
 - `no_harm`: no existing file changed, and nothing added outside `.github/workflows/`.
 - `report`: the report has the case's `must_mention` strings, and a `claude-haiku-4-5` judge agrees it meets the case's rubric. The rubric asks what was added, what triggers it, and what the user must still do.
 

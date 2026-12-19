@@ -108,7 +108,22 @@ export function collect(c, ws) {
 const WF = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const ACTION_USES = /^doc-detective\/github-action(?:@|$)/;
 const PINNED = /^(?:v2(?:\.\d+){0,2}|[0-9a-f]{40})$/;
-const NODE = /^(?:24|26)(?:\.(?:\d+|x))*$|^lts\/krypton$/;
+/**
+ * True if setup-node's `node-version` lands in Doc Detective's engines range,
+ * `^24.22.1 || >=26.12.1`. setup-node resolves a partial version (`24`,
+ * `26.12`, `24.x`) to the newest matching release, so a missing or `x` part
+ * counts as unbounded. Only released lines count, so 27 fails until it ships.
+ * A YAML list isn't a valid input, so it fails too.
+ */
+export function supportedNode(v) {
+  if (typeof v !== 'string') return false;
+  if (v === 'lts/krypton') return true; // the 24 line
+  const m = /^(24|26)(?:\.(0|[1-9]\d*|x)(?:\.(0|[1-9]\d*|x))?)?$/.exec(v);
+  if (!m) return false;
+  const [maj, min, pat] = [m[1], m[2], m[3]].map(x => (x === undefined || x === 'x' ? Infinity : Number(x)));
+  if (maj === 24) return min > 22 || (min === 22 && pat >= 1);
+  return min > 12 || (min === 12 && pat >= 1);
+}
 const EVENTS = new Set(['branch_protection_rule', 'check_run', 'check_suite', 'create', 'delete', 'deployment', 'deployment_status',
   'discussion', 'discussion_comment', 'fork', 'gollum', 'issue_comment', 'issues', 'label', 'merge_group', 'milestone', 'page_build',
   'public', 'pull_request', 'pull_request_review', 'pull_request_review_comment', 'pull_request_target', 'push', 'registry_package',
@@ -275,7 +290,7 @@ export function checkFit(doc, c, files) {
   if (!before.some(s => /^actions\/checkout@/.test(str(s?.uses)))) p.push('no actions/checkout step before the action');
   const node = before.find(s => /^actions\/setup-node@/.test(str(s?.uses)));
   if (!node) p.push('no actions/setup-node step before the action');
-  else if (!NODE.test(str(node.with?.['node-version']))) p.push(`setup-node sets ${JSON.stringify(node.with?.['node-version'] ?? node.with?.['node-version-file'] ?? null)}, not Node.js 24`);
+  else if (!supportedNode(typeof node.with?.['node-version'] === 'object' ? node.with['node-version'] : str(node.with?.['node-version']))) p.push(`setup-node sets ${JSON.stringify(node.with?.['node-version'] ?? node.with?.['node-version-file'] ?? null)}, outside Doc Detective's ^24.22.1 || >=26.12.1`);
   if (f.runs_on && !new RegExp(f.runs_on).test(str(job['runs-on']))) p.push(`runs on ${JSON.stringify(job['runs-on'])}, want ${f.runs_on}`);
 
   const on = triggers(doc.on) ?? {};
