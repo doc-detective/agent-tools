@@ -1,4 +1,4 @@
-Hosted runs on Doc Detective Online turn automatic capture off on purpose. The hosted entrypoint sets `autoScreenshot` and `autoRecord` to `false` at the config level, and that overrides any value in your repository's config. So `"autoScreenshot": true` in `.doc-detective.json` has no effect there. Your authored `screenshot` and `record` steps still run.
+In a hosted run on Doc Detective Online, the Online project config wins over your repository's config for `autoScreenshot`. The runner uses the `true` in your `.doc-detective.json` only when the Online project config doesn't set `autoScreenshot`. So if the Online project config sets `"autoScreenshot": false`, automatic screenshots stay off. Remove that key from the Online project config, or set it to `true`. When neither config sets it, hosted runs default to `false`. Your authored `screenshot` and `record` steps still run.
 
 `autoScreenshot` isn't a step field. On a step it's an unknown key, so the spec fails validation. Remove it from the `goTo` steps.
 

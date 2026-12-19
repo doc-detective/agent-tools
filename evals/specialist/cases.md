@@ -13,7 +13,7 @@ The questions are hard on purpose. Each turns on an edge case that a plausible a
 
 Every fact comes from Doc Detective's docs on `main` at `0d003b8b`, and from its schemas where a fact turns on a field, default, or enum. Each fact's `sources` names those paths, relative to the doc-detective repo. The grader runs `doc-detective@5.6.3`, the current release. No case rests on a feature `main` added after it, such as `saveState`, `loadState`, or `totp()`. Where the docs and 5.6.3 disagree, the case follows what the release does. Every message a question quotes comes from a real 5.6.3 run.
 
-A few facts rest on an ADR with no user-facing page behind it. They're the hosted-run capture override (ADR 01196), crop centering (ADR 01204), and recording size by steady frames (ADR 01197).
+A few facts rest on an ADR with no user-facing page behind it. They're the hosted-run capture precedence (ADR 01306), crop centering (ADR 01204), and recording size by steady frames (ADR 01197).
 
 ## `expected.json` format
 
@@ -66,13 +66,13 @@ Train and held-out (`test`) ids are in [`.claude/hillclimb/specialist/_state.jso
 | `shot-annotation-target-timeout` | test | error | An annotation target waits 5000 ms; `timeout` works only on the object-form target. | yes |
 | `shot-live-blur-redaction` | test | choose | An `annotate` blur is burned into screenshots in every browser and fails closed. | yes |
 | `shot-crop-fixed-header` | test | false_premise | `crop` has no `scrollOffset`; the target is centered, and an element too big fails. | yes |
-| `shot-hosted-autoscreenshot` | train | false_premise | Hosted runs force config-level `autoScreenshot` off; spec or test `true` still captures. | |
+| `shot-hosted-autoscreenshot` | train | false_premise | In hosted runs, the Online project config's `autoScreenshot` wins over the repo config's; spec or test `true` still captures. | |
 | `shot-autoscreenshot-optout` | test | concept | `--no-auto-screenshot` sets only the config level; `runShell` steps never get captures, failed steps do. | |
 | `rec-explicit-replaces-auto` | test | concept | An explicit `record` replaces the automatic recording; an untargeted `stopRecord` doesn't stop it. | |
 | `rec-no-audio-annotate` | train | false_premise | Recordings have no audio; narrate with `annotate`. | yes |
 | `rec-firefox-browser-engine` | test | false_premise | `engine: "browser"` is Chrome only, and headless Firefox recording is SKIPPED. | |
 | `rec-no-auto-record-flag` | test | concept | `--no-auto-record` sets only the config level. | |
-| `rec-hosted-autorecord` | train | concept | Hosted runs force config-level `autoRecord` off; `record` steps are unaffected. | |
+| `rec-hosted-autorecord` | train | concept | In hosted runs, the Online project config's `autoRecord` wins over the repo config's; `record` steps are unaffected. | |
 | `rec-stale-no-baselines` | train | error | A committed video without `.checkpoints/` never seeds baselines and reports stale every run. | |
 | `rec-refresh-vs-verify` | train | compare | `overwrite: "true"` re-records every run; `aboveVariation` turns checkpoints on; a `verify` guard fails `stopRecord`. | |
 | `rec-video-size-outputs` | test | syntax | `stopRecord` outputs `$$width` and `$$height`; a headless Chrome video is shorter than the viewport. | yes |

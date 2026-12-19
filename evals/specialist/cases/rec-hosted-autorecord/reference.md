@@ -1,4 +1,4 @@
-Hosted runs record. They just turn automatic capture off at the config level. The hosted runner sets `autoRecord: false` and `autoScreenshot: false` in the config it builds, over whatever your repository's `.doc-detective.json` says. That keeps hosted runs from storing images and video of your pages unless a spec or test asks for them.
+Hosted runs record. The Online project config wins over your repository's config for `autoRecord`, and the runner uses the `true` in your `.doc-detective.json` only when the Online project config doesn't set `autoRecord`. So if the Online project config sets `"autoRecord": false`, automatic recording stays off. Remove that key from the Online project config, or set it to `true`. When neither config sets it, hosted runs default to `false`, so they don't store video of your pages unless a config, spec, or test asks.
 
 The spec and test levels still win over the config level. Set `autoRecord: true` in the spec, or on a single test, to get the automatic recording in hosted runs:
 

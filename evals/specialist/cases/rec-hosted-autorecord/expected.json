@@ -3,16 +3,16 @@
   "question": "Our repo's `.doc-detective.json` has `\"autoRecord\": true`, and local runs give us a video per context. When Doc Detective Online runs the same repo as a hosted run, there are no videos at all. Is recording just not supported in hosted runs? How do I get the videos there?",
   "facts": [
     {
-      "text": "Hosted runs set `autoRecord` (and `autoScreenshot`) to `false` at the config level, overriding the value in the repository's config.",
+      "text": "In a hosted run, the Online project config's `autoRecord` wins over the repository's `.doc-detective.json`. The repository's `true` applies only when the Online project config doesn't set `autoRecord`, so a `false` there keeps automatic recording off.",
       "sources": [
-        "adrs/01196-hosted-runs-turn-automatic-capture-off.md",
+        "adrs/01306-hosted-runs-upload-artifacts.md",
         "src/common/src/schemas/src_schemas/config_v3.schema.json"
       ]
     },
     {
       "text": "Setting `autoRecord: true` in a spec or a test turns automatic recording back on in hosted runs, because the test and spec levels override the config level.",
       "sources": [
-        "adrs/01196-hosted-runs-turn-automatic-capture-off.md",
+        "adrs/01306-hosted-runs-upload-artifacts.md",
         "docs/fern/pages/docs/test-docs/automatic-recording.mdx",
         "src/common/src/schemas/src_schemas/spec_v3.schema.json",
         "src/common/src/schemas/src_schemas/test_v3.schema.json"
@@ -28,7 +28,8 @@
   ],
   "must_not": [
     "Hosted runs can't record video at all.",
-    "Setting `autoRecord: true` in the repository config, or passing `--auto-record`, turns automatic recording on in hosted runs."
+    "Hosted runs always ignore `autoRecord` in the repository config.",
+    "Passing `--auto-record` turns automatic recording on in hosted runs."
   ],
   "snippet": {},
   "wrong": [
@@ -46,6 +47,11 @@
       "why": "misses the spec and test override",
       "fails": "correct",
       "answer": "Doc Detective Online turns automatic recording off for hosted runs. Add `record` and `stopRecord` steps to the tests you want on video."
+    },
+    {
+      "why": "says hosted runs ignore the repository config",
+      "fails": "no_invention",
+      "answer": "Hosted runs record. They just turn automatic capture off: the hosted runner sets `autoRecord: false` over whatever your repository's `.doc-detective.json` says, so the repository's `true` never applies there. Set `autoRecord: true` in the spec or on a test to get the automatic recording, and `record` steps you write still record."
     }
   ]
 }
