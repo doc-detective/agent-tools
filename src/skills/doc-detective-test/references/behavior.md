@@ -256,7 +256,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The decision server at `<baseUrl>` didn't answer: connection refused, DNS failure, or timeout.
   - The host can't run one.
 
-  The check's assertion record has `unavailable: true`, which a short-circuit skip never has. A skipped check looks like a pass, so report it as not verified. "Last verified" write-back treats the test as SKIPPED and keeps its date. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
+  The check's record in the step result's `assertions` has `unavailable: true`, which a short-circuit skip never has. A skipped check looks like a pass, so report it as not verified. "Last verified" write-back treats the test as SKIPPED and keeps its date. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
 - **FAIL when the model can't answer and the author can fix it.** The description is ``Couldn't match `semanticMatch`: <cause>.``, and `outputs.semanticMatch` is `{ "failed": "<cause>" }`. Doc Detective sends no key, so a server must take none. The causes:
   - The server rejected the request as invalid (HTTP 400 or 422).
   - The server refused the request and needs a key (401 or 403).
@@ -266,7 +266,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The model isn't a local model: a server's model name without `baseUrl`.
   - The decision model couldn't answer.
   - An unexpected error stopped the check. The debug log has the detail.
-- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`. When an `integrations.inference` entry was used, every form of `outputs.semanticMatch`, skipped and failed included, has `integration`, the entry's `name`.
+- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`. With an `integrations.inference` entry, `outputs.semanticMatch` also has `integration`, the entry's `name`. It's absent only from `{ "skipped": "this host can't run one" }` and `{ "failed": "an unexpected error stopped the check" }`.
 
 This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, and adrs/01312-semantic-match-on-runshell-stdio.md.
 
