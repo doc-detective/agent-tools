@@ -671,10 +671,38 @@ Perform HTTP requests for API testing.
 - `method`: `"GET"` | `"POST"` | `"PUT"` | `"PATCH"` | `"DELETE"`
 - `request`: What to send: `headers` (object), `parameters` (URL query parameters, object), and `body` (object or string)
 - `statusCodes`: Expected status codes (default `[200, 201]`)
-- `response`: What to expect: `headers` (object) and `body` (JSON object, partial match). A missing key/value pair fails the step.
+- `response`: What to expect: `headers` (object) and `body` (JSON object, partial match). A missing key/value pair fails the step. `semanticMatch` checks what generated prose in the response means. See [Responses that change on every run](#responses-that-change-on-every-run).
 - `timeout`: Request timeout in ms (default `60000`)
 
 The object form is strict: `headers`, `body`, `responseHeaders`, or `responseBody` at the top level fails validation.
+
+#### Responses that change on every run
+
+An API for a language model returns generated prose in fixed fields, such as `answer`, beside fields that never change. `response.body` matches literally, so it can't check the prose. Keep the fixed fields in `response.body`, and add `response.semanticMatch` for the prose. A decision model judges it, the same way as [`stdio.semanticMatch`](#output-that-changes-on-every-run), with the same model, verdicts, secret masking, and skips. Needs Doc Detective 5.22.0 or later.
+
+```json
+{
+  "httpRequest": {
+    "url": "https://api.acme.ai/v1/ask",
+    "method": "post",
+    "request": { "body": { "question": "What is a vector database?" } },
+    "response": {
+      "body": { "status": "ok" },
+      "semanticMatch": {
+        "answer": "Explains that a vector database stores embeddings and finds similar items.",
+        "sources[0].title": "Names a page about vector search."
+      }
+    }
+  }
+}
+```
+
+- **Two forms.** An object maps field paths to the statement each field's value must say. A string is one statement the whole response body must say. Prefer the object form, so the model reads only the prose.
+- **Paths.** Use dots for keys and brackets for array indices, as in `sources[0].title`. A string value is judged as is. Any other value, such as an object or a number, is judged as its indented JSON. A path missing from the response fails its entry without asking the model.
+- **One check for all entries.** It FAILs if any entry fails, warns if any is unsure, is SKIPPED if the model couldn't run, and passes otherwise. Each entry is a separate model call.
+- **Order.** The check runs after the status code check and before the `body`, `headers`, and schema checks. When the status code check or `response.required` already failed, the model isn't asked. When the semantic check fails, the later checks are SKIPPED.
+- **Outputs.** `$$outputs.semanticMatches` is `true` only when every statement passes. For the object form, `$$outputs.semanticMatch` maps each path to its result, and each result's `stream` is the path. For the string form, it's one result with `stream` set to `body`.
+- A skipped check looks like a pass. To make the step fail when meaning wasn't confirmed, add `"assertions": ["$$outputs.semanticMatches == true"]`.
 
 ---
 

@@ -61,7 +61,7 @@ Only add fields when:
 | Skip the screenshot after every step, or the recording of every context | `autoScreenshot: false`, `autoRecord: false` (both default to `true`) |
 | Show a variable's value in output because it isn't secret | `publicVariables` (names, `*` matches any characters) |
 | Turn off post-run hints | `hints: { "enabled": false }` |
-| Judge `runShell` `stdio.semanticMatch` checks with a decision server or another model. For example, on CI runners without 6 GB free, or without time to download the 5.2 GB default model each run | `integrations.inference`, with one entry whose `provider` is `decision`. Needs Doc Detective 5.22.0 or later. |
+| Judge `runShell` `stdio.semanticMatch` or `httpRequest` `response.semanticMatch` checks with a decision server or another model. For example, on CI runners without 6 GB free, or without time to download the 5.2 GB default model each run | `integrations.inference`, with one entry whose `provider` is `decision`. Needs Doc Detective 5.22.0 or later. |
 
 Every run writes a run folder under `<outputDir>/.doc-detective/runs/`. With the defaults, it holds a screenshot after each step that drives a browser, app, or device. It also holds a recording of each such context when the host can record it. Add `.doc-detective/` to `.gitignore` so run output stays out of commits.
 
@@ -91,7 +91,7 @@ interface Config {
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
   integrations?: {                // Also openApi, docDetectiveApi, heretto (see the config schema)
-    inference?: Array<{           // Needs Doc Detective 5.22.0 or later. runShell stdio.semanticMatch uses the first entry whose provider is "decision". With none, nemotron-3.5-decision-8b runs in process (5.2 GB, downloaded on first use)
+    inference?: Array<{           // Needs Doc Detective 5.22.0 or later. runShell stdio.semanticMatch and httpRequest response.semanticMatch use the first entry whose provider is "decision". With none, nemotron-3.5-decision-8b runs in process (5.2 GB, downloaded on first use)
       name: string;               // Required. Names the entry in logs, and in results as outputs.semanticMatch.integration
       provider: "decision";       // Required. The only value
       baseUrl?: string;           // A decision server (it answers POST <baseUrl>/v1/systemone): Ollama (`ollama pull nemotron-3.5-decision:8b-gguf-nvfp4`), llama-server from its December 11, 2026 build on, vLLM, or SGLang. Omit to run the model in process. Doc Detective sends no key, so use a server that takes none, such as one on localhost or a private network

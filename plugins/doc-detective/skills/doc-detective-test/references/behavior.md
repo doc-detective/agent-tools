@@ -270,6 +270,25 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
 
 This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, and adrs/01312-semantic-match-on-runshell-stdio.md.
 
+### Semantic `httpRequest` response checks
+
+`httpRequest` `response.semanticMatch` uses the same model, threshold, secret masking, skip causes, and fail causes as the `stdio` check above. Needs Doc Detective 5.22.0 or later. A string is one statement the whole body must entail. A string body is judged as is, and any other body as indented JSON. An object maps paths to statements, and each path's value is judged on its own.
+
+- **Paths** use the notation of `response.required`: dots for keys, brackets for array indices, such as `sources[0].title`. A string value is judged as is, and any other value as its indented JSON. A missing path fails its entry with ``the response has no `<path>` ``, without asking the model.
+- **One check**, `$$outputs.semanticMatches == true`, after the status code and `required` checks and before the schema, extra-fields, `body`, and `headers` checks. When the status code or `required` failed, the model isn't asked: the check is SKIPPED by the short-circuit, and `outputs.semanticMatch` is absent. A FAIL short-circuits the later checks. A WARNING or SKIPPED one doesn't.
+- **Aggregate** over the entries, in this order:
+  1. FAIL if any entry failed, or its verdict was contradiction or neutral.
+  2. Else WARNING if any was unsure.
+  3. Else SKIPPED if any couldn't run.
+  4. Else PASS.
+
+  A SKIPPED check carries `unavailable: true`, so "Last verified" write-back keeps the date, even when other entries passed.
+- **Outputs.** `outputs.semanticMatches` is `true` only on PASS. For the string form, `outputs.semanticMatch` is one result whose `stream` is `body`. For the object form, it maps each path to its result, `{ "skipped": "<cause>" }`, or `{ "failed": "<cause>" }`, and each verdict's `stream` is its path. A missing path's `failed` has no `integration`.
+- **Descriptions** name the field, or `the response body` for the string form: ``Couldn't match `semanticMatch` for `answer`: it says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch` for `answer`: it doesn't say it (neutral 0.91).``, `` `answer` entails `semanticMatch` (entailment 0.96).`` When several entries skip for the same cause, the skip line appears once.
+- A host without the semantic capability records ``Skipped: couldn't run the decision model, because this host can't run one.`` The Node CLI has it. A mocked response (`openApi.mockResponse`) is judged like a real one.
+
+This section comes from docs/actions/httpRequest.mdx, schemas/httpRequest_v3.schema.json, and adrs/01313-semantic-match-on-httprequest-response.md.
+
 ### Routing changes flow, not the verdict
 
 - Defaults: PASS, WARNING, SKIPPED continue; FAIL stops the test. A failing test doesn't stop sibling tests.
