@@ -487,7 +487,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 - When capture is skipped (headless run the engine can't record, or existing file under `"false"`), a span with checkpoints still compares against committed baselines and writes nothing.
 - Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale.
-- With `captions` or `voiceover`, a skipped span also compares its narration hash with the committed `<video>.cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. It isn't compared when the voice couldn't load or a step failed in the span. Changed: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged with no checkpoints: SKIPPED, ``...its narration is unchanged, so the recording appears current.``
+- With `captions` or `voiceover`, a skipped span also compares its narration hash with the committed `<video>.cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. It isn't compared when the voice couldn't load or a step failed in the span. Changed: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged with no checkpoints: SKIPPED with `$$stale: false`, ``...its narration is unchanged, so the recording appears current.``
 - A step failing in the span, or no checkpoints captured: `stopRecord` is SKIPPED with no outputs.
 - Staleness never fails a build; gate on `$$stale` or the warning count. For headless rendering noise, raise `checkpoints.maxVariation` above the reported `maxCheckpointVariation`.
 

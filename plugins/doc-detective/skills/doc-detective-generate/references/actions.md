@@ -1073,7 +1073,7 @@ Each `record` step must be paired with a later `stopRecord` step.
 Where a step's line comes from:
 - Its `caption`, a non-empty string. It does nothing outside a recording span with `captions` or `voiceover`.
 - Otherwise, for a step detected from a doc or written as an inline comment in one (`doc-detective-inline/references/markup-patterns.md`), the sentence it came from, with markup stripped. An inline-comment step takes the sentence just before the comment. Detection reads only the step's own source line, so set `caption` where a sentence wraps across lines.
-- Steps in a JSON or YAML spec, and `record`, `stopRecord`, `wait`, and `annotate` steps, take a line only from their own `caption`. A JSON spec with no `caption` fields records no lines at all. `description` is never spoken, so don't put the line there.
+- Steps in a JSON or YAML spec, and `wait` and `annotate` steps, take a line only from their own `caption`. `record` and `stopRecord` steps contribute no line, even with a `caption`. A JSON spec with no `caption` fields records no lines at all. `description` is never spoken, so don't put the line there.
 
 A top-level config `voiceover`, a voice name or the same object, sets defaults for every `record` step that sets `voiceover`. The step's own `voiceover` overrides it field by field. The config key alone narrates nothing.
 
