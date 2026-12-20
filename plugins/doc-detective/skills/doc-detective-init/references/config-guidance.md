@@ -87,6 +87,7 @@ interface Config {
   logLevel?: "silent"|"error"|"warning"|"info"|"debug"; // Default: "info"
   autoScreenshot?: boolean;       // Default: true
   autoRecord?: boolean;           // Default: true
+  voiceover?: "heart"|"michael"|{ voice?, speed?, quality?, pronunciations? }; // Defaults for record steps that set voiceover; the step's own voiceover wins field by field. Narrates nothing alone. Relative pronunciations path resolves against the config file
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
   codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (javascript uses the Node.js that runs Doc Detective). Doesn't apply to bash, which comes from PATH, or on Windows from Git Bash, downloaded if Git for Windows is missing, even under installed (`doc-detective install bash` fetches it ahead of time). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead

@@ -193,7 +193,7 @@ A relative path (`input`, `output`, `outputDir`, `cacheDir`, `loadVariables`, `b
 
 ### Environment variable masking
 
-- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case: screenshots blur elements holding a masked value, with gaps ("Redaction and blur"), and recordings show the page unblurred ("Narration and audio").
+- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case: screenshots blur elements holding a masked value, with gaps ("Redaction and blur"), and recordings show the page unblurred ("Captions, voiceover, and audio").
 - `publicVariables` (config, spec, or test; `*` wildcard) unmasks a name for the whole run.
 
 Sources: reference/cli.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/secrets.mdx, docs/troubleshooting/setup-issues.mdx, schemas/config_v3.schema.json, adrs/01165-one-config-env-var-and-one-precedence-order.md, adrs/01192-one-path-rule-for-every-config-source.md
@@ -430,7 +430,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 ### Basics
 
-- Formats `.mp4`, `.webm`, `.gif`, extension in any case. Video only, no audio.
+- Formats `.mp4`, `.webm`, `.gif`, extension in any case. No audio unless `voiceover` is set ("Captions, voiceover, and audio").
 - `record: true` saves `<stepId>.mp4` in `outputDir`; a string or `path` resolves against the spec file or `directory`. `record: false` skips.
 - `stopRecord: true`/`null` stops the newest active recording (LIFO); `"<name>"` or `{ "name": "<name>" }` stops that one; `false` skips. Unstopped recordings finalize at the end of the context.
 
@@ -476,7 +476,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 |---|---|
 | `"false"` (default) | Skips the recording; checkpoints still compare |
 | `"true"` | Re-records and overwrites |
-| `"aboveVariation"` | Always records; replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, or a missing file; otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
+| `"aboveVariation"` | Always records; replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, changed narration, or a missing file; otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
 
 ### Checkpoints and baselines
 
@@ -487,6 +487,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 - When capture is skipped (headless run the engine can't record, or existing file under `"false"`), a span with checkpoints still compares against committed baselines and writes nothing.
 - Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale.
+- With `captions` or `voiceover`, a skipped span also compares its narration hash with the committed `<video>.cues.json`. Changed: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged with no checkpoints: SKIPPED, ``...its narration is unchanged, so the recording appears current.``
 - A step failing in the span, or no checkpoints captured: `stopRecord` is SKIPPED with no outputs.
 - Staleness never fails a build; gate on `$$stale` or the warning count. For headless rendering noise, raise `checkpoints.maxVariation` above the reported `maxCheckpointVariation`.
 
@@ -526,15 +527,22 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 
 - On save: `$$recordingPath`, `$$format`, `$$duration`, `$$width`, `$$height`, `$$fps` (best-effort).
 - Checkpoints: `$$checkpoints`, `$$maxCheckpointVariation`, `$$seededBaselines`, `$$checkpointErrors`. `aboveVariation`: `$$changed`, `$$changeReasons`, `$$baselineFailures`. `verify`: `$$resolutionMatches`, `$$allBlack`. Skipped capture: `$$stale`.
+- `captions` or `voiceover`: `$$captionsPath` and `$$cuesPath` (absolute; absent when capture was skipped), and `$$guessedWords` when the voice guessed how to say a word from its spelling. The `addPronunciations` hint names those words.
 - A skipped `stopRecord` (nothing active, or its `record` SKIPPED) has no outputs.
 
-### Narration and audio
+### Captions, voiceover, and audio
 
-Recordings have no audio. To narrate, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
+- Recordings have sound only with `record.voiceover`, a synthesized voice that speaks each step's line. Doc Detective never captures a microphone or system audio. `voiceover` implies `captions`; `captions` alone writes text only. Step lines and `record` fields: actions reference, "Captions and voiceover".
+- With a voice, each line is synthesized before its step runs. The run then holds after the step until the line ends, plus about 350 ms. A voiced video is longer than a silent one, and its steps run slower. Consecutive steps with the same line speak it once.
+- `stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `cues.json` holds each line's `start` and `end` in seconds, its `text`, the guessed words, and the narration hash. By default it also muxes a caption track into `.mp4` and `.webm` (`embed`). `burn: true` draws the captions into the frames, which re-encodes the video. The voice adds an audio track. A `.gif` gets the sidecar only.
+- The first voiced run installs `@hawkeyexl/inference` 0.7.0 or later into the runtime cache. It also downloads about 400 MB of speech models, even when the recording is then skipped. Lines are cached in `<cacheDir>/narration/`.
+- WARNING, captions only: a `.gif` path, a context whose `locale` isn't English (`en`, `en-*`), or a voice that can't load (offline on first use, or an older `@hawkeyexl/inference` with no speech). FAIL: a pronunciation file that can't be read, isn't JSON, or has invalid entries fails the `record` step.
+- Rebuilds under `"aboveVariation"`: the narration hash covers the lines and the `captions` and `voiceover` settings, pronunciations included. Any change replaces the recording, even with no checkpoint drift; no change leaves the video and sidecars byte-identical. A run whose voice couldn't load hashes as captions-only, so it replaces a voiced video with a captions-only one, or reports a skipped span stale. Refresh voiced recordings where the voice loads.
+- For on-screen narration, with or without a voice, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
 
 Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
-Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/test-docs/captions-and-voiceover.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/voiceover_v3.schema.json, schemas/config_v3.schema.json, src/core/narration.ts, adrs/01311-captions-and-voiceover-on-record.md, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
 
 ## Inline and detected tests
 

@@ -1039,6 +1039,8 @@ Configure the `ffmpeg` engine in detail:
 - `engine.name`: `"browser"` (Chrome viewport, concurrency-safe) or `"ffmpeg"` (screen capture, any application)
 - `engine.target`: What the `ffmpeg` engine captures: `"display"` (full screen), `"window"` (active window), or `"viewport"` (browser content area). Defaults to `"window"` when the recording targets an app surface and `"display"` otherwise. `window` and `viewport` are best-effort: Doc Detective captures the full screen, then crops. The `browser` engine ignores this field.
 - `engine.fps`: Capture frame rate for the `ffmpeg` engine (default: `30`). The `browser` engine ignores this field.
+- `captions`: Caption each step in the recording. `true`, or an object with `format` (`"vtt"`, the default, or `"srt"`), `embed` (default `true`: a caption track inside `.mp4` and `.webm`), and `burn` (default `false`: draw the captions into the frames). See [Captions and voiceover](#captions-and-voiceover).
+- `voiceover`: Speak each step's line and hold the video until it ends. Implies `captions`. `true`, a voice name (`"heart"`, the default, or `"michael"`), or an object with `voice`, `speed` (`0.5` to `2`, default `1`), `quality` (`"full"`, the default, or the smaller, slower `"int8"`), and `pronunciations`.
 
 Stop recording:
 
@@ -1047,6 +1049,41 @@ Stop recording:
 ```
 
 Each `record` step must be paired with a later `stopRecord` step.
+
+#### Captions and voiceover
+
+`captions` writes a caption for each step in the recording. `voiceover` also speaks each line with a synthesized English voice. The video holds after each step until its line ends, so it moves at speaking pace. Use them for narrated procedure videos. Set `caption` on a step to give it its line:
+
+```json
+{
+  "tests": [
+    {
+      "steps": [
+        { "record": { "path": "create-project.mp4", "overwrite": "aboveVariation", "voiceover": true } },
+        { "goTo": "https://app.example.com", "caption": "Open the dashboard." },
+        { "click": "New project", "caption": "Select New project." },
+        { "find": "Project created", "caption": "The new project opens." },
+        { "stopRecord": true }
+      ]
+    }
+  ]
+}
+```
+
+Where a step's line comes from:
+- Its `caption`, a non-empty string. It does nothing outside a recording span with `captions` or `voiceover`.
+- Otherwise, for a step detected from a doc or written as an inline comment in one, the sentence it came from, with markup stripped. An inline-comment step takes the sentence just before the comment. Detection reads only the step's own source line, so set `caption` where a sentence wraps across lines.
+- Steps in a JSON or YAML spec, and `record`, `stopRecord`, `wait`, and `annotate` steps, speak only a `caption`. `description` is never spoken, so don't put the line there.
+
+A top-level config `voiceover`, a voice name or the same object, sets defaults for every `record` step that sets `voiceover`. The step's own `voiceover` overrides it field by field. The config key alone narrates nothing.
+
+`pronunciations` fixes words the voice would guess from their spelling, such as product names. Give a path to a JSON file of entries or the entries inline. A relative path resolves against the config file in the config, and against the spec file on `record`. A value is a respelling, `{ "say": "..." }`, or `{ "phonemes": "..." }` in Kokoro's IPA symbols. Entries merge over a built-in list of tech terms, and a step's entries merge over the config's. Captions keep the words as written.
+
+```json
+{ "record": { "path": "deploy.mp4", "voiceover": { "voice": "michael", "pronunciations": { "kubectl": "cube control", "SQL": { "say": "sequel" } } } } }
+```
+
+`stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `.gif` recordings get captions only, with a WARNING if `voiceover` is set. So do contexts whose `locale` isn't English, and runs where the voice can't load. The first voiced run downloads about 400 MB of speech models. For outputs, rebuilds under `aboveVariation`, and failure modes, see the run-time behavior reference (`doc-detective-test/references/behavior.md`, "Captions, voiceover, and audio").
 
 #### Named and overlapping recordings
 
@@ -1138,7 +1175,7 @@ Fields that apply to recordings and are inert in still screenshots:
 - `transition`: How the annotation enters and leaves: `enter` (`none`, `fade`, `pop`, `draw`), `exit` (`none`, `fade`), and `durationMs`, the animation length.
 - `duration`: Milliseconds the annotation stays visible before it clears itself, with no paired `clear` step. This is its lifespan, not the animation length in `transition.durationMs`.
 
-Narrate a recording, moving the same annotations from field to field:
+Guide viewers through a recording on screen, moving the same annotations from field to field. For spoken narration and captions, see [Captions and voiceover](#captions-and-voiceover):
 
 ```json
 {
