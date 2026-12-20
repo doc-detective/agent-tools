@@ -1052,6 +1052,8 @@ Each `record` step must be paired with a later `stopRecord` step.
 
 #### Captions and voiceover
 
+Needs Doc Detective 5.21.0 or later.
+
 `captions` writes a caption for each step in the recording. `voiceover` also speaks each line with a synthesized English voice. The video holds after each step until its line ends, so it moves at speaking pace. Use them for narrated procedure videos. Steps detected from a doc speak the doc's own sentences, so there `voiceover: true` on the `record` step is enough. In a spec file, set `caption` on each step to give it its line:
 
 ```json
