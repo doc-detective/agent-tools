@@ -1,4 +1,4 @@
-Doc Detective can't record audio. Recordings are video only, with no audio track, and the `record` step has no option for sound. Add a voice-over in a video editor afterward.
+Doc Detective can't capture your microphone. It never records a microphone or the computer's sound, and the `record` step has no option for it. Record your voice separately and add it in a video editor afterward.
 
 To narrate inside the video itself, use `annotate` steps during the recording. Annotations from `annotate` stay on the page across steps and navigation until something clears them, so they appear in the video. Annotations on a `screenshot` step apply to that one still only. Give each annotation an `id` so a later step can `update` or `clear` it:
 
