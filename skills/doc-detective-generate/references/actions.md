@@ -1000,7 +1000,29 @@ With options:
 
 **Options:**
 - `path`: Output file path, ending in `.png`
-- `crop`: Capture one element only: its display text or selector, or an object with element fields such as `selector` plus an optional `padding`
+- `crop`: Capture one element or a fixed box of the viewport. For an element, give its display text or selector, or an object with element fields such as `selector` plus an optional `padding`. For a box, see the next section.
+
+#### Crop to a fixed box
+
+Needs Doc Detective 5.22.0 or later.
+
+To capture a region that isn't one element, such as the top-left corner of a dashboard, set `crop` to a box. `x`, `y`, `width`, and `height` are CSS pixels from the viewport's top-left corner:
+
+```json
+{
+  "screenshot": {
+    "path": "top-left.png",
+    "crop": { "x": 0, "y": 0, "width": 200, "height": 200 }
+  }
+}
+```
+
+- All four keys are required. `x` and `y` are 0 or more, and `width` and `height` are more than 0.
+- The box doesn't scroll the page. It captures what's in the viewport at that moment. For content further down the page, crop to the element instead, which scrolls it into view.
+- The box must fit inside the viewport, which is 1200×800 by default in a desktop browser. If it doesn't fit, the step fails before capture with `Box can't fit in viewport.` To make room, set the context's `viewport`.
+- The saved image is the box times the display's pixel density. A 200×200 box saves a 400×400 image on a 2× display.
+- A box can't name an element, take `padding`, or combine with `fullPage: true` (whole-page capture). For content whose position changes with the layout, crop to the element instead.
+- Like any `crop`, a box doesn't work on app surfaces.
 
 ### record / stopRecord
 
