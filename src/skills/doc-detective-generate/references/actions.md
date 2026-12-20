@@ -280,6 +280,18 @@ Check if an element exists. Can optionally interact with it.
 }
 ```
 
+**Find an element whose text means something** (generated text that changes on every run, browsers only; see [Text that changes on every run](#text-that-changes-on-every-run)):
+
+```json
+{
+  "find": {
+    "selector": ".chat-message.assistant:last-child",
+    "elementText": { "semanticMatch": "Explains that a vector database stores embeddings and finds similar items." },
+    "timeout": 30000
+  }
+}
+```
+
 **Composite find (click and type in one step)**:
 
 ```json
@@ -306,7 +318,7 @@ Check if an element exists. Can optionally interact with it.
 ```
 
 **Options:**
-- `elementText`: Find the element by its display text (the object-form equivalent of the string shorthand, as in `{ "find": { "elementText": "Welcome" } }`)
+- `elementText`: Find the element by its display text (the object-form equivalent of the string shorthand, as in `{ "find": { "elementText": "Welcome" } }`). Or `{ "semanticMatch": "<statement>" }` to find it by what its text means. Needs Doc Detective 5.22.0 or later.
 - `elementAria`: Find the element by its computed accessible name
 - `selector`: CSS selector
 - `timeout`: Maximum time in ms to wait for the element to exist (default `5000`). The step fails if the element isn't found in time.
@@ -323,6 +335,18 @@ Check if an element exists. Can optionally interact with it.
 - **No `matchText`.** `elementText` replaces `matchText`, which fails validation.
 
 On mobile app surfaces, `find` scrolls the surface down to bring an off-screen element into view. It scrolls downward only, up to five times within the step's `timeout`. `click` and element-targeted `type` inherit this because they find the element first. Desktop app surfaces don't scroll, since their accessibility trees expose off-screen elements directly.
+
+#### Text that changes on every run
+
+A chat UI shows a generated answer whose words change on every run, so a literal or `/regex/` `elementText` can't find it. Set `elementText` to `{ "semanticMatch": "<statement>" }` instead. A decision model judges each candidate's text, with the same model, secret masking, and `integrations.inference` config as [`stdio.semanticMatch`](#output-that-changes-on-every-run). Needs Doc Detective 5.22.0 or later.
+
+- **Where it works.** Wherever `elementText` locates an element in a browser: `find`, `click`, `type`, both ends of `dragAndDrop`, `goTo`'s `waitUntil.find`, `screenshot` crops, `upload`, and annotations. On an app surface the step fails: ``Couldn't find an element: `elementText.semanticMatch` works in browsers only.`` The inspect skill's `query` doesn't take it either.
+- **Narrow the candidates.** Set `selector`, `elementAria`, `elementId`, `elementTestId`, `elementClass`, or `elementAttribute` too. Without one, the step fails. `elementImage` can't narrow, and combining it with `semanticMatch` fails the step. More than 50 candidates on one poll fails the step at once, so aim the locator at the replies, not every message.
+- **Only entailment matches.** A candidate whose text says the opposite, doesn't say it, or leaves the model unsure doesn't match. There's no `WARNING` for a locator. The first candidate whose text entails the statement matches, and a candidate with empty text isn't asked about.
+- **Raise `timeout`.** The default is 5000 ms. Each new text costs one model call, about 1.7 seconds on a CPU. A reply that's still streaming costs a call for each new version of its text. Verdicts are cached by text for the step, so a later poll asks only about text it hasn't seen. Judging stops when `timeout` passes, even partway through a poll. `timeout: 0` checks once.
+- **No match** fails with the closest candidate: ``Couldn't find an element whose text entails `semanticMatch` after 30000 ms. Checked 3 texts. Closest: neutral 0.91.``
+- **No model.** Before a test that uses it starts, Doc Detective checks that a decision model can run. When it can't, every context of the test is SKIPPED. That way a later step doesn't fail for the wrong reason. A config mistake isn't a skip, so the step fails and names the cause. The check loads the model at the start of the test, even when the step that needs it comes late.
+- **Outputs.** A `find` or `click` step puts the matched element's verdict in `$$outputs.semanticMatch`, with `stream` set to `elementText`. To assert what the element says after finding it, the `find` is the check: a match means the text entailed the statement.
 
 ### Elements inside an iframe
 

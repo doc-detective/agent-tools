@@ -231,6 +231,7 @@ Contexts:
 - No browser could start a session under the `browserFallback` policy.
 - A mobile context mixing the device browser and native app surfaces.
 - A `record` `name` reused while that recording is active: the test skips in every context, with a warning, before the run starts.
+- A test that locates an element by `elementText.semanticMatch` when no decision model can run: every context skips, with a warning, before the test starts. See [Semantic `elementText` locators](#semantic-elementtext-locators).
 
 Specs, tests, steps:
 
@@ -288,6 +289,20 @@ This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShel
 - A host without the semantic capability records ``Skipped: couldn't run the decision model, because this host can't run one.`` The Node CLI has it. A mocked response (`openApi.mockResponse`) is judged like a real one.
 
 This section comes from docs/actions/httpRequest.mdx, schemas/httpRequest_v3.schema.json, and adrs/01313-semantic-match-on-httprequest-response.md.
+
+### Semantic `elementText` locators
+
+`elementText: { "semanticMatch": "<statement>" }` finds an element by what its text means, with the same model, threshold, and secret masking as the `stdio` check above. Needs Doc Detective 5.22.0 or later. It's a locator, not a check: it adds no assertion, and a step that finds its element passes as it does today.
+
+- **Browsers only.** On an app surface the step fails with ``Couldn't find an element: `elementText.semanticMatch` works in browsers only.``
+- **Narrowing.** `selector`, `elementAria`, `elementId`, `elementTestId`, `elementClass`, or `elementAttribute` picks the candidates. With none, the step fails: ``Couldn't find an element: `elementText.semanticMatch` needs `selector` or another finding field to narrow the elements.`` With `elementImage`, it fails: ``Couldn't find an element: `elementText.semanticMatch` can't be combined with `elementImage`.`` A narrowing error other than a plain miss fails the step at once.
+- **Cap.** More than 50 candidates on one poll fails the step: ``Couldn't find an element: `selector` matched <N> elements, more than the 50 `elementText.semanticMatch` judges. Narrow `selector`.``
+- **Judging.** Each candidate's normalized text is one call, cached by text for the step. Polls repeat every 100 ms until `timeout`, and judging stops when it passes, even mid-poll. Empty text isn't asked about. Only an `entailment` verdict matches, and the first matching candidate wins.
+- **No match** fails: ``Couldn't find an element whose text entails `semanticMatch` after <timeout> ms. Checked <N> texts. Closest: <verdict> <probability>.`` With no text checked, `Closest` is left out.
+- **Preflight.** When any locating step in a test (`find`, `click`, `type`, `dragAndDrop`, `goTo`, `screenshot`, `upload`, `annotate`) uses it, one short probe asks the model before the test starts, once per run's config. When no model can run, every context is SKIPPED: ``Skipped: test `<testId>` locates an element by `elementText.semanticMatch`, and Doc Detective couldn't run the decision model, because <cause>.`` The causes are the `stdio` skip causes, and the run logs the line as a warning. A fail cause isn't a skip: the step fails with ``Couldn't find an element: <cause>.`` A model that stops answering after the preflight fails the step with ``Couldn't find an element: couldn't run the decision model, because <cause>.``
+- **Outputs.** `find` and `click` set `outputs.semanticMatch` to the matched element's verdict, with `stream` set to `elementText`.
+
+This section comes from docs/actions/find.mdx, schemas/find_v3.schema.json, and adrs/01314-semantic-match-on-elementtext.md.
 
 ### Routing changes flow, not the verdict
 
