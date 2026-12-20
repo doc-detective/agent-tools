@@ -376,7 +376,8 @@ No file at `path`: the capture is saved and `maxVariation` is ignored, so the fi
 - `crop` takes a selector or text string, or an object with any `find` element field plus `padding`. It also takes a box in CSS pixels from the viewport's top-left corner, such as `{ "x": 0, "y": 0, "width": 200, "height": 200 }`. The box needs Doc Detective 5.22.0 or later.
 - The element scrolls to the viewport's center before capture, so fixed headers and footers don't cover it. A padded element bigger than the viewport fails (`Element can't fit in viewport.`). `elementImage` doesn't scroll. App-surface captures don't support `crop`.
 - A box doesn't find or scroll to anything, and it doesn't set `$$cropElementFound`. It has to fit the viewport: `x + width` up to `innerWidth`, and `y + height` up to `innerHeight`. If it doesn't fit, `$$fitsViewport` is `false`, and the step fails before capture with `Box can't fit in viewport.` and the sizes.
-- Doc Detective scales the box by `devicePixelRatio`, so the image is the box times the pixel density. Like an element crop, a box skips the resize-to-reference retake.
+- Doc Detective scales the box by `devicePixelRatio`, so the image is the box times the pixel density. Each side keeps at least 1 image pixel, so a box with `width: 0.25` and `height: 0.25` saves a 1×1 image. Like an element crop, a box skips the resize-to-reference retake.
+- A box is never moved to fit the capture. The window can change size after the viewport check. If the scaled box then ends more than 1 image pixel past the captured image, the step fails and saves nothing. The message starts `Couldn't crop to the box:` and gives both sizes. An element crop that runs past the image is shifted back inside it instead.
 - A box with an element field, with `padding`, or with `fullPage: true` is a schema error.
 
 The box form comes from adrs/01316-crop-screenshots-to-a-fixed-box.md.
