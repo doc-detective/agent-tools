@@ -267,6 +267,8 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - An unexpected error stopped the check. The debug log has the detail.
 - `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`.
 
+Sources: docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, adrs/01312-semantic-match-on-runshell-stdio.md
+
 ### Routing changes flow, not the verdict
 
 - Defaults: PASS, WARNING, SKIPPED continue; FAIL stops the test. A failing test doesn't stop sibling tests.
@@ -313,7 +315,7 @@ After `retry` runs out, routing resolves again without `retry` entries, falling 
 - Invalid: an unknown key on a spec or step (or in `click`, `runCode`, `record`, `dragAndDrop`), two actions in one step, duplicate `testId`s, a missing `before`/`after` file or an invalid step in one, an invalid inline step, wrong-scope routing, an out-of-range value (`timeout` below `1` on `goTo`, `checkLink`, `httpRequest`, `runShell`, `runCode`, `startSurface`; negative durations), or `autoScreenshot` on a step.
 - Default: exit `2` before any test runs. With `exitOnFail: false` / `--no-exit-on-fail`, the invalid spec is skipped with a warning and the rest run. `runTests()` rejects with `Invalid test specifications, so nothing ran:` under the same rule.
 
-Sources: docs/tests/overview.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/overview.mdx, docs/troubleshoot/overview.mdx, docs/test-docs/automatic-recording.mdx, docs/config/contexts.mdx, reference/expressions.mdx, schemas/config_v3.schema.json, docs/actions/runShell.mdx, docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, adrs/00013-json-result-output-and-pass-warning-fail-rollup.md, adrs/01199-reject-invalid-specs-from-runtests-by-default.md, adrs/01312-semantic-match-on-runshell-stdio.md
+Sources: docs/tests/overview.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/overview.mdx, docs/troubleshoot/overview.mdx, docs/test-docs/automatic-recording.mdx, docs/config/contexts.mdx, reference/expressions.mdx, schemas/config_v3.schema.json, adrs/00013-json-result-output-and-pass-warning-fail-rollup.md, adrs/01199-reject-invalid-specs-from-runtests-by-default.md
 
 ## Browsers and contexts
 
