@@ -63,7 +63,7 @@ SPEC
 
 - Exit `0`: every file is valid. Report `Validation PASSED`.
 - Exit `1`: stdout names each invalid file, then one line per error, such as ``tests[0].steps[0]: unknown action `action`.`` Report each error line.
-- Exit `2`: usage error, a config that didn't load, or no tests found. Report stderr. A `.doc-detective.json`, `.yaml`, or `.yml` in the current directory loads on every run, so an invalid one fails with `Invalid config in <file>` before the spec is checked. That's a config error, not a spec verdict.
+- Exit `2`: usage error, a config that didn't load, or no tests found. Report stderr. A `.doc-detective.json`, `.yaml`, or `.yml` in the current directory loads on every run, so an invalid one fails with `Couldn't load the config in <file>` before the spec is checked. That's a config error, not a spec verdict.
 - `npm error` lines on stderr and no Doc Detective output: npm failed before Doc Detective started, so nothing was checked. Use the fallback.
 
 Add `--json` for `{valid, files[{path, valid, errors}]}` on stdout.
@@ -97,10 +97,10 @@ npx doc-detective@5 validate --config <config-file>
 
 It loads the config and checks it against the schema first. A config that fails exits `2`, and stderr names why:
 
-- `Error: Invalid config in <config-file>:`, followed by one `field: reason` line per error. Report those lines, then `Validation FAILED`.
-- `Could not read config file` or `Could not parse config file`: the file is missing or isn't JSON or YAML. Report that.
+- `Error: Couldn't load the config in <config-file>: it isn't valid.`, followed by one `field: reason` line per error. Report those lines, then `Validation FAILED`.
+- `Couldn't read the config file at ...` or `Couldn't parse the config file at ...`: the file is missing or unreadable, or it isn't JSON or YAML. Report that.
 
-The config is valid only when the output goes on to the tests its `input` points to. That's a `Checked <N> files: ...` line, or exit `2` with `Couldn't find tests in ...`, which only means that `input` holds no tests. Any other output leaves the config unchecked. That includes `Error reading config file at ...` and `npm error` lines from an npm that failed before Doc Detective started. Say so, and use the fallback below. Don't pass the config as a positional input, because `validate` reads it as a test file.
+The config is valid only when the output goes on to the tests its `input` points to. That's a `Checked <N> files: ...` line, or exit `2` with `Couldn't find tests in ...`, which only means that `input` holds no tests. Any other output leaves the config unchecked. That includes `npm error` lines from an npm that failed before Doc Detective started. Say so, and use the fallback below. Don't pass the config as a positional input, because `validate` reads it as a test file.
 
 When the CLI can't run, call `validate_spec` with `"config_v3"` when it's registered. Otherwise, check the JSON against the `doc-detective-common` config schema yourself, say that no validator confirmed it, and report each field that fails as `[FIELD]: [ERROR REASON]`.
 

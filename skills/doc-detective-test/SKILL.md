@@ -93,8 +93,8 @@ Take each failure reason from `resultDescription` on the steps in `specs[].tests
 | Error | Likely cause |
 |---|---|
 | "Couldn't find element ..." or "Couldn't find an element within `timeout` ..." | Text changed, element removed, wrong selector, page slow to load |
-| "Couldn't open URL" or "Invalid or unresolvable URL" | URL changed, server down, auth required |
-| "Returned 404. Expected one of [200,201]." | API endpoint changed, auth issue |
+| "Couldn't open URL" or "Couldn't reach ...: the URL isn't valid or doesn't resolve." | URL changed, server down, auth required |
+| "Couldn't match `statusCodes`: the response returned 404, not one of [200,201]." | API endpoint changed, auth issue |
 
 ## Fix failing tests
 

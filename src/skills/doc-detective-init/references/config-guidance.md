@@ -369,7 +369,7 @@ When merging with existing config:
 }
 ```
 
-> **`input` resolves relative to the config file's directory**, not the current working directory. A config at `sub/.doc-detective.json` with `"input": "docs"` scans `sub/docs`. If a run reports "No tests detected," verify this — keep the config at the repo root, or pass `--input` on the CLI (which resolves from the cwd).
+> **`input` resolves relative to the config file's directory**, not the current working directory. A config at `sub/.doc-detective.json` with `"input": "docs"` scans `sub/docs`. If a run warns `Couldn't find any tests in the input.`, check for this mismatch. Keep the config at the repo root, or pass `--input` on the CLI, which resolves from the current directory.
 
 ### Don't Commit Sensitive Data
 

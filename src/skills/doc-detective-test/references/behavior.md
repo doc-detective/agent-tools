@@ -155,7 +155,7 @@ Highest first:
 ### How layers merge
 
 - Objects merge key by key; arrays replace.
-- Each source validates against `config_v3` alone. An invalid one exits `2` with `Error: Invalid config in <source>:` and one `<key path>: <problem>` line per problem. Flags override the validated result.
+- Each source validates against `config_v3` alone. An invalid one exits `2` with `Error: Couldn't load the config in <source>: it isn't valid.` and one `<key path>: <problem>` line per problem. Flags override the validated result.
 - Unknown keys are invalid, including inside custom `fileTypes`, `inlineStatements`, and `markup`.
 - Boolean env vars: on for `1`, `true`, `yes`, `on`; off for unset, empty, `0`, `false`, `no`, `off`; any case. Other values count as off and warn.
 
@@ -285,7 +285,7 @@ After `retry` runs out, routing resolves again without `retry` entries, falling 
 ### Invalid specs
 
 - Invalid: an unknown key on a spec or step (or in `click`, `runCode`, `record`, `dragAndDrop`), two actions in one step, duplicate `testId`s, a missing `before`/`after` file or an invalid step in one, an invalid inline step, wrong-scope routing, an out-of-range value (`timeout` below `1` on `goTo`, `checkLink`, `httpRequest`, `runShell`, `runCode`, `startSurface`; negative durations), or `autoScreenshot` on a step.
-- Default: exit `2` before any test runs. With `exitOnFail: false` / `--no-exit-on-fail`, the invalid spec is skipped with a warning and the rest run. `runTests()` rejects with `Invalid test specifications, so nothing ran:` under the same rule.
+- Default: exit `2` before any test runs. With `exitOnFail: false` / `--no-exit-on-fail`, the invalid spec is skipped with a warning and the rest run. `runTests()` rejects with `Couldn't run tests: these test specifications aren't valid:` under the same rule.
 
 Sources: docs/tests/overview.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/overview.mdx, docs/troubleshoot/overview.mdx, docs/test-docs/automatic-recording.mdx, docs/config/contexts.mdx, reference/expressions.mdx, schemas/config_v3.schema.json, adrs/00013-json-result-output-and-pass-warning-fail-rollup.md, adrs/01199-reject-invalid-specs-from-runtests-by-default.md
 
@@ -374,7 +374,7 @@ No file at `path`: the capture is saved and `maxVariation` is ignored, so the fi
 ### Crop
 
 - `crop` takes a selector or text string, or an object with any `find` element field plus `padding`.
-- The element scrolls to the viewport's center before capture, so fixed headers and footers don't cover it. A padded element bigger than the viewport fails (`Element can't fit in viewport.`). `elementImage` doesn't scroll. App-surface captures don't support `crop`.
+- The element scrolls to the viewport's center before capture, so fixed headers and footers don't cover it. A padded element bigger than the viewport fails (`Couldn't crop to the element, because it can't fit in the viewport.`). `elementImage` doesn't scroll. App-surface captures don't support `crop`.
 
 ### Automatic screenshots
 
