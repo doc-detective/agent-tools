@@ -267,7 +267,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - An unexpected error stopped the check. The debug log has the detail.
 - `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`.
 
-Sources: docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, adrs/01312-semantic-match-on-runshell-stdio.md
+This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, and adrs/01312-semantic-match-on-runshell-stdio.md.
 
 ### Routing changes flow, not the verdict
 
