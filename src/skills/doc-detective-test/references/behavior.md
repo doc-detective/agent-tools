@@ -193,7 +193,7 @@ A relative path (`input`, `output`, `outputDir`, `cacheDir`, `loadVariables`, `b
 
 ### Environment variable masking
 
-- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case: screenshots blur elements holding a masked value, with gaps ("Redaction and blur"), and recordings show the page unblurred ("Captions, voiceover, and audio").
+- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case. Screenshots blur elements holding a masked value, with gaps ("Redaction and blur"). Recordings show the page unblurred ("Captions, voiceover, and audio").
 - `publicVariables` (config, spec, or test; `*` wildcard) unmasks a name for the whole run.
 
 Sources: reference/cli.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/secrets.mdx, docs/troubleshooting/setup-issues.mdx, schemas/config_v3.schema.json, adrs/01165-one-config-env-var-and-one-precedence-order.md, adrs/01192-one-path-rule-for-every-config-source.md
@@ -476,7 +476,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 |---|---|
 | `"false"` (default) | Skips the recording; checkpoints still compare |
 | `"true"` | Re-records and overwrites |
-| `"aboveVariation"` | Always records; replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, changed narration, or a missing file; otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
+| `"aboveVariation"` | Always records. Replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, changed narration, or a missing file. Otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
 
 ### Checkpoints and baselines
 
@@ -536,8 +536,8 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 - With a voice, each line is synthesized before its step runs. The run then holds after the step until the line ends, plus about 350 ms. A voiced video is longer than a silent one, and its steps run slower. Consecutive steps with the same line speak it once.
 - `stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `cues.json` holds each line's `start` and `end` in seconds, its `text`, the guessed words, and the narration hash. Commit the sidecars with the video: staleness checks and `aboveVariation` read `cues.json`. By default it also muxes a caption track into `.mp4` and `.webm` (`embed`). `burn: true` draws the captions into the frames, which re-encodes the video. The voice adds an audio track. A `.gif` gets the sidecar only.
 - The first voiced run installs `@hawkeyexl/inference` 0.7.0 or later into Doc Detective's runtime cache, not the project's `node_modules`. It also downloads about 400 MB of speech models, even when the recording is then skipped. Lines are cached in `<cacheDir>/narration/`.
-- WARNING, captions only: a `.gif` path, a context whose `locale` isn't English (`en`, `en-*`), or a voice that can't load (offline on first use, or an older `@hawkeyexl/inference` with no speech). FAIL: a pronunciation file that can't be read, isn't JSON, or has invalid entries fails the `record` step.
-- Rebuilds under `"aboveVariation"`: the narration hash covers the lines and the `captions` and `voiceover` settings, pronunciations included. Any change replaces the recording, even with no checkpoint drift; no change leaves the video and sidecars byte-identical. A run whose voice couldn't load hashes as captions-only, so it replaces a voiced video with a captions-only one, or reports a skipped span stale. So refresh voiced recordings only where the voice loads, such as a machine that already has the models, not a cold or offline CI runner.
+- WARNING, captions only: a `.gif` path, a non-English `locale` (not `en` or `en-*`), or a voice that can't load. The voice can't load offline on first use, or from an older `@hawkeyexl/inference` with no speech. FAIL: a pronunciation file that can't be read, isn't JSON, or has invalid entries fails the `record` step.
+- Rebuilds under `"aboveVariation"`: the narration hash covers the lines and the `captions` and `voiceover` settings, pronunciations included. Any change replaces the recording, even with no checkpoint drift; no change leaves the video and sidecars byte-identical. A run whose voice couldn't load hashes as captions-only. It replaces a voiced video with a captions-only one, or reports a skipped span stale. Refresh voiced recordings only where the voice loads, such as a machine that already has the models, not a cold or offline CI runner.
 - For on-screen narration, with or without a voice, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
 
 Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
