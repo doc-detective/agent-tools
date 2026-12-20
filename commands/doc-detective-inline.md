@@ -149,7 +149,7 @@ With `resolveIncludes: false`, every file runs on its own, including partials.
 
 ## Running injected tests
 
-Point the config `input` at the docs directory, and Doc Detective finds the injected tests. The config's `input` resolves relative to the config file's directory, while `--input` on the command line resolves from the current directory. A "No tests detected" warning is usually this mismatch.
+Point the config `input` at the docs directory, and Doc Detective finds the injected tests. The config's `input` resolves relative to the config file's directory, while `--input` on the command line resolves from the current directory. A `Couldn't find any tests in the input.` warning is usually this mismatch.
 
 Injected `test` and `step` comments always run, whatever `detectSteps` says. `detectSteps` (default `true`) only controls the steps Doc Detective infers from prose, such as links, bold text, and code blocks. For a suite of explicit inline tests, set `detectSteps: false` so the page's own code fences and bold text don't become extra steps. MDX needs no extra config: the built-in `markdown` file type covers `.mdx` and reads `{/* … */}` markers.
 
@@ -163,7 +163,7 @@ npx doc-detective@5 --dry-run --input <source-file>
 
 When the user passed `--config <path>`, add `--config <path>` to the dry run too, so the config's markup patterns and settings apply.
 
-- **Exit `2` with `Invalid test specifications`** means Doc Detective rejected a step, and stderr names the field, such as ``httpRequest.response: unknown key `statusCode`.`` One rejected step stops every test in the file. Fix that field in the step's comment, and run the dry run again.
+- **Exit `2` with `Couldn't run tests: these test specifications aren't valid`** means Doc Detective rejected a step, and stderr names the field, such as ``httpRequest.response: unknown key `statusCode`.`` One rejected step stops every test in the file. Fix that field in the step's comment, and run the dry run again.
 - **Exit `0`** prints the plan. Check that it holds every test and step you injected. A missing step means its comment isn't where Doc Detective reads it, or its syntax is wrong for the file type.
 - **In preview mode,** don't write the source file. Write the injected result to a scratch folder outside the repository, with the same file name, and run the dry run there. When a test spans an include, copy its partials too. Keep their paths relative to the page, so the dry run resolves them.
 
