@@ -204,7 +204,7 @@ Sources: reference/cli.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade
 
 - `PASS`: completed as expected.
 - `FAIL`: an error or failed assertion. Stops the test by default.
-- `WARNING`: a comparison exceeded `maxVariation` (screenshot, saved command/code/response output, recording checkpoints), a recording went stale, an annotation fell outside the image, or an explicitly requested browser ran on a fallback. The test continues. Never fails a run.
+- `WARNING`: a comparison exceeded `maxVariation` (screenshot, saved command/code/response output, recording checkpoints), a recording went stale, an annotation fell outside the image, or an explicitly requested browser ran on a fallback. A semantic `stdio` check that can't tell is a WARNING too. The test continues. Never fails a run.
 - `SKIPPED`: couldn't or shouldn't run here. Distinct from `FAIL`.
 
 Skip reasons read `Skipped: <reason>.`; failures start with `Couldn't`. Scripts should read `result` and `resultCode`, not message text.
@@ -240,6 +240,32 @@ Specs, tests, steps:
 - Action-level: `screenshot: false`, `record: false`, `stopRecord: false`, `wait: false`; `record` on an existing file under the default `overwrite: "false"`; `record` on headless Firefox or Safari; `record` covered by a failed host check (its `stopRecord` skips too).
 
 A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` entries there are passed over. A step never reached fires no handler.
+
+### Semantic `stdio` checks
+
+`runShell` `stdio.semanticMatch` asks a decision model whether stdout or stderr says what the statement says. Needs Doc Detective 5.22.0 or later. It's one implicit check, `$$outputs.stdioMatches == true`, after the exit code check:
+
+- **Which model.** The first config `integrations.inference` entry whose `provider` is `decision`. With none, `nemotron-3.5-decision-8b` runs in process. The first in-process check of a run logs ``Loading the decision model `<model>`. The first run downloads it into `<path>`.`` That first download is 5.2 GB of weights, into `<cacheDir>/inference/models`, plus `node-llama-cpp`, into `<cacheDir>/inference/runtime`. `@hawkeyexl/inference` installs into the managed runtime on first use. The library prints its own install and load lines to stderr, outside Doc Detective's log levels.
+- **When it's asked.** Not when the exit code check failed: the check is SKIPPED by the short-circuit, and `outputs.semanticMatch` is absent. When both streams are empty, the verdict is `neutral` (FAIL) with no model loaded. Otherwise each non-empty stream is split into windows of whole lines that fit the model, and each window is asked. Expect about 1.7 s a window on a CPU.
+- **Verdict**, across every window of both streams, at threshold `0.8`: `entailment` in any window gives PASS. Else `contradiction` gives FAIL, else `neutral` gives FAIL, else WARNING (`unsure`), which doesn't fail the run. The default model gives the same verdict for the same output.
+- **Descriptions:** ``stdout entails `semanticMatch` (entailment 0.96).``, ``Couldn't match `semanticMatch`: stdout says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch`: neither stdout nor stderr says it (neutral 0.91).``, ``Couldn't tell whether stdout entails `semanticMatch`: no verdict reached 0.8 (entailment 0.62).``
+- **SKIPPED when this machine can't run a model.** A SKIPPED check beside a passing exit code rolls up to PASS, so the step doesn't gate on meaning there. The description is ``Skipped: couldn't run the decision model, because <cause>.``, and `outputs.semanticMatch` is `{ "skipped": "<cause>" }`. The causes:
+  - `@hawkeyexl/inference` or `node-llama-cpp` couldn't be installed.
+  - The model couldn't be downloaded.
+  - The decision server at `<baseUrl>` didn't answer: connection refused, DNS failure, or timeout.
+  - The host can't run one.
+
+  A skipped check looks like a pass, so report it as not verified. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
+- **FAIL when the model can't answer and the author can fix it.** The description is ``Couldn't match `semanticMatch`: <cause>.``, and `outputs.semanticMatch` is `{ "failed": "<cause>" }`. Doc Detective sends no key, so a server must take none. The causes:
+  - The server rejected the request as invalid (HTTP 400 or 422).
+  - The server refused the request and needs a key (401 or 403).
+  - The server doesn't serve the model, or isn't a decision server (404).
+  - The server failed (any other HTTP error), or returned a response Doc Detective can't read.
+  - The model isn't a decision model.
+  - The model isn't a local model: a server's model name without `baseUrl`.
+  - The decision model couldn't answer.
+  - An unexpected error stopped the check. The debug log has the detail.
+- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`.
 
 ### Routing changes flow, not the verdict
 
@@ -287,7 +313,7 @@ After `retry` runs out, routing resolves again without `retry` entries, falling 
 - Invalid: an unknown key on a spec or step (or in `click`, `runCode`, `record`, `dragAndDrop`), two actions in one step, duplicate `testId`s, a missing `before`/`after` file or an invalid step in one, an invalid inline step, wrong-scope routing, an out-of-range value (`timeout` below `1` on `goTo`, `checkLink`, `httpRequest`, `runShell`, `runCode`, `startSurface`; negative durations), or `autoScreenshot` on a step.
 - Default: exit `2` before any test runs. With `exitOnFail: false` / `--no-exit-on-fail`, the invalid spec is skipped with a warning and the rest run. `runTests()` rejects with `Invalid test specifications, so nothing ran:` under the same rule.
 
-Sources: docs/tests/overview.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/overview.mdx, docs/troubleshoot/overview.mdx, docs/test-docs/automatic-recording.mdx, docs/config/contexts.mdx, reference/expressions.mdx, schemas/config_v3.schema.json, adrs/00013-json-result-output-and-pass-warning-fail-rollup.md, adrs/01199-reject-invalid-specs-from-runtests-by-default.md
+Sources: docs/tests/overview.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/overview.mdx, docs/troubleshoot/overview.mdx, docs/test-docs/automatic-recording.mdx, docs/config/contexts.mdx, reference/expressions.mdx, schemas/config_v3.schema.json, docs/actions/runShell.mdx, docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, adrs/00013-json-result-output-and-pass-warning-fail-rollup.md, adrs/01199-reject-invalid-specs-from-runtests-by-default.md, adrs/01312-semantic-match-on-runshell-stdio.md
 
 ## Browsers and contexts
 

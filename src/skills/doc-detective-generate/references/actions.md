@@ -725,12 +725,25 @@ With output matching (`stdio` matches against **stdout OR stderr** — there is 
 }
 ```
 
+When the output's wording changes on every run, as with a CLI that calls a language model, set `stdio` to an object with `semanticMatch`. A decision model then judges whether stdout or stderr says what the statement says. See [Output that changes on every run](#output-that-changes-on-every-run).
+
+```json
+{
+  "runShell": {
+    "command": "acme-ai ask \"What is a vector database?\"",
+    "stdio": {
+      "semanticMatch": "Explains that a vector database stores embeddings and finds similar items."
+    }
+  }
+}
+```
+
 **Options** (the object form is strict: `additionalProperties: false`, so an unknown key, such as `stdout`, makes the whole spec invalid. By default, Doc Detective then runs nothing and exits `2`):
 - `command`: Shell command to execute (required)
 - `shell`: Shell to run the command in: `bash` (default), `cmd`, or `powershell`. `cmd` and `powershell` are Windows-only; gate those steps to Windows with a `runOn` context (for example, `"runOn": [{ "platforms": ["windows"] }]`) if the spec also runs elsewhere. If unset, falls back to the config-level `shell`, which also defaults to `bash`.
 - `args`: Array of string arguments for the command (default: `[]`). They join the command line with spaces and no quotes, so an argument with spaces or quotes breaks. Put such a command in `command` whole.
 - `exitCodes`: Expected exit codes (default: `[0]`). The step fails if the actual exit code is not in this list.
-- `stdio`: Expected content in the command's **stdout or stderr** (partial match). Plain string, or a `/regex/` delimited by forward slashes.
+- `stdio`: Expected content in the command's **stdout or stderr**. A plain string is a partial match, and a string delimited by forward slashes is a `/regex/`. An object, `{ "semanticMatch": "<statement>" }`, checks the output's meaning instead. It's the only key the object takes. Only `runShell` takes the object: `runCode` `stdio` and `waitUntil.stdio` stay strings. Needs Doc Detective 5.22.0 or later.
 - `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. With `surface`, omit it to run in the shell's current folder. Setting it with `surface` also moves the shell there for later steps. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
 - `timeout`: Max time in milliseconds the command is allowed to run before the step fails (default: `60000`)
 - `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. In a `cmd` shell, the command runs as a batch file, so write `%%` for a literal `%` and `%%i` for a `for` variable. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
@@ -847,6 +860,18 @@ The shell needs no `waitUntil`. When the documented commands could also run as o
 - In an sh-family or `cmd` shell, the command's stdin is empty, so a prompt such as `read` or `set /p` gets end of file.
 - A command that ends the shell, such as `exit`, ends the surface. A command that runs past its `timeout` fails the step and stops the shell. Later steps that name the shell then fail until a step starts it again.
 - Output from a job left running with `&` appears in the output of whichever step runs when the job prints.
+
+#### Output that changes on every run
+
+`stdio.semanticMatch` checks a claim about output whose words differ on every run, such as an answer a language model writes. A decision model reads the output and judges whether it says what the statement says. By default the model runs on the test machine, with no API key and no server. Needs Doc Detective 5.22.0 or later. An older CLI rejects the object form, so the spec is invalid. The guide is at https://docs.doc-detective.com/docs/test-docs/check-output-meaning.
+
+Use it only when a substring or a `/regex/` can't hold. For stable output, such as a version, a summary line, or an error message, keep a string: it's exact, instant, and needs no model. When generated text still contains a stable phrase or a fixed heading, a string on that phrase works too.
+
+- **Write one claim, the way the docs make it.** For example, `"Explains that a vector database stores embeddings and finds similar items."` A vague statement, or one that makes two claims, tends to end in `WARNING`. Each step runs the command again and gets a new answer. To check two claims about one answer, save it in one step (`acme-ai ask "..." > answer.txt`), then give each claim its own step that runs `cat answer.txt`.
+- **Verdicts.** `PASS` when the output says it. `FAIL` when it says the opposite, or doesn't say it. `WARNING` when the model can't tell, which doesn't fail the run. A verdict needs a probability of `0.8` or more. stdout and stderr are judged separately, and long output is split into windows of whole lines, each judged on its own. A `PASS` in any window wins, even when another window says the opposite. When both streams are empty, the check fails without loading a model.
+- **A machine that can't run a model skips the check.** Causes include no network to download the model, or a decision server that doesn't answer. The step then passes or fails on its exit code, so a skipped check looks like a pass. Its description starts with `Skipped: couldn't run the decision model`, and `$$outputs.semanticMatch` has `skipped`. Report a skipped or `WARNING` check as not verified, not as a pass. To make the step fail when meaning wasn't confirmed, add `"assertions": ["$$outputs.stdioMatches == true"]` to it. A model or server that runs but can't answer fails the step. Each cause and its message are under "Semantic `stdio` checks" in the doc-detective-test skill's `references/behavior.md`.
+- **Outputs.** `$$outputs.stdioMatches` is `true` only on `PASS`. `$$outputs.semanticMatch` holds the verdict: `verdict` (`entailment`, `contradiction`, `neutral`, or `unsure`), `stream`, `probabilities`, `provider`, `model`, and `durationMs`. When the check was skipped, it's `{ "skipped": "<cause>" }`. When the model couldn't answer, it's `{ "failed": "<cause>" }`.
+- **The model.** By default, `nemotron-3.5-decision-8b` runs in process. The first check downloads it, 5.2 GB, plus a native runtime, into Doc Detective's cache, so leave about 6 GB free. Before you first run such a spec on the user's machine, tell them about the download. After that, each judged window takes about 1.7 seconds on a CPU. A fresh CI runner downloads it again on every run. To call a decision server instead, or to use another model, add an `integrations.inference` entry to the config. Its shape is in the Config interface in the doc-detective-init skill's `references/config-guidance.md`.
 
 ### runCode
 
