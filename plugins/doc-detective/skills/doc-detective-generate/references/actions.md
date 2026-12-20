@@ -1040,7 +1040,7 @@ Configure the `ffmpeg` engine in detail:
 - `engine.target`: What the `ffmpeg` engine captures: `"display"` (full screen), `"window"` (active window), or `"viewport"` (browser content area). Defaults to `"window"` when the recording targets an app surface and `"display"` otherwise. `window` and `viewport` are best-effort: Doc Detective captures the full screen, then crops. The `browser` engine ignores this field.
 - `engine.fps`: Capture frame rate for the `ffmpeg` engine (default: `30`). The `browser` engine ignores this field.
 - `captions`: Caption each step in the recording. `true`, or an object with `format` (`"vtt"`, the default, or `"srt"`), `embed` (default `true`: a caption track inside `.mp4` and `.webm`), and `burn` (default `false`: draw the captions into the frames). See [Captions and voiceover](#captions-and-voiceover).
-- `voiceover`: Speak each step's line and hold the video until it ends. Implies `captions`. `true`, a voice name (`"heart"`, the default, or `"michael"`), or an object with `voice`, `speed` (`0.5` to `2`, default `1`), `quality` (`"full"`, the default, or the smaller, slower `"int8"`), and `pronunciations`.
+- `voiceover`: Speak each step's line and hold the video until it ends. Implies `captions`. `true`, a voice name (`"heart"`, the default, or `"michael"`), or an object with `voice` (only those two names), `speed` (`0.5` to `2`, default `1`), `quality` (`"full"`, the default, or the smaller, slower `"int8"`), and `pronunciations`.
 
 Stop recording:
 
@@ -1052,7 +1052,7 @@ Each `record` step must be paired with a later `stopRecord` step.
 
 #### Captions and voiceover
 
-`captions` writes a caption for each step in the recording. `voiceover` also speaks each line with a synthesized English voice. The video holds after each step until its line ends, so it moves at speaking pace. Use them for narrated procedure videos. Set `caption` on a step to give it its line:
+`captions` writes a caption for each step in the recording. `voiceover` also speaks each line with a synthesized English voice. The video holds after each step until its line ends, so it moves at speaking pace. Use them for narrated procedure videos. Steps detected from a doc speak the doc's own sentences, so there `voiceover: true` on the `record` step is enough. In a spec file, set `caption` on each step to give it its line:
 
 ```json
 {
@@ -1072,18 +1072,18 @@ Each `record` step must be paired with a later `stopRecord` step.
 
 Where a step's line comes from:
 - Its `caption`, a non-empty string. It does nothing outside a recording span with `captions` or `voiceover`.
-- Otherwise, for a step detected from a doc or written as an inline comment in one, the sentence it came from, with markup stripped. An inline-comment step takes the sentence just before the comment. Detection reads only the step's own source line, so set `caption` where a sentence wraps across lines.
-- Steps in a JSON or YAML spec, and `record`, `stopRecord`, `wait`, and `annotate` steps, speak only a `caption`. `description` is never spoken, so don't put the line there.
+- Otherwise, for a step detected from a doc or written as an inline comment in one (`doc-detective-inline/references/markup-patterns.md`), the sentence it came from, with markup stripped. An inline-comment step takes the sentence just before the comment. Detection reads only the step's own source line, so set `caption` where a sentence wraps across lines.
+- Steps in a JSON or YAML spec, and `record`, `stopRecord`, `wait`, and `annotate` steps, take a line only from their own `caption`. A JSON spec with no `caption` fields records no lines at all. `description` is never spoken, so don't put the line there.
 
 A top-level config `voiceover`, a voice name or the same object, sets defaults for every `record` step that sets `voiceover`. The step's own `voiceover` overrides it field by field. The config key alone narrates nothing.
 
-`pronunciations` fixes words the voice would guess from their spelling, such as product names. Give a path to a JSON file of entries or the entries inline. A relative path resolves against the config file in the config, and against the spec file on `record`. A value is a respelling, `{ "say": "..." }`, or `{ "phonemes": "..." }` in Kokoro's IPA symbols. Entries merge over a built-in list of tech terms, and a step's entries merge over the config's. Captions keep the words as written.
+`pronunciations` fixes words the voice would guess from their spelling, such as product names. Give a path to a JSON file of entries or the entries inline. A relative path in the config resolves against the config file. On `record`, it resolves against the spec file. A value is a plain-words respelling, as a string or `{ "say": "..." }`, or `{ "phonemes": "..." }` in the Kokoro speech model's IPA symbols. Try a respelling first. Entries merge over a built-in list of tech terms, and a step's entries merge over the config's. Captions keep the words as written.
 
 ```json
 { "record": { "path": "deploy.mp4", "voiceover": { "voice": "michael", "pronunciations": { "kubectl": "cube control", "SQL": { "say": "sequel" } } } } }
 ```
 
-`stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `.gif` recordings get captions only, with a WARNING if `voiceover` is set. So do contexts whose `locale` isn't English, and runs where the voice can't load. The first voiced run downloads about 400 MB of speech models. For outputs, rebuilds under `aboveVariation`, and failure modes, see the run-time behavior reference (`doc-detective-test/references/behavior.md`, "Captions, voiceover, and audio").
+`stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `.gif` recordings get captions only, with a WARNING if `voiceover` is set. So do contexts whose `locale` isn't English, and runs where the voice can't load. A WARNING doesn't fail the run, so check for it when the video must have a voice. The first voiced run downloads about 400 MB of speech models. For outputs, rebuilds under `aboveVariation`, and failure modes, see the run-time behavior reference (`doc-detective-test/references/behavior.md`, "Captions, voiceover, and audio").
 
 #### Named and overlapping recordings
 
