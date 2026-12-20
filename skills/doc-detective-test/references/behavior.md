@@ -245,7 +245,8 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
 
 `runShell` `stdio.semanticMatch` asks a decision model whether stdout or stderr says what the statement says. Needs Doc Detective 5.22.0 or later. It's one implicit check, `$$outputs.stdioMatches == true`, after the exit code check:
 
-- **Which model.** The first config `integrations.inference` entry whose `provider` is `decision`. With none, `nemotron-3.5-decision-8b` runs in process. The first in-process check of a run logs ``Loading the decision model `<model>`. The first run downloads it into `<path>`.`` That first download is 5.2 GB of weights, into `<cacheDir>/inference/models`, plus `node-llama-cpp`, into `<cacheDir>/inference/runtime`. `@hawkeyexl/inference` installs into the managed runtime on first use. The library prints its own install and load lines to stderr, outside Doc Detective's log levels.
+- **Which model.** The first config `integrations.inference` entry whose `provider` is `decision`. With none, `nemotron-3.5-decision-8b` runs in process. The first in-process check of a run logs ``Loading the decision model `<model>`. The first run downloads it into `<path>`.`` With an entry, `` for `integrations.inference` entry `<name>` `` follows the model. That first download is 5.2 GB of weights, into `<cacheDir>/inference/models`, plus `node-llama-cpp`, into `<cacheDir>/inference/runtime`. `@hawkeyexl/inference` installs into the managed runtime on first use. The library prints its own install and load lines to stderr, outside Doc Detective's log levels.
+- **Secrets.** Registered secrets are masked as `***NAME***` before any text reaches the model, in process or on a server.
 - **When it's asked.** Not when the exit code check failed: the check is SKIPPED by the short-circuit, and `outputs.semanticMatch` is absent. When both streams are empty, the verdict is `neutral` (FAIL) with no model loaded. Otherwise each non-empty stream is split into windows of whole lines that fit the model, and each window is asked. Expect about 1.7 s a window on a CPU.
 - **Verdict**, across every window of both streams, at threshold `0.8`: `entailment` in any window gives PASS. Else `contradiction` gives FAIL, else `neutral` gives FAIL, else WARNING (`unsure`), which doesn't fail the run. The default model gives the same verdict for the same output.
 - **Descriptions:** ``stdout entails `semanticMatch` (entailment 0.96).``, ``Couldn't match `semanticMatch`: stdout says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch`: neither stdout nor stderr says it (neutral 0.91).``, ``Couldn't tell whether stdout entails `semanticMatch`: no verdict reached 0.8 (entailment 0.62).``
@@ -255,7 +256,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The decision server at `<baseUrl>` didn't answer: connection refused, DNS failure, or timeout.
   - The host can't run one.
 
-  A skipped check looks like a pass, so report it as not verified. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
+  The check's assertion record has `unavailable: true`, which a short-circuit skip never has. A skipped check looks like a pass, so report it as not verified. "Last verified" write-back treats the test as SKIPPED and keeps its date. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
 - **FAIL when the model can't answer and the author can fix it.** The description is ``Couldn't match `semanticMatch`: <cause>.``, and `outputs.semanticMatch` is `{ "failed": "<cause>" }`. Doc Detective sends no key, so a server must take none. The causes:
   - The server rejected the request as invalid (HTTP 400 or 422).
   - The server refused the request and needs a key (401 or 403).
@@ -265,7 +266,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The model isn't a local model: a server's model name without `baseUrl`.
   - The decision model couldn't answer.
   - An unexpected error stopped the check. The debug log has the detail.
-- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`.
+- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`. When an `integrations.inference` entry was used, every form of `outputs.semanticMatch`, skipped and failed included, has `integration`, the entry's `name`.
 
 This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, and adrs/01312-semantic-match-on-runshell-stdio.md.
 
@@ -641,7 +642,7 @@ A `.ditamap` input runs DITA-OT (`dita` on `PATH`) and tests the resolved topics
 ### "Last verified" write-back
 
 - `verification.write`: `"existing"` (default) fills only `verified-by` entries and `badge: true` tests already present; `true` also adds them on passing runs (writing a generated `testId` into a JSON `test` statement first); `false` writes nothing.
-- Writes only on PASS; FAIL, SKIPPED, or WARNING leave the date to age. An unknown `check` warns only. Formats written: Markdown/MDX, HTML, AsciiDoc, DITA; never RST.
+- Writes only on PASS; FAIL, SKIPPED, or WARNING leave the date to age. A passing test with a check that couldn't run on this machine (an assertion record with `unavailable: true`, such as a skipped `stdio.semanticMatch`) counts as SKIPPED. An unknown `check` warns only. Formats written: Markdown/MDX, HTML, AsciiDoc, DITA; never RST.
 - `badge: true` works only on an inline `test` statement (shields.io badge on the line above); on a spec-file test it warns and skips.
 
 Sources: docs/tests/inline.mdx, docs/tests/detected.mdx, docs/input-formats/overview.mdx, docs/input-formats/markdown.mdx, docs/input-formats/asciidoc.mdx, docs/input-formats/rst.mdx, docs/input-formats/html.mdx, docs/input-formats/dita.mdx, docs/input-formats/includes.mdx, docs/input-formats/custom.mdx, docs/test-docs/last-verified-on.mdx, docs/ci/github-action.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/config_v3.schema.json, schemas/test_v3.schema.json, src/common/src/detect/selectors.ts, src/common/src/detectTests.ts, src/core/tests/saveScreenshot.ts

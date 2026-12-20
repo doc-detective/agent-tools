@@ -92,10 +92,10 @@ interface Config {
   hints?: { enabled: boolean };   // Default: { enabled: true }
   integrations?: {                // Also openApi, docDetectiveApi, heretto (see the config schema)
     inference?: Array<{           // Needs Doc Detective 5.22.0 or later. runShell stdio.semanticMatch uses the first entry whose provider is "decision". With none, nemotron-3.5-decision-8b runs in process (5.2 GB, downloaded on first use)
-      name: string;               // Required. Names the entry
+      name: string;               // Required. Names the entry in logs, and in results as outputs.semanticMatch.integration
       provider: "decision";       // Required. The only value
-      baseUrl?: string;           // A decision server (it answers POST <baseUrl>/v1/systemone), such as llama-server or Ollama serving a decision model. Omit to run the model in process. Doc Detective sends no key, so use a server that takes none, such as one on localhost or a private network
-      models?: { decision?: string }; // A catalog name, a Hugging Face hf: URI, a .gguf path (relative to the config file's folder), or a server's model name. Default: nemotron-3.5-decision-8b in process, the server's own default with baseUrl
+      baseUrl?: string;           // A decision server (it answers POST <baseUrl>/v1/systemone): Ollama (`ollama pull nemotron-3.5-decision:8b-gguf-nvfp4`), llama-server from its December 11, 2026 build on, vLLM, or SGLang. Omit to run the model in process. Doc Detective sends no key, so use a server that takes none, such as one on localhost or a private network
+      models?: { decision?: string }; // In process: a catalog name, a Hugging Face hf: URI, or a .gguf path (relative to the config file's folder). With baseUrl: the name the server serves the model under, sent as written. Default: nemotron-3.5-decision-8b in process; nemotron-3.5-decision:8b-gguf-nvfp4 with baseUrl. llama-server answers with the model it loaded, whatever the name. Ollama, vLLM, and SGLang need the name to match a model they serve
     }>;
   };
   // Example: "integrations": { "inference": [{ "name": "gpu-box", "provider": "decision", "baseUrl": "http://gpu-box:8080" }] }
