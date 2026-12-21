@@ -265,7 +265,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The server failed (any other HTTP error), or returned a response Doc Detective can't read.
   - The model isn't a decision model.
   - The `@hawkeyexl/inference` that loaded can't run a decision model; it needs version 0.8.0 or later. The install worked, but the copy it left can't serve, and its files might be damaged. Delete `<cacheDir>/runtime`, then run again. Doc Detective reinstalls what it needs.
-  - The installed `@hawkeyexl/inference` couldn't be loaded. The install worked, but importing the copy failed, such as for a missing file. The same fix applies, and the debug log has the import error. A cached copy that can't be imported is reinstalled first.
+  - The installed `@hawkeyexl/inference` couldn't be loaded. Doc Detective already reinstalled a cached copy that failed to import. This cause means the copy the install left still can't be imported or found, such as for a missing file. Delete `<cacheDir>/runtime`, then run again. With `--logLevel debug`, the log has the import error.
   - The model isn't a local model: a server's model name without `baseUrl`.
   - The decision model couldn't answer.
   - An unexpected error stopped the check. The debug log has the detail.
