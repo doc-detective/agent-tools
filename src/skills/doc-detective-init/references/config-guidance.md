@@ -404,7 +404,7 @@ Doc Detective masks the values of variables it uses as `***NAME***` in logs, rep
 
 ### Don't Use the Deprecated `debug` Config Field
 
-The `debug` config field is deprecated and ignored. For diagnostic output, use the `debug` subcommand or `DOC_DETECTIVE_DEBUG` environment variable instead:
+The `debug` config field is deprecated and has no effect. When a config sets it, Doc Detective prints ``Warning: `debug` is deprecated and does nothing. Remove it.`` on stderr, so leave it out. For diagnostic output, use the `debug` subcommand or `DOC_DETECTIVE_DEBUG` environment variable instead:
 
 ```bash
 # Dedicated subcommand

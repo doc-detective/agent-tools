@@ -21,6 +21,7 @@ Contents: [CLI](#cli) · [Config loading](#config-loading) · [Results](#results
   | `DOC_DETECTIVE` with a `config` object | `DOC_DETECTIVE_CONFIG` |
   | `DOC_DETECTIVE_RUNTIME_DEBUG` | `DOC_DETECTIVE_DEBUG` (both set, either on: exit `2`) |
   | Config key `beforeAny` | `beforeAll` (both set: exit `2`) |
+  | Config key `debug` | Nothing; it has no effect, so remove it |
 
 - Removed with no alias: the `doc-detective-lsp` and `doc-detective-runner` bins, `install-agents`, and `--silent` on `install`.
 - `DOC_DETECTIVE_DEBUG`, or `DEBUG` matching `doc-detective`, runs tests with debug output; the diagnostic dump is `doc-detective debug`.
