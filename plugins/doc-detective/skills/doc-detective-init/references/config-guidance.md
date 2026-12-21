@@ -61,6 +61,7 @@ Only add fields when:
 | Skip the screenshot after every step, or the recording of every context | `autoScreenshot: false`, `autoRecord: false` (both default to `true`) |
 | Show a variable's value in output because it isn't secret | `publicVariables` (names, `*` matches any characters) |
 | Turn off post-run hints | `hints: { "enabled": false }` |
+| Judge `runShell` `stdio.semanticMatch`, `httpRequest` `response.semanticMatch`, or `elementText.semanticMatch` with a decision server or another model. For example, on CI runners without 6 GB free, or without time to download the 5.2 GB default model each run | `integrations.inference`, with one entry whose `provider` is `decision`. Needs Doc Detective 5.22.0 or later. |
 
 Every run writes a run folder under `<outputDir>/.doc-detective/runs/`. With the defaults, it holds a screenshot after each step that drives a browser, app, or device. It also holds a recording of each such context when the host can record it. Add `.doc-detective/` to `.gitignore` so run output stays out of commits.
 
@@ -89,6 +90,15 @@ interface Config {
   autoRecord?: boolean;           // Default: true
   publicVariables?: string[];     // Variable names to show unmasked
   hints?: { enabled: boolean };   // Default: { enabled: true }
+  integrations?: {                // Also openApi, docDetectiveApi, heretto (see the config schema)
+    inference?: Array<{           // Needs Doc Detective 5.22.0 or later. runShell stdio.semanticMatch, httpRequest response.semanticMatch, and elementText.semanticMatch use the first entry whose provider is "decision". With none, nemotron-3.5-decision-8b runs in process (5.2 GB, downloaded on first use)
+      name: string;               // Required. Names the entry in logs, and in results as outputs.semanticMatch.integration
+      provider: "decision";       // Required. The only value
+      baseUrl?: string;           // A decision server (it answers POST <baseUrl>/v1/systemone): Ollama (`ollama pull nemotron-3.5-decision:8b-gguf-nvfp4`), llama-server from its December 11, 2026 build on, vLLM, or SGLang. Omit to run the model in process. Doc Detective sends no key, so use a server that takes none, such as one on localhost or a private network
+      models?: { decision?: string }; // In process: a catalog name, a Hugging Face hf: URI, or a .gguf path (relative to the config file's folder). With baseUrl: the name the server serves the model under, sent as written. Default: nemotron-3.5-decision-8b in process; nemotron-3.5-decision:8b-gguf-nvfp4 with baseUrl. llama-server answers with the model it loaded, whatever the name. Ollama, vLLM, and SGLang need the name to match a model they serve
+    }>;
+  };
+  // Example: "integrations": { "inference": [{ "name": "gpu-box", "provider": "decision", "baseUrl": "http://gpu-box:8080" }] }
   codeToolchains?: "auto"|"installed"|"managed"; // Default: "auto". Where runCode toolchains come from: auto = PATH, then download; installed = PATH only, never download; managed = Doc Detective's copies even when the command is on PATH (javascript uses the Node.js that runs Doc Detective). Doesn't apply to bash, which comes from PATH, or on Windows from Git Bash, downloaded if Git for Windows is missing, even under installed (`doc-detective install bash` fetches it ahead of time). Under auto and managed, a language whose codeLanguages entry sets tools uses those tools instead
   codeLanguages?: Record<string, {  // Add a runCode language, or change a built-in one (key = full language name)
     file?: string;                  // File name for the code, such as "main.lua". Required for a new language

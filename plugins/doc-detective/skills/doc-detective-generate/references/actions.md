@@ -280,6 +280,18 @@ Check if an element exists. Can optionally interact with it.
 }
 ```
 
+**Find an element whose text means something** (generated text that changes on every run, browsers only; see [Text that changes on every run](#text-that-changes-on-every-run)):
+
+```json
+{
+  "find": {
+    "selector": ".chat-message.assistant:last-child",
+    "elementText": { "semanticMatch": "Explains that a vector database stores embeddings and finds similar items." },
+    "timeout": 30000
+  }
+}
+```
+
 **Composite find (click and type in one step)**:
 
 ```json
@@ -306,7 +318,7 @@ Check if an element exists. Can optionally interact with it.
 ```
 
 **Options:**
-- `elementText`: Find the element by its display text (the object-form equivalent of the string shorthand, as in `{ "find": { "elementText": "Welcome" } }`)
+- `elementText`: Find the element by its display text (the object-form equivalent of the string shorthand, as in `{ "find": { "elementText": "Welcome" } }`). Or `{ "semanticMatch": "<statement>" }` to find it by what its text means. Needs Doc Detective 5.22.0 or later.
 - `elementAria`: Find the element by its computed accessible name
 - `selector`: CSS selector
 - `timeout`: Maximum time in ms to wait for the element to exist (default `5000`). The step fails if the element isn't found in time.
@@ -323,6 +335,18 @@ Check if an element exists. Can optionally interact with it.
 - **No `matchText`.** `elementText` replaces `matchText`, which fails validation.
 
 On mobile app surfaces, `find` scrolls the surface down to bring an off-screen element into view. It scrolls downward only, up to five times within the step's `timeout`. `click` and element-targeted `type` inherit this because they find the element first. Desktop app surfaces don't scroll, since their accessibility trees expose off-screen elements directly.
+
+#### Text that changes on every run
+
+A chat UI shows a generated answer whose words change on every run, so a literal or `/regex/` `elementText` can't find it. Set `elementText` to `{ "semanticMatch": "<statement>" }` instead. A decision model judges each candidate's text, with the same model, secret masking, and `integrations.inference` config as [`stdio.semanticMatch`](#output-that-changes-on-every-run). Needs Doc Detective 5.22.0 or later.
+
+- **Where it works.** Wherever `elementText` locates an element in a browser: `find`, `click`, `type`, both ends of `dragAndDrop`, `goTo`'s `waitUntil.find`, `screenshot` crops, `upload`, and annotations. On an app surface the step fails: ``Couldn't find an element: `elementText.semanticMatch` works in browsers only.`` The inspect skill's `query` doesn't take it either.
+- **Narrow the candidates.** Set `selector`, `elementAria`, `elementId`, `elementTestId`, `elementClass`, or `elementAttribute` too. Without one, the step fails. `elementImage` can't narrow, and combining it with `semanticMatch` fails the step. More than 50 candidates on one poll fails the step at once, so aim the locator at the replies, not every message.
+- **Only entailment matches.** A candidate whose text says the opposite, doesn't say it, or leaves the model unsure doesn't match. There's no `WARNING` for a locator. The first candidate whose text entails the statement matches, and a candidate with empty text isn't asked about.
+- **Raise `timeout`.** The default is 5000 ms. Each new text costs one model call, about 1.7 seconds on a CPU. A reply that's still streaming costs a call for each new version of its text. Verdicts are cached by text for the step, so a later poll asks only about text it hasn't seen. Judging new texts stops when `timeout` passes, even partway through a poll. A candidate whose text was already judged can still match. `timeout: 0` checks once. An annotation with `all: true` fails when time runs out before every text is judged, so it never redacts only part of the matches. Its message ends with ``Raise `timeout`.``, meaning the step's `timeout`.
+- **No match** fails with the closest candidate: ``Couldn't find an element whose text entails `semanticMatch` after 30000 ms. Checked 3 texts. Closest: neutral 0.91.``
+- **No model.** When a test that uses it starts, Doc Detective checks that a decision model can run. The check runs after `beforeAll`, so a decision server that a `beforeAll` spec starts is up in time. When no model can run, every context of the test is SKIPPED. That way a later step doesn't fail for the wrong reason. A config mistake isn't a skip, so the step fails and names the cause. The check loads the model at the start of the test, even when the step that needs it comes late.
+- **Outputs.** A `find` or `click` step puts the matched element's verdict in `$$outputs.semanticMatch`, with `stream` set to `elementText`. To assert what the element says after finding it, the `find` is the check: a match means the text entailed the statement.
 
 ### Elements inside an iframe
 
@@ -671,10 +695,38 @@ Perform HTTP requests for API testing.
 - `method`: `"GET"` | `"POST"` | `"PUT"` | `"PATCH"` | `"DELETE"`
 - `request`: What to send: `headers` (object), `parameters` (URL query parameters, object), and `body` (object or string)
 - `statusCodes`: Expected status codes (default `[200, 201]`)
-- `response`: What to expect: `headers` (object) and `body` (JSON object, partial match). A missing key/value pair fails the step.
+- `response`: What to expect: `headers` (object) and `body` (JSON object, partial match). A missing key/value pair fails the step. `semanticMatch` checks what generated prose in the response means. See [Responses that change on every run](#responses-that-change-on-every-run).
 - `timeout`: Request timeout in ms (default `60000`)
 
 The object form is strict: `headers`, `body`, `responseHeaders`, or `responseBody` at the top level fails validation.
+
+#### Responses that change on every run
+
+An API for a language model returns generated prose in fixed fields, such as `answer`, beside fields that never change. `response.body` matches literally, so it can't check the prose. Keep the fixed fields in `response.body`, and add `response.semanticMatch` for the prose. A decision model judges it, the same way as [`stdio.semanticMatch`](#output-that-changes-on-every-run), with the same model, verdicts, secret masking, and skips. Needs Doc Detective 5.22.0 or later.
+
+```json
+{
+  "httpRequest": {
+    "url": "https://api.acme.ai/v1/ask",
+    "method": "post",
+    "request": { "body": { "question": "What is a vector database?" } },
+    "response": {
+      "body": { "status": "ok" },
+      "semanticMatch": {
+        "answer": "Explains that a vector database stores embeddings and finds similar items.",
+        "sources[0].title": "Names a page about vector search."
+      }
+    }
+  }
+}
+```
+
+- **Two forms.** An object maps field paths to the statement each field's value must say. A string is one statement the whole response body must say. Prefer the object form, so the model reads only the prose.
+- **Paths.** Use dots for keys and brackets for array indices, as in `sources[0].title`. A string value is judged as is. Any other value, such as an object or a number, is judged as its indented JSON. A path missing from the response fails its entry without asking the model.
+- **One check for all entries.** It FAILs if any entry fails, warns if any is unsure, is SKIPPED if the model couldn't run, and passes otherwise. Each entry is a separate model call.
+- **Order.** The check runs after the status code check and before the `body`, `headers`, and schema checks. When the status code check or `response.required` already failed, the model isn't asked. When the semantic check fails, the later checks are SKIPPED.
+- **Outputs.** `$$outputs.semanticMatches` is `true` only when every statement passes. For the object form, `$$outputs.semanticMatch` maps each path to its result, and each result's `stream` is the path. For the string form, it's one result with `stream` set to `body`.
+- A skipped check looks like a pass. To make the step fail when meaning wasn't confirmed, add `"assertions": ["$$outputs.semanticMatches == true"]`.
 
 ---
 
@@ -725,12 +777,25 @@ With output matching (`stdio` matches against **stdout OR stderr** — there is 
 }
 ```
 
+When the output's wording changes on every run, as with a CLI that calls a language model, set `stdio` to an object with `semanticMatch`. A decision model then judges whether stdout or stderr says what the statement says. See [Output that changes on every run](#output-that-changes-on-every-run).
+
+```json
+{
+  "runShell": {
+    "command": "acme-ai ask \"What is a vector database?\"",
+    "stdio": {
+      "semanticMatch": "Explains that a vector database stores embeddings and finds similar items."
+    }
+  }
+}
+```
+
 **Options** (the object form is strict: `additionalProperties: false`, so an unknown key, such as `stdout`, makes the whole spec invalid. By default, Doc Detective then runs nothing and exits `2`):
 - `command`: Shell command to execute (required)
 - `shell`: Shell to run the command in: `bash` (default), `cmd`, or `powershell`. `cmd` and `powershell` are Windows-only; gate those steps to Windows with a `runOn` context (for example, `"runOn": [{ "platforms": ["windows"] }]`) if the spec also runs elsewhere. If unset, falls back to the config-level `shell`, which also defaults to `bash`.
 - `args`: Array of string arguments for the command (default: `[]`). They join the command line with spaces and no quotes, so an argument with spaces or quotes breaks. Put such a command in `command` whole.
 - `exitCodes`: Expected exit codes (default: `[0]`). The step fails if the actual exit code is not in this list.
-- `stdio`: Expected content in the command's **stdout or stderr** (partial match). Plain string, or a `/regex/` delimited by forward slashes.
+- `stdio`: Expected content in the command's **stdout or stderr**. A plain string is a partial match, and a string delimited by forward slashes is a `/regex/`. An object, `{ "semanticMatch": "<statement>" }`, checks the output's meaning instead. It's the only key the object takes. Only `runShell` takes the object: `runCode` `stdio` and `waitUntil.stdio` stay strings. Needs Doc Detective 5.22.0 or later.
 - `workingDirectory`: Directory to run the command in. Omit it to run where you ran Doc Detective. With `surface`, omit it to run in the shell's current folder. Setting it with `surface` also moves the shell there for later steps. A relative path resolves against the spec file's directory, so `"."` is the spec's folder.
 - `timeout`: Max time in milliseconds the command is allowed to run before the step fails (default: `60000`)
 - `surface`: Name of a running shell process, or `{ "process": "<name>" }`. The command runs in that shell, so a `cd`, an exported variable, or a function stays for later steps. In a `cmd` shell, the command runs as a batch file, so write `%%` for a literal `%` and `%%i` for a `for` variable. Can't be combined with `shell` or `background`. See [Run commands in one shell](#run-commands-in-one-shell).
@@ -847,6 +912,19 @@ The shell needs no `waitUntil`. When the documented commands could also run as o
 - In an sh-family or `cmd` shell, the command's stdin is empty, so a prompt such as `read` or `set /p` gets end of file.
 - A command that ends the shell, such as `exit`, ends the surface. A command that runs past its `timeout` fails the step and stops the shell. Later steps that name the shell then fail until a step starts it again.
 - Output from a job left running with `&` appears in the output of whichever step runs when the job prints.
+
+#### Output that changes on every run
+
+`stdio.semanticMatch` checks a claim about output whose words differ on every run, such as an answer a language model writes. A decision model reads the output and judges whether it says what the statement says. By default the model runs on the test machine, with no API key and no server. Needs Doc Detective 5.22.0 or later. An older CLI rejects the object form, so the spec is invalid. The guide is at https://docs.doc-detective.com/docs/test-docs/check-output-meaning.
+
+Use it only when a substring or a `/regex/` can't hold. For stable output, such as a version, a summary line, or an error message, keep a string: it's exact, instant, and needs no model. When generated text still contains a stable phrase or a fixed heading, a string on that phrase works too.
+
+- **Write one claim, the way the docs make it.** For example, `"Explains that a vector database stores embeddings and finds similar items."` A vague statement, or one that makes two claims, tends to end in `WARNING`. Each step runs the command again and gets a new answer. To check two claims about one answer, save it in one step (`acme-ai ask "..." > answer.txt`), then give each claim its own step that runs `cat answer.txt`.
+- **Verdicts.** `PASS` when the output says it. `FAIL` when it says the opposite, or doesn't say it. `WARNING` when the model can't tell, which doesn't fail the run. A verdict needs a probability of `0.8` or more. stdout and stderr are judged separately, and long output is split into windows of whole lines, each judged on its own. A `PASS` in any window wins, even when another window says the opposite. When both streams are empty, the check fails without loading a model.
+- **A machine that can't run a model skips the check.** Causes include no network to download the model, or a decision server that doesn't answer. The step then passes or fails on its exit code, so a skipped check looks like a pass. Its description starts with `Skipped: couldn't run the decision model`, and `$$outputs.semanticMatch` has `skipped`. Report a skipped or `WARNING` check as not verified, not as a pass. To make the step fail when meaning wasn't confirmed, add `"assertions": ["$$outputs.stdioMatches == true"]` to it. A model or server that runs but can't answer fails the step. Each cause and its message are under "Semantic `stdio` checks" in the doc-detective-test skill's `references/behavior.md`.
+- **Outputs.** `$$outputs.stdioMatches` is `true` only on `PASS`. `$$outputs.semanticMatch` holds the verdict: `verdict` (`entailment`, `contradiction`, `neutral`, or `unsure`), `stream`, `probabilities`, `provider`, `model`, and `durationMs`. When the check was skipped, it's `{ "skipped": "<cause>" }`. When the model couldn't answer, it's `{ "failed": "<cause>" }`. When an `integrations.inference` entry was used, it also has `integration`, the entry's `name`.
+- **Secrets are masked first.** The model reads the output and the statement as reports show them, with secrets masked as `***NAME***`. A masked value never reaches it or a decision server. A string `stdio` matches the real values, but a statement can't depend on a secret's value.
+- **The model.** By default, `nemotron-3.5-decision-8b` runs in process. The first check downloads it, 5.2 GB, plus a native runtime, into Doc Detective's cache, so leave about 6 GB free. Before you first run such a spec on the user's machine, tell them about the download. After that, each judged window takes about 1.7 seconds on a CPU. A fresh CI runner downloads it again on every run. To call a decision server instead, or to use another model, add an `integrations.inference` entry to the config. Its shape is in the Config interface in the doc-detective-init skill's `references/config-guidance.md`.
 
 ### runCode
 

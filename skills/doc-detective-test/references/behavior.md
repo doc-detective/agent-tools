@@ -204,7 +204,7 @@ Sources: reference/cli.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade
 
 - `PASS`: completed as expected.
 - `FAIL`: an error or failed assertion. Stops the test by default.
-- `WARNING`: a comparison exceeded `maxVariation` (screenshot, saved command/code/response output, recording checkpoints), a recording went stale, an annotation fell outside the image, or an explicitly requested browser ran on a fallback. The test continues. Never fails a run.
+- `WARNING`: a comparison exceeded `maxVariation` (screenshot, saved command/code/response output, recording checkpoints), a recording went stale, an annotation fell outside the image, or an explicitly requested browser ran on a fallback. A semantic `stdio` check that can't tell is a WARNING too. The test continues. Never fails a run.
 - `SKIPPED`: couldn't or shouldn't run here. Distinct from `FAIL`.
 
 Skip reasons read `Skipped: <reason>.`; failures start with `Couldn't`. Scripts should read `result` and `resultCode`, not message text.
@@ -231,6 +231,7 @@ Contexts:
 - No browser could start a session under the `browserFallback` policy.
 - A mobile context mixing the device browser and native app surfaces.
 - A `record` `name` reused while that recording is active: the test skips in every context, with a warning, before the run starts.
+- A test that locates an element by `elementText.semanticMatch` when no decision model can run: every context skips, with a warning, when the test starts. See [Semantic `elementText` locators](#semantic-elementtext-locators).
 
 Specs, tests, steps:
 
@@ -240,6 +241,70 @@ Specs, tests, steps:
 - Action-level: `screenshot: false`, `record: false`, `stopRecord: false`, `wait: false`; `record` on an existing file under the default `overwrite: "false"`; `record` on headless Firefox or Safari; `record` covered by a failed host check (its `stopRecord` skips too).
 
 A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` entries there are passed over. A step never reached fires no handler.
+
+### Semantic `stdio` checks
+
+`runShell` `stdio.semanticMatch` asks a decision model whether stdout or stderr says what the statement says. Needs Doc Detective 5.22.0 or later. It's one implicit check, `$$outputs.stdioMatches == true`, after the exit code check:
+
+- **Which model.** The first config `integrations.inference` entry whose `provider` is `decision`. With none, `nemotron-3.5-decision-8b` runs in process. The first in-process check of a run logs ``Loading the decision model `<model>`. The first run downloads it into `<path>`.`` With an entry, `` for `integrations.inference` entry `<name>` `` follows the model. That first download is 5.2 GB of weights, into `<cacheDir>/inference/models`, plus `node-llama-cpp`, into `<cacheDir>/inference/runtime`. `@hawkeyexl/inference` installs into the managed runtime on first use. The library prints its own install and load lines to stderr, outside Doc Detective's log levels.
+- **Secrets.** Registered secrets are masked as `***NAME***` in the output and in the statement before any text reaches the model, in process or on a server.
+- **When it's asked.** Not when the exit code check failed: the check is SKIPPED by the short-circuit, and `outputs.semanticMatch` is absent. When both streams are empty, the verdict is `neutral` (FAIL) with no model loaded. Otherwise each non-empty stream is split into windows of whole lines that fit the model, and each window is asked. Expect about 1.7 s a window on a CPU.
+- **Verdict**, across every window of both streams, at threshold `0.8`: `entailment` in any window gives PASS. Else `contradiction` gives FAIL, else `neutral` gives FAIL, else WARNING (`unsure`), which doesn't fail the run. The default model gives the same verdict for the same output.
+- **Descriptions:** ``stdout entails `semanticMatch` (entailment 0.96).``, ``Couldn't match `semanticMatch`: stdout says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch`: neither stdout nor stderr says it (neutral 0.91).``, ``Couldn't tell whether stdout entails `semanticMatch`: no verdict reached 0.8 (entailment 0.62).``
+- **SKIPPED when this machine can't run a model.** A SKIPPED check beside a passing exit code rolls up to PASS, so the step doesn't gate on meaning there. The description is ``Skipped: couldn't run the decision model, because <cause>.``, and `outputs.semanticMatch` is `{ "skipped": "<cause>" }`. The causes:
+  - `@hawkeyexl/inference` or `node-llama-cpp` couldn't be installed.
+  - The model couldn't be downloaded.
+  - The decision server at `<baseUrl>` didn't answer: connection refused, DNS failure, or timeout.
+  - The host can't run one.
+
+  The check's record in the step result's `assertions` has `unavailable: true`, which a short-circuit skip never has. A skipped check looks like a pass, so report it as not verified. "Last verified" write-back treats the test as SKIPPED and keeps its date. To find out whether a run judged meaning, read the step's `outputs.semanticMatch` in the results file. A step `assertions` entry `$$outputs.stdioMatches == true` makes a skipped or WARNING check FAIL the step.
+- **FAIL when the model can't answer and the author can fix it.** The description is ``Couldn't match `semanticMatch`: <cause>.``, and `outputs.semanticMatch` is `{ "failed": "<cause>" }`. Doc Detective sends no key, so a server must take none. The causes:
+  - The server rejected the request as invalid (HTTP 400 or 422).
+  - The server refused the request and needs a key (401 or 403).
+  - The server doesn't serve the model, or isn't a decision server (404).
+  - The server failed (any other HTTP error), or returned a response Doc Detective can't read.
+  - The model isn't a decision model.
+  - The `@hawkeyexl/inference` that loaded can't run a decision model; it needs version 0.8.0 or later. The install worked, but the copy it left can't serve, and its files might be damaged. Delete `<cacheDir>/runtime`, then run again. Doc Detective reinstalls what it needs.
+  - The installed `@hawkeyexl/inference` couldn't be loaded. Doc Detective already reinstalled a cached copy that failed to import. This cause means the copy the install left still can't be imported or found, such as for a missing file. Delete `<cacheDir>/runtime`, then run again. With `--logLevel debug`, the log has the import error.
+  - The model isn't a local model: a server's model name without `baseUrl`.
+  - The decision model couldn't answer.
+  - An unexpected error stopped the check. The debug log has the detail.
+- `outputs.stdioMatches` is `true` only on PASS. A verdict's `outputs.semanticMatch` has `verdict`, `stream`, and `probabilities` for the window that decided it, plus `provider`, `model`, and `durationMs`. With an `integrations.inference` entry, `outputs.semanticMatch` also has `integration`, the entry's `name`. It's absent only from `{ "skipped": "this host can't run one" }`.
+
+This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShell_v3.schema.json, and adrs/01312-semantic-match-on-runshell-stdio.md.
+
+### Semantic `httpRequest` response checks
+
+`httpRequest` `response.semanticMatch` uses the same model, threshold, secret masking, skip causes, and fail causes as the `stdio` check above. Needs Doc Detective 5.22.0 or later. A string is one statement the whole body must entail. A string body is judged as is, and any other body as indented JSON. An object maps paths to statements, and each path's value is judged on its own.
+
+- **Paths** use the notation of `response.required`: dots for keys, brackets for array indices, such as `sources[0].title`. A string value is judged as is, and any other value as its indented JSON. A missing path fails its entry with ``the response has no `<path>` ``, without asking the model.
+- **One check**, `$$outputs.semanticMatches == true`, after the status code and `required` checks and before the schema, extra-fields, `body`, and `headers` checks. When the status code or `required` failed, the model isn't asked: the check is SKIPPED by the short-circuit, and `outputs.semanticMatch` is absent. A FAIL short-circuits the later checks. A WARNING or SKIPPED one doesn't.
+- **Aggregate** over the entries, in this order:
+  1. FAIL if any entry failed, or its verdict was contradiction or neutral.
+  2. Else WARNING if any was unsure.
+  3. Else SKIPPED if any couldn't run.
+  4. Else PASS.
+
+  A SKIPPED check carries `unavailable: true`, so "Last verified" write-back keeps the date, even when other entries passed.
+- **Outputs.** `outputs.semanticMatches` is `true` only on PASS. For the string form, `outputs.semanticMatch` is one result whose `stream` is `body`. For the object form, it maps each path to its result, `{ "skipped": "<cause>" }`, or `{ "failed": "<cause>" }`, and each verdict's `stream` is its path. A missing path's `failed` has no `integration`.
+- **Descriptions** name the field, or `the response body` for the string form: ``Couldn't match `semanticMatch` for `answer`: it says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch` for `answer`: it doesn't say it (neutral 0.91).``, `` `answer` entails `semanticMatch` (entailment 0.96).`` Later entries with text reuse the first skip without asking the host again. Its line appears once. An empty field is still asked about, and fails as `neutral` without a model.
+- A host without the semantic capability records ``Skipped: couldn't run the decision model, because this host can't run one.`` The Node CLI has it. A mocked response (`openApi.mockResponse`) is judged like a real one.
+
+This section comes from docs/actions/httpRequest.mdx, schemas/httpRequest_v3.schema.json, and adrs/01313-semantic-match-on-httprequest-response.md.
+
+### Semantic `elementText` locators
+
+`elementText: { "semanticMatch": "<statement>" }` finds an element by what its text means, with the same model, threshold, and secret masking as the `stdio` check above. Needs Doc Detective 5.22.0 or later. It's a locator, not a check: it adds no assertion, and a step that finds its element passes as it does today.
+
+- **Browsers only.** On an app surface the step fails with ``Couldn't find an element: `elementText.semanticMatch` works in browsers only.``
+- **Narrowing.** `selector`, `elementAria`, `elementId`, `elementTestId`, `elementClass`, or `elementAttribute` picks the candidates. With none, the step fails: ``Couldn't find an element: `elementText.semanticMatch` needs `selector` or another finding field to narrow the elements.`` With `elementImage`, it fails: ``Couldn't find an element: `elementText.semanticMatch` can't be combined with `elementImage`.``
+- **Cap.** More than 50 candidates on one poll fails the step: ``Couldn't find an element: `selector` matched <N> elements, more than the 50 `elementText.semanticMatch` judges. Narrow `selector`.``
+- **Judging.** Each candidate's normalized text is one call, cached by text for the step. Polls repeat every 100 ms until `timeout`, and judging new texts stops when it passes, even mid-poll. A later candidate whose text was already judged can still match. Empty text isn't asked about. Only an `entailment` verdict matches. A match is dropped when its element is gone, or its text changed, by the time the verdict arrives. A later poll can find it again. The first match wins, except with an annotation's `all: true`, which keeps every match. With `all: true`, a timeout that leaves texts unjudged fails the step instead of returning part of the matches: ``Couldn't find every element: `elementText.semanticMatch` ran out of time with <N> texts left to judge. Raise `timeout`.``
+- **No match** fails: ``Couldn't find an element whose text entails `semanticMatch` after <timeout> ms. Checked <N> texts. Closest: <verdict> <probability>.`` With no text checked, `Closest` is left out.
+- **Preflight.** When any locating step in a test (`find`, `click`, `type`, `dragAndDrop`, `goTo`, `screenshot`, `upload`, `annotate`) uses it, one short probe asks the model when the test starts. It runs after `beforeAll`, so a decision server that a `beforeAll` spec starts is up for it. The answer is reused for the rest of the run's config. An answer for a test in a `beforeAll` spec isn't reused, so later tests probe again, because a later `beforeAll` spec may still start the server. A test whose `if` guard isn't met is skipped by the guard first, and the model isn't probed. When no model can run, every context is SKIPPED: ``Skipped: test `<testId>` locates an element by `elementText.semanticMatch`, and Doc Detective couldn't run the decision model, because <cause>.`` The causes are the `stdio` skip causes, and the run logs the line as a warning. A fail cause isn't a skip: the step fails with ``Couldn't find an element: <cause>.`` A model that stops answering after the preflight fails the step with ``Couldn't find an element: couldn't run the decision model, because <cause>.``
+- **Outputs.** `find` and `click` set `outputs.semanticMatch` to the matched element's verdict, with `stream` set to `elementText`.
+
+This section comes from docs/actions/find.mdx, schemas/find_v3.schema.json, and adrs/01314-semantic-match-on-elementtext.md.
 
 ### Routing changes flow, not the verdict
 
@@ -613,7 +678,7 @@ A `.ditamap` input runs DITA-OT (`dita` on `PATH`) and tests the resolved topics
 ### "Last verified" write-back
 
 - `verification.write`: `"existing"` (default) fills only `verified-by` entries and `badge: true` tests already present; `true` also adds them on passing runs (writing a generated `testId` into a JSON `test` statement first); `false` writes nothing.
-- Writes only on PASS; FAIL, SKIPPED, or WARNING leave the date to age. An unknown `check` warns only. Formats written: Markdown/MDX, HTML, AsciiDoc, DITA; never RST.
+- Writes only on PASS; FAIL, SKIPPED, or WARNING leave the date to age. A passing test with a check that couldn't run on this machine (an assertion record with `unavailable: true`, such as a skipped `stdio.semanticMatch`) counts as SKIPPED. An unknown `check` warns only. Formats written: Markdown/MDX, HTML, AsciiDoc, DITA; never RST.
 - `badge: true` works only on an inline `test` statement (shields.io badge on the line above); on a spec-file test it warns and skips.
 
 Sources: docs/tests/inline.mdx, docs/tests/detected.mdx, docs/input-formats/overview.mdx, docs/input-formats/markdown.mdx, docs/input-formats/asciidoc.mdx, docs/input-formats/rst.mdx, docs/input-formats/html.mdx, docs/input-formats/dita.mdx, docs/input-formats/includes.mdx, docs/input-formats/custom.mdx, docs/test-docs/last-verified-on.mdx, docs/ci/github-action.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/config_v3.schema.json, schemas/test_v3.schema.json, src/common/src/detect/selectors.ts, src/common/src/detectTests.ts, src/core/tests/saveScreenshot.ts
