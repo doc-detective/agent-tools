@@ -264,7 +264,7 @@ A step skipped before it ran (`if` false, unsafe) fires `onSkip`, but `retry` en
   - The server doesn't serve the model, or isn't a decision server (404).
   - The server failed (any other HTTP error), or returned a response Doc Detective can't read.
   - The model isn't a decision model.
-  - The `@hawkeyexl/inference` that loaded can't run a decision model in process; it needs version 0.8.0 or later. The install worked, but the copy it left can't serve. Run `doc-detective install runtime` to replace it.
+  - The `@hawkeyexl/inference` that loaded can't run a decision model; it needs version 0.8.0 or later. The install worked, but the copy it left can't serve, and its files might be damaged. Delete `<cacheDir>/runtime`, then run again. Doc Detective reinstalls what it needs.
   - The model isn't a local model: a server's model name without `baseUrl`.
   - The decision model couldn't answer.
   - An unexpected error stopped the check. The debug log has the detail.
@@ -286,7 +286,7 @@ This section comes from docs/test-docs/check-output-meaning.mdx, schemas/runShel
 
   A SKIPPED check carries `unavailable: true`, so "Last verified" write-back keeps the date, even when other entries passed.
 - **Outputs.** `outputs.semanticMatches` is `true` only on PASS. For the string form, `outputs.semanticMatch` is one result whose `stream` is `body`. For the object form, it maps each path to its result, `{ "skipped": "<cause>" }`, or `{ "failed": "<cause>" }`, and each verdict's `stream` is its path. A missing path's `failed` has no `integration`.
-- **Descriptions** name the field, or `the response body` for the string form: ``Couldn't match `semanticMatch` for `answer`: it says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch` for `answer`: it doesn't say it (neutral 0.91).``, `` `answer` entails `semanticMatch` (entailment 0.96).`` Later entries reuse the first skip without asking the host again. Its line appears once.
+- **Descriptions** name the field, or `the response body` for the string form: ``Couldn't match `semanticMatch` for `answer`: it says the opposite (contradiction 0.94).``, ``Couldn't match `semanticMatch` for `answer`: it doesn't say it (neutral 0.91).``, `` `answer` entails `semanticMatch` (entailment 0.96).`` Later entries with text reuse the first skip without asking the host again. Its line appears once. An empty field is still asked about, and fails as `neutral` without a model.
 - A host without the semantic capability records ``Skipped: couldn't run the decision model, because this host can't run one.`` The Node CLI has it. A mocked response (`openApi.mockResponse`) is judged like a real one.
 
 This section comes from docs/actions/httpRequest.mdx, schemas/httpRequest_v3.schema.json, and adrs/01313-semantic-match-on-httprequest-response.md.
