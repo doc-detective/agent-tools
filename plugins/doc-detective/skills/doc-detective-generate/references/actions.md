@@ -1019,7 +1019,7 @@ To capture a region that isn't one element, such as the top-left corner of a das
 
 - All four keys are required. `x` and `y` are 0 or more, and `width` and `height` are more than 0.
 - The box doesn't scroll the page. It captures what's in the viewport at that moment. For content further down the page, crop to the element instead, which scrolls it into view.
-- The box must fit inside the viewport, which is 1200×800 by default in a desktop browser. If it doesn't fit, the step fails before capture with `Box can't fit in viewport.` To make room, set the context's `viewport`.
+- The box must fit inside the viewport, which is 1200×800 by default in a desktop browser. If it doesn't fit, the step fails before capture with a message that starts `Couldn't fit the box in the viewport:`. To make room, set the context's `viewport`.
 - The saved image is the box times the display's pixel density. A 200×200 box saves a 400×400 image on a 2× display.
 - A box can't name an element, take `padding`, or combine with `fullPage: true` (whole-page capture). For content whose position changes with the layout, crop to the element instead.
 - Like any `crop`, a box doesn't work on app surfaces.
