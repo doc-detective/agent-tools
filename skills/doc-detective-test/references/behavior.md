@@ -486,8 +486,8 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 ### Staleness detection
 
 - Capture is skipped in a headless run the engine can't record, or for an existing file under `"false"`. A skipped span with checkpoints on (`checkpoints`, or `"aboveVariation"`) still compares against committed baselines and writes nothing. With checkpoints off, nothing is compared, `captions` or `voiceover` or not.
-- Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale.
-- With checkpoints on and `captions` or `voiceover` set, a skipped span also compares its narration hash with the committed `<video>.cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. It isn't compared when the voice couldn't load or a step failed in the span. Changed, or no committed `cues.json`: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged with no checkpoints: SKIPPED with `$$stale: false`, ``...its narration is unchanged, so the recording appears current.``
+- Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale. All checkpoints match, and the narration is unchanged or not compared: SKIPPED with `$$stale: false`.
+- With checkpoints on and `captions` or `voiceover` set, a skipped span also compares its narration hash with the committed `<video>.cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. It isn't compared when the voice couldn't load or a step failed in the span. Changed, or no committed `cues.json`: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged and no checkpoints captured: SKIPPED with `$$stale: false`, ``...its narration is unchanged, so the recording appears current.``
 - `stopRecord` is SKIPPED with no outputs when a step fails in the span. It's also SKIPPED with no outputs when no checkpoints were captured and no narration was compared (none set, or the voice couldn't load).
 - Staleness never fails a build; gate on `$$stale` or the warning count. For headless rendering noise, raise `checkpoints.maxVariation` above the reported `maxCheckpointVariation`.
 
@@ -528,7 +528,7 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 - On save: `$$recordingPath`, `$$format`, `$$duration`, `$$width`, `$$height`, `$$fps` (best-effort).
 - Checkpoints: `$$checkpoints`, `$$maxCheckpointVariation`, `$$seededBaselines`, `$$checkpointErrors`. `aboveVariation`: `$$changed`, `$$changeReasons`, `$$baselineFailures`. `verify`: `$$resolutionMatches`, `$$allBlack`. Skipped capture: `$$stale`.
 - `captions` or `voiceover`: `$$captionsPath` and `$$cuesPath` (absolute; absent when capture was skipped), and `$$guessedWords` when the voice guessed how to say a word from its spelling. The `addPronunciations` hint names those words.
-- A `stopRecord` with nothing to stop or compare has no outputs. Either nothing is active, or its `record` was SKIPPED with checkpoints off or by a failed host check.
+- A `stopRecord` with nothing to stop or compare has no outputs. Either nothing is active, or its `record` was SKIPPED with checkpoints off or by a failed host check. A skipped span that can't be judged has none either: see "Staleness detection".
 
 ### Captions, voiceover, and audio
 
