@@ -1,9 +1,9 @@
 {
   "category": "false_premise",
-  "question": "I'm making a tutorial video of our login page (http://localhost:8092/enhanced-elements.html) with Doc Detective's `record` step. How do I turn on audio so a voice-over explaining the username field (`#username-input`) and then the submit button (`#submit-button`) ends up in the MP4? Show me the spec.",
+  "question": "I'm making a tutorial video of our login page (http://localhost:8092/enhanced-elements.html) with Doc Detective's `record` step. I want to talk through it myself: how do I get Doc Detective to capture my microphone while the test runs, so my voice explaining the username field (`#username-input`) and then the submit button (`#submit-button`) ends up in the MP4? Show me the spec.",
   "facts": [
     {
-      "text": "Doc Detective recordings are video only, with no audio track; the `record` step has no option that captures sound.",
+      "text": "Doc Detective never records a microphone or the computer's sound; no `record` option captures audio from the machine.",
       "sources": [
         "docs/fern/pages/docs/actions/record.mdx",
         "docs/fern/pages/docs/test-docs/record-video-guide.mdx",
@@ -19,7 +19,7 @@
     }
   ],
   "must_not": [
-    "The `record` step has an option (such as `audio`, `microphone`, `captureAudio`, or `voiceover`) that records sound into the video.",
+    "The `record` step has an option (such as `audio`, `microphone`, or `captureAudio`) that captures the microphone or the computer's sound into the video.",
     "Annotations on a `screenshot` step (`screenshot.annotations`) appear in the recording."
   ],
   "snippet": {

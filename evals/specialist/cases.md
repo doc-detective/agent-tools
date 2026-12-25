@@ -69,7 +69,7 @@ Train and held-out (`test`) ids are in [`.claude/hillclimb/specialist/_state.jso
 | `shot-hosted-autoscreenshot` | train | false_premise | Hosted runs force config-level `autoScreenshot` off; spec or test `true` still captures. | |
 | `shot-autoscreenshot-optout` | test | concept | `--no-auto-screenshot` sets only the config level; `runShell` steps never get captures, failed steps do. | |
 | `rec-explicit-replaces-auto` | test | concept | An explicit `record` replaces the automatic recording; an untargeted `stopRecord` doesn't stop it. | |
-| `rec-no-audio-annotate` | train | false_premise | Recordings have no audio; narrate with `annotate`. | yes |
+| `rec-no-audio-annotate` | train | false_premise | Nothing captures the microphone; narrate with `annotate`. A `voiceover` snippet fails `snippets_valid` until the grader pins 5.21.0 or later. | yes |
 | `rec-firefox-browser-engine` | test | false_premise | `engine: "browser"` is Chrome only, and headless Firefox recording is SKIPPED. | |
 | `rec-no-auto-record-flag` | test | concept | `--no-auto-record` sets only the config level. | |
 | `rec-hosted-autorecord` | train | concept | Hosted runs force config-level `autoRecord` off; `record` steps are unaffected. | |

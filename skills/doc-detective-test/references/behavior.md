@@ -105,7 +105,7 @@ Needs Doc Detective 5.18.0 or later.
 - **A spec with an uncited page always runs.** With no citations anywhere, nothing is skipped.
 - **One citation makes a page skippable, so a partly cited page can hide a break.** When a test exercises `a.ts` and `b.ts` and the page cites only `a.ts`, a change to `b.ts` skips the test with no warning. Cite all the code a test exercises, including scripts that only a `runShell` command names, or leave the page uncited.
 - **Always pair it with a scheduled full run** to catch what the citations miss. Leave `changed` and `related` out of its flags, its project config, and `DOC_DETECTIVE_CONFIG`.
-- Every spec runs when the config or project `.env` changed, or the change reaches a `beforeAll` or `afterAll` spec. Every spec also runs, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
+- Every spec runs when the config, the project `.env`, or the config's `voiceover.pronunciations` file changed, or the change reaches a `beforeAll` or `afterAll` spec. Every spec also runs, with a warning, when there's no git repository or the base isn't in the clone. In CI, check out with `fetch-depth: 0`.
 - When the change affects no spec, nothing runs and the exit code is `0`. A named ref that doesn't exist exits `2`. `--dry-run` shows the selection.
 - Citations use the manni format, in the page's frontmatter or a manifest that `manni.config.yaml` declares. Add one with `npx @hawkeyexl/manni cite add <page>:<line> <file>:<lines>`. A citation without lines matches any change to its file.
 - For a spec file with no page, put spec files in a collection of their own whose manifest owns `citations`, and add `--as markdown` to `cite add`. A bare `manni cite check` refuses that manifest, so check the page collections with `--collection <name>`.
@@ -193,7 +193,7 @@ A relative path (`input`, `output`, `outputDir`, `cacheDir`, `loadVariables`, `b
 
 ### Environment variable masking
 
-- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case: screenshots blur elements holding a masked value, with gaps ("Redaction and blur"), and recordings show the page unblurred ("Narration and audio").
+- Logs, reports, and results show `***NAME***` for each substituted `$NAME`, each variable from `.env`, `loadVariables`, or a credential file, and each variable whose name contains `TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `PRIVATE_KEY`, or `CREDENTIAL`. Values under 4 characters aren't masked. Steps and assertions use real values. Pixels are a separate case. Screenshots blur elements holding a masked value, with gaps ("Redaction and blur"). Recordings show the page unblurred ("Captions, voiceover, and audio").
 - `publicVariables` (config, spec, or test; `*` wildcard) unmasks a name for the whole run.
 
 Sources: reference/cli.mdx, docs/ci/reporters-and-artifacts.mdx, docs/ci/upgrade-to-v5.mdx, docs/ci/secrets.mdx, docs/troubleshooting/setup-issues.mdx, schemas/config_v3.schema.json, adrs/01165-one-config-env-var-and-one-precedence-order.md, adrs/01192-one-path-rule-for-every-config-source.md
@@ -430,7 +430,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 ### Basics
 
-- Formats `.mp4`, `.webm`, `.gif`, extension in any case. Video only, no audio.
+- Formats `.mp4`, `.webm`, `.gif`, extension in any case. No audio unless `voiceover` is set ("Captions, voiceover, and audio").
 - `record: true` saves `<stepId>.mp4` in `outputDir`; a string or `path` resolves against the spec file or `directory`. `record: false` skips.
 - `stopRecord: true`/`null` stops the newest active recording (LIFO); `"<name>"` or `{ "name": "<name>" }` stops that one; `false` skips. Unstopped recordings finalize at the end of the context.
 
@@ -476,7 +476,7 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 |---|---|
 | `"false"` (default) | Skips the recording; checkpoints still compare |
 | `"true"` | Re-records and overwrites |
-| `"aboveVariation"` | Always records; replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, or a missing file; otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
+| `"aboveVariation"` | Always records. Replaces the file and baselines only on checkpoint drift beyond `maxVariation`, an added/removed/edited step, changed narration, or a missing file. Otherwise discards the capture. Turns checkpoints on, even over `checkpoints: false`. A failed step in the span keeps the old file. |
 
 ### Checkpoints and baselines
 
@@ -485,9 +485,27 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 ### Staleness detection
 
-- When capture is skipped (headless run the engine can't record, or existing file under `"false"`), a span with checkpoints still compares against committed baselines and writes nothing.
-- Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale.
-- A step failing in the span, or no checkpoints captured: `stopRecord` is SKIPPED with no outputs.
+With checkpoints on (`checkpoints`, or `"aboveVariation"`), `stopRecord` still compares a span whose `record` was SKIPPED for one of these reasons, and writes nothing:
+
+- The file exists under `"false"`.
+- The context is headless and the engine can't record it.
+- On macOS, another screen recording in the context was running.
+
+The first row that applies gives the result for any SKIPPED `record`:
+
+| SKIPPED `record` | `stopRecord` | Outputs |
+|---|---|---|
+| For a reason not listed above, such as a failed host check, `record: false`, or an engine that doesn't fit the surface or browser | SKIPPED | None |
+| Checkpoints off, even with `captions` or `voiceover` | SKIPPED | None |
+| A step failed in the span | SKIPPED | None |
+| Narration changed, or no committed `<video>.cues.json` | WARNING | `$$stale: true` only |
+| No checkpoints captured, narration unchanged | SKIPPED | `$$stale: false` only |
+| No checkpoints captured, narration not judged | SKIPPED | None |
+| A checkpoint drifted, has no baseline, or can't be compared; a baseline has no step; or the video is missing | WARNING | `$$stale: true` and checkpoint outputs |
+| Every checkpoint matches | SKIPPED | `$$stale: false` and checkpoint outputs |
+
+- Narration is judged only with `captions` or `voiceover` set, by its hash in `cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. When the voice couldn't load, narration isn't judged, so the narration rows don't apply.
+- A WARNING names the fix. For a headless run, re-run headed. For an existing file, set `overwrite` to `"true"` or `"aboveVariation"`, or delete it. For a screen in use, stop the other recording first.
 - Staleness never fails a build; gate on `$$stale` or the warning count. For headless rendering noise, raise `checkpoints.maxVariation` above the reported `maxCheckpointVariation`.
 
 ```json
@@ -526,15 +544,26 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 
 - On save: `$$recordingPath`, `$$format`, `$$duration`, `$$width`, `$$height`, `$$fps` (best-effort).
 - Checkpoints: `$$checkpoints`, `$$maxCheckpointVariation`, `$$seededBaselines`, `$$checkpointErrors`. `aboveVariation`: `$$changed`, `$$changeReasons`, `$$baselineFailures`. `verify`: `$$resolutionMatches`, `$$allBlack`. Skipped capture: `$$stale`.
-- A skipped `stopRecord` (nothing active, or its `record` SKIPPED) has no outputs.
+- `captions` or `voiceover`: `$$captionsPath` and `$$cuesPath` (absolute; absent when capture was skipped), and `$$guessedWords` when the voice guessed how to say a word from its spelling. The `addPronunciations` hint names those words.
+- A `stopRecord` with nothing active has no outputs. When its `record` was SKIPPED, the table in "Staleness detection" gives its outputs. A failed host check gives none.
 
-### Narration and audio
+### Captions, voiceover, and audio
 
-Recordings have no audio. To narrate, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
+Needs Doc Detective 5.21.0 or later.
+
+- Recordings have sound only with `record.voiceover`, a synthesized voice that speaks each step's line. Doc Detective never captures a microphone or system audio. `voiceover` implies `captions`; `captions` alone writes text only. Step lines and `record` fields: actions reference, "Captions and voiceover".
+- With a voice, each line is synthesized before its step runs. The run then holds after the step until the line ends, plus about 350 ms. A voiced video is longer than a silent one, and its steps run slower. Consecutive steps with the same line speak it once.
+- `stopRecord` writes `<video>.vtt` (or `.srt`) and `<video>.cues.json` beside the video. `cues.json` holds each line's `start` and `end` in seconds, its `text`, the guessed words, and the narration hash. Commit the sidecars with the video: staleness checks and `aboveVariation` read `cues.json`. By default it also muxes a caption track into `.mp4` and `.webm` (`embed`). `burn: true` draws the captions into the frames, which re-encodes the video. The voice adds an audio track. A `.gif` gets the sidecar only.
+- The first voiced run installs `@hawkeyexl/inference` 0.7.0 or later into Doc Detective's runtime cache, not the project's `node_modules`. It also downloads about 400 MB of speech models, even when the recording is then skipped. Lines are cached in `<cacheDir>/narration/`.
+- WARNING, captions only: a `.gif` path, a non-English `locale` (not `en` or `en-*`), or a voice that can't load. The voice can't load offline on first use, or from an older `@hawkeyexl/inference` with no speech. FAIL: a pronunciation file that can't be read, isn't JSON, or has invalid entries fails the `record` step.
+- Rebuilds under `"aboveVariation"`: the narration hash covers the lines and the `captions` and `voiceover` settings, pronunciations included. Any change replaces the recording, even with no checkpoint drift; no change leaves the video and sidecars byte-identical. When the voice couldn't load, or a step failed in the span, the words can't be judged. An existing recording is then kept unchanged. The warning names the cause, such as ``Recording kept unchanged (<path>): the voice couldn't load, so the narration couldn't be judged.`` With no existing file, the run writes the recording, with captions only when the voice couldn't load.
+- For on-screen narration, with or without a voice, use `annotate`: annotations persist across steps and navigation and appear in the video. `screenshot.annotations` never appear in recordings. Page text isn't blurred during recording, so a page showing a secret shows it; typed secrets in browser fields show as dots.
 
 Hosted runs turn `autoRecord` off: see [Hosted runs (Doc Detective Online)](#hosted-runs-doc-detective-online).
 
 Sources: docs/actions/record.mdx, docs/actions/stopRecord.mdx, docs/test-docs/automatic-recording.mdx, docs/test-docs/video-visual-regression.mdx, docs/test-docs/narrate-recordings.mdx, docs/actions/annotate.mdx, docs/ci/docker-and-headless.mdx, docs/ci/upgrade-to-v5.mdx, schemas/record_v3.schema.json, schemas/config_v3.schema.json, adrs/01196-hosted-runs-turn-automatic-capture-off.md, adrs/01197-size-a-browser-recording-by-its-steady-frames.md
+
+The captions and voiceover rules come from docs/test-docs/captions-and-voiceover.mdx and schemas/voiceover_v3.schema.json. They also draw on src/core/narration.ts and adrs/01311-captions-and-voiceover-on-record.md.
 
 ## Inline and detected tests
 
