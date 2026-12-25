@@ -485,10 +485,20 @@ Sources: docs/actions/screenshot.mdx, src/core/tests/saveScreenshot.ts, docs/tes
 
 ### Staleness detection
 
-- Capture is skipped in a headless run the engine can't record, or for an existing file under `"false"`. A skipped span with checkpoints on (`checkpoints`, or `"aboveVariation"`) still compares against committed baselines and writes nothing. With checkpoints off, nothing is compared, `captions` or `voiceover` or not.
-- Diverged: `stopRecord` returns WARNING with `$$stale: true` and a hint (headless: re-run headed; existing file: `overwrite` `"true"`/`"aboveVariation"` or delete it). No baselines yet: always stale. All checkpoints match, and the narration is unchanged or not compared: SKIPPED with `$$stale: false`.
-- With checkpoints on and `captions` or `voiceover` set, a skipped span also compares its narration hash with the committed `<video>.cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. It isn't compared when the voice couldn't load or a step failed in the span. Changed, or no committed `cues.json`: WARNING with `$$stale: true`, whatever the checkpoints say. Unchanged and no checkpoints captured: SKIPPED with `$$stale: false`, ``...its narration is unchanged, so the recording appears current.``
-- `stopRecord` is SKIPPED with no outputs when a step fails in the span. It's also SKIPPED with no outputs when no checkpoints were captured and no narration was compared (none set, or the voice couldn't load).
+Capture is skipped in a headless run the engine can't record, or for an existing file under `"false"`. With checkpoints on (`checkpoints`, or `"aboveVariation"`), `stopRecord` still compares the span and writes nothing. The first row that applies gives its result:
+
+| Skipped span | `stopRecord` | Outputs |
+|---|---|---|
+| Checkpoints off, even with `captions` or `voiceover` | SKIPPED | None |
+| A step failed in the span | SKIPPED | None |
+| Narration changed, or no committed `<video>.cues.json` | WARNING | `$$stale: true` only |
+| No checkpoints captured, narration unchanged | SKIPPED | `$$stale: false` only |
+| No checkpoints captured, narration not judged | SKIPPED | None |
+| A checkpoint drifted, has no baseline, or can't be compared; a baseline has no step; or the video is missing | WARNING | `$$stale: true` and checkpoint outputs |
+| Every checkpoint matches | SKIPPED | `$$stale: false` and checkpoint outputs |
+
+- Narration is judged only with `captions` or `voiceover` set, by its hash in `cues.json`. The hash covers the lines and the `captions` and `voiceover` settings. When the voice couldn't load, narration isn't judged, so the narration rows don't apply.
+- A WARNING names the fix. For a headless run, re-run headed. For an existing file, set `overwrite` to `"true"` or `"aboveVariation"`, or delete it.
 - Staleness never fails a build; gate on `$$stale` or the warning count. For headless rendering noise, raise `checkpoints.maxVariation` above the reported `maxCheckpointVariation`.
 
 ```json
@@ -528,7 +538,7 @@ A violated guard FAILs `stopRecord`: `minDuration`/`maxDuration` (seconds), `res
 - On save: `$$recordingPath`, `$$format`, `$$duration`, `$$width`, `$$height`, `$$fps` (best-effort).
 - Checkpoints: `$$checkpoints`, `$$maxCheckpointVariation`, `$$seededBaselines`, `$$checkpointErrors`. `aboveVariation`: `$$changed`, `$$changeReasons`, `$$baselineFailures`. `verify`: `$$resolutionMatches`, `$$allBlack`. Skipped capture: `$$stale`.
 - `captions` or `voiceover`: `$$captionsPath` and `$$cuesPath` (absolute; absent when capture was skipped), and `$$guessedWords` when the voice guessed how to say a word from its spelling. The `addPronunciations` hint names those words.
-- A `stopRecord` with nothing to stop or compare has no outputs. Either nothing is active, or its `record` was SKIPPED with checkpoints off or by a failed host check. A skipped span that can't be judged has none either: see "Staleness detection".
+- A `stopRecord` with no active recording has no outputs. For one whose `record` was SKIPPED, see the table in "Staleness detection".
 
 ### Captions, voiceover, and audio
 
