@@ -16,7 +16,7 @@ Each case in `cases/<id>/` is a small docs repo, one git commit, and a request a
 
 `audit` in `expected.json` records what `doc-detective@5.11.1 audit docs` says about each case. A trailing `?` marks a list it calls possible, and `navigation` marks an item with only navigation steps. [check-references.mjs](check-references.mjs) runs `audit` again and fails a case that reads differently. If a newer Doc Detective fixes a misread, the case no longer tests what it says. Raise `AUDIT_VERSION` in [grade.mjs](grade.mjs), run `check-references.mjs --record`, and review the diff.
 
-Sessions run the newest 5.x release, because the skill runs `doc-detective@^5.10.0`.
+Sessions run the newest 5.x release, because the skill runs `doc-detective@^5.22.0`.
 
 ## `expected.json` format
 
